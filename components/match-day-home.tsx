@@ -398,20 +398,19 @@ export function MatchDayHome({
                         </div>
                       </button>
                       <div className="mt-2">
-                        {canManageMatches ? (
+                        {canStartDirect && savedLineup ? (
                           <button
                             type="button"
-                            disabled={!canStartDirect || matchLineups.pendingKeys.has(lineupSaveKey)}
+                            disabled={matchLineups.pendingKeys.has(lineupSaveKey)}
                             onClick={() => {
-                              if (!savedLineup || !canStartDirect) return
                               setLineupToStartLive({
                                 match: { ...match, date: plannedDate },
                                 lineup: savedLineup,
                               })
                             }}
                             aria-label={`Lancer le direct, ES Genech ${match.team === 'E1' ? '1' : '2'} contre ${match.opponent || 'adversaire'}`}
-                            title={canStartDirect ? `Lancer le match contre ${match.opponent || 'cet adversaire'}` : 'Enregistre une composition pour lancer le direct.'}
-                            className={`inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-200/70 px-2 text-[11px] font-black text-white shadow-md transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200 disabled:cursor-not-allowed disabled:opacity-60 sm:text-xs ${canStartDirect ? 'bg-emerald-700 hover:bg-emerald-600' : 'bg-emerald-950/50'}`}
+                            title={`Lancer le match contre ${match.opponent || 'cet adversaire'}`}
+                            className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-200/70 bg-emerald-700 px-2 text-[11px] font-black text-white shadow-md transition hover:bg-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200 disabled:cursor-not-allowed disabled:opacity-60 sm:text-xs"
                           >
                             <span aria-hidden="true" className="size-2 rounded-full bg-rose-300 shadow-[0_0_0_2px_rgba(252,165,165,0.2)] motion-safe:animate-pulse" />
                             <Radio aria-hidden="true" className="size-4" />

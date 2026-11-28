@@ -31,6 +31,7 @@ export type LiveMatchSession = {
   phase: 'ready' | 'firstHalf' | 'halftime' | 'secondHalf' | 'secondHalftime' | 'thirdPeriod' | 'finished'
   elapsedSeconds: number
   runningSince: string | null
+  periodEndSeconds?: number[]
   format?: LiveMatchFormat
   starters: number[]
   substitutes: number[]
@@ -117,27 +118,50 @@ export function getLiveElapsedSeconds(session: LiveMatchSession, now = Date.now(
   return session.elapsedSeconds + addedSeconds
 }
 
+export function getLivePeriodTargetSeconds(
+  session: Pick<LiveMatchSession, 'phase' | 'format' | 'periodEndSeconds'>,
+): number | null {
+  const format = getLiveMatchFormat(session)
+  const periodDuration = format.minutesPerPeriod * 60
+  if (session.phase === 'firstHalf') return periodDuration
+  if (session.phase === 'secondHalf') {
+    const firstPeriodEnd = session.periodEndSeconds?.[0] ?? periodDuration
+    return firstPeriodEnd + periodDuration
+  }
+  if (session.phase === 'thirdPeriod') {
+    const secondPeriodEnd = session.periodEndSeconds?.[1] ?? periodDuration * 2
+    return secondPeriodEnd + periodDuration
+  }
+  return null
+}
+
 export function getLiveMinute(session: LiveMatchSession, now = Date.now()) {
   const format = getLiveMatchFormat(session)
   const elapsedSeconds = getLiveElapsedSeconds(session, now)
-  if (elapsedSeconds > getLiveMatchMaximumSeconds(format)) {
-    return Math.ceil(elapsedSeconds / 60)
-  }
   const period = periodForPhase(session.phase, format, elapsedSeconds)
-  const periodStartSeconds = (period - 1) * format.minutesPerPeriod * 60
-  const periodMinute = session.phase === 'halftime' || session.phase === 'secondHalftime' ||
-    session.phase === 'finished' && elapsedSeconds === period * format.minutesPerPeriod * 60
-    ? format.minutesPerPeriod
-    : Math.min(
-        format.minutesPerPeriod,
-        Math.max(1, period === 1
-          ? Math.ceil(elapsedSeconds / 60)
-          : Math.floor((elapsedSeconds - periodStartSeconds) / 60) + 1),
-      )
-  return Math.min(
-    format.periods * format.minutesPerPeriod,
-    (period - 1) * format.minutesPerPeriod + periodMinute,
+  if (period === 1) {
+    if (session.phase === 'halftime') {
+      return Math.max(format.minutesPerPeriod, Math.ceil(elapsedSeconds / 60))
+    }
+    return Math.max(1, Math.ceil(elapsedSeconds / 60))
+  }
+
+  const periodStartSeconds = session.periodEndSeconds?.[period - 2] ?? (period - 1) * format.minutesPerPeriod * 60
+  const periodStartMinutes = Math.max(
+    (period - 1) * format.minutesPerPeriod,
+    Math.ceil(periodStartSeconds / 60),
   )
+  if (session.phase === 'secondHalftime') {
+    return Math.max(
+      periodStartMinutes + format.minutesPerPeriod,
+      Math.ceil(elapsedSeconds / 60),
+    )
+  }
+  if (session.phase === 'finished') {
+    return Math.max(1, Math.ceil(elapsedSeconds / 60))
+  }
+  const periodMinute = Math.max(1, Math.floor(Math.max(0, elapsedSeconds - periodStartSeconds) / 60) + 1)
+  return periodStartMinutes + periodMinute
 }
 
 export function formatLiveMinute(minute: number, format: LiveMatchFormat = DEFAULT_LIVE_MATCH_FORMAT) {
@@ -350,6 +374,7 @@ export function areLiveSessionsEqual(
     left.completed !== right.completed ||
     left.runningSince !== right.runningSince ||
     left.elapsedSeconds !== right.elapsedSeconds ||
+    JSON.stringify(left.periodEndSeconds ?? []) !== JSON.stringify(right.periodEndSeconds ?? []) ||
     left.events.length !== right.events.length
   ) {
     return false

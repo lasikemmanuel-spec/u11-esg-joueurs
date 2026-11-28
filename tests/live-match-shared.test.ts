@@ -9,6 +9,7 @@ import {
   getLiveMatchFormat,
   formatLiveMinute,
   getLiveMinute,
+  getLivePeriodTargetSeconds,
   swapLiveMatchStarterAndSubstitute,
 } from '@/lib/live-match-shared'
 
@@ -228,5 +229,35 @@ describe('live match calculations', () => {
 
     s2.events.push({ id: 'g1', kind: 'goal', side: 'for', minute: 4, scorerNumber: 9 })
     expect(areLiveSessionsEqual(s1, s2)).toBe(true)
+  })
+
+  it('tracks period targets with stoppage time across any match format', () => {
+    const twoHalves = session()
+    twoHalves.phase = 'firstHalf'
+    expect(getLivePeriodTargetSeconds(twoHalves)).toBe(25 * 60)
+
+    twoHalves.elapsedSeconds = 27 * 60
+    expect(getLiveMinute(twoHalves)).toBe(27)
+
+    twoHalves.phase = 'secondHalf'
+    twoHalves.periodEndSeconds = [27 * 60]
+    expect(getLivePeriodTargetSeconds(twoHalves)).toBe(52 * 60)
+    expect(getLiveMinute(twoHalves)).toBe(28)
+
+    const threePeriods = createLiveMatchSession({
+      date: '2026-11-14',
+      team: 'E1',
+      slotColumn: 2,
+      starters: [1],
+      substitutes: [],
+      format: { periods: 3, minutesPerPeriod: 15 },
+    })
+    threePeriods.phase = 'secondHalf'
+    threePeriods.periodEndSeconds = [17 * 60]
+    expect(getLivePeriodTargetSeconds(threePeriods)).toBe(32 * 60)
+
+    threePeriods.phase = 'thirdPeriod'
+    threePeriods.periodEndSeconds = [17 * 60, 34 * 60]
+    expect(getLivePeriodTargetSeconds(threePeriods)).toBe(49 * 60)
   })
 })

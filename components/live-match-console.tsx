@@ -16,6 +16,8 @@ import {
   Settings2,
   Timer,
   Trophy,
+  Volume2,
+  VolumeX,
   WifiOff,
   X,
 } from 'lucide-react'
@@ -37,8 +39,8 @@ import {
   DEFAULT_LIVE_MATCH_FORMAT,
   getLiveElapsedSeconds,
   getLiveMatchFormat,
-  getLiveMatchMaximumSeconds,
   getLiveMinute,
+  getLivePeriodTargetSeconds,
   getLivePlayersOnPitch,
   swapLiveMatchStarterAndSubstitute,
   type LiveMatchEvent,
@@ -107,8 +109,56 @@ export function LiveMatchConsole({
   const [lineupCorrectionOpen, setLineupCorrectionOpen] = useState(false)
   const [correctionStarterNumber, setCorrectionStarterNumber] = useState('')
   const [correctionSubstituteNumber, setCorrectionSubstituteNumber] = useState('')
-  const autoPauseRef = useRef(false)
+  const [soundEnabled, setSoundEnabled] = useState(true)
+  const audioContextRef = useRef<AudioContext | null>(null)
+  const lastAlertKeyRef = useRef<string>('')
   const lastLocalMutationAt = useRef(0)
+
+  const unlockAudio = useCallback(() => {
+    if (typeof window === 'undefined') return
+    const AudioCtx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+    if (!AudioCtx) return
+    if (!audioContextRef.current) {
+      audioContextRef.current = new AudioCtx()
+    }
+    if (audioContextRef.current.state === 'suspended') {
+      void audioContextRef.current.resume().catch(() => undefined)
+    }
+  }, [])
+
+  const triggerPeriodAlert = useCallback(() => {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate([250, 120, 250])
+    }
+    if (!soundEnabled || typeof window === 'undefined') return
+    const AudioCtx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+    if (!AudioCtx) return
+    if (!audioContextRef.current) {
+      audioContextRef.current = new AudioCtx()
+    }
+    const ctx = audioContextRef.current
+    if (ctx.state === 'suspended') {
+      void ctx.resume().catch(() => undefined)
+    }
+    try {
+      const nowTime = ctx.currentTime
+      ;[0, 0.22].forEach((offset, index) => {
+        const osc = ctx.createOscillator()
+        const gain = ctx.createGain()
+        osc.type = 'sine'
+        osc.frequency.setValueAtTime(index === 0 ? 880 : 1046.5, nowTime + offset)
+        gain.gain.setValueAtTime(0.001, nowTime + offset)
+        gain.gain.exponentialRampToValueAtTime(0.35, nowTime + offset + 0.02)
+        gain.gain.exponentialRampToValueAtTime(0.001, nowTime + offset + 0.17)
+        osc.connect(gain)
+        gain.connect(ctx.destination)
+        osc.start(nowTime + offset)
+        osc.stop(nowTime + offset + 0.18)
+      })
+    } catch {
+      // Ignorer si l'audio est bloqué par le navigateur
+    }
+  }, [soundEnabled])
 
   const persistSession = useCallback(async (nextSession: LiveMatchSession, action: 'save' | 'finalize' | 'reset' = 'save') => {
     lastLocalMutationAt.current = Date.now()
@@ -333,15 +383,33 @@ export function LiveMatchConsole({
   const sessionFormat = session ? getLiveMatchFormat(session) : DEFAULT_LIVE_MATCH_FORMAT
   const maximumMatchMinute = sessionFormat.periods * sessionFormat.minutesPerPeriod
   const currentMatchMinute = session ? getLiveMinute(session, now) : 1
+  const periodTargetSeconds = session ? getLivePeriodTargetSeconds(session) : null
+  const isPeriodOvertime = Boolean(
+    session &&
+      session.phase !== 'ready' &&
+      session.phase !== 'halftime' &&
+      session.phase !== 'secondHalftime' &&
+      session.phase !== 'finished' &&
+      periodTargetSeconds !== null &&
+      elapsedSeconds >= periodTargetSeconds,
+  )
+  const overtimeSeconds = isPeriodOvertime && periodTargetSeconds !== null
+    ? elapsedSeconds - periodTargetSeconds
+    : 0
+  const canEndCurrentPeriod = Boolean(
+    session &&
+      (session.phase === 'firstHalf' ||
+        (session.phase === 'secondHalf' && sessionFormat.periods === 3)),
+  )
   const periodTitle = !session
     ? ''
     : session.phase === 'finished'
       ? 'Fin du match'
-      : elapsedSeconds > getLiveMatchMaximumSeconds(sessionFormat)
-        ? 'Prolongations'
       : session.phase === 'halftime' || session.phase === 'secondHalftime'
         ? `Pause après la période ${session.phase === 'halftime' ? 1 : 2}`
-        : `Période ${session.phase === 'thirdPeriod' ? 3 : session.phase === 'secondHalf' ? 2 : 1}`
+        : isPeriodOvertime
+          ? `Période ${session.phase === 'thirdPeriod' ? 3 : session.phase === 'secondHalf' ? 2 : 1} · Temps additionnel`
+          : `Période ${session.phase === 'thirdPeriod' ? 3 : session.phase === 'secondHalf' ? 2 : 1}`
   const summaryState = useMemo(() => {
     if (!session) return { summary: null, error: '' }
     try {
@@ -419,6 +487,7 @@ export function LiveMatchConsole({
 
   const startOrResume = async () => {
     if (!session) return
+    unlockAudio()
     const phase = session.phase === 'ready'
       ? 'firstHalf'
       : session.phase === 'halftime'
@@ -444,16 +513,34 @@ export function LiveMatchConsole({
 
   const pause = async () => {
     if (!session) return
+    const elapsed = getLiveElapsedSeconds(session, now)
+    await persistSession({ ...session, elapsedSeconds: elapsed, runningSince: null })
+  }
+
+  const endPeriod = async () => {
+    if (!session) return
     const format = getLiveMatchFormat(session)
     const elapsed = getLiveElapsedSeconds(session, now)
-    const phase = session.phase === 'firstHalf' && elapsed >= format.minutesPerPeriod * 60
-      ? 'halftime'
-      : session.phase === 'secondHalf' &&
-          format.periods === 3 &&
-          elapsed >= format.minutesPerPeriod * 2 * 60
-        ? 'secondHalftime'
-        : session.phase
-    await persistSession({ ...session, elapsedSeconds: elapsed, runningSince: null, phase })
+    if (session.phase === 'firstHalf') {
+      await persistSession({
+        ...session,
+        elapsedSeconds: elapsed,
+        runningSince: null,
+        phase: 'halftime',
+        periodEndSeconds: [elapsed],
+      })
+      return
+    }
+    if (session.phase === 'secondHalf' && format.periods === 3) {
+      const firstEnd = session.periodEndSeconds?.[0] ?? format.minutesPerPeriod * 60
+      await persistSession({
+        ...session,
+        elapsedSeconds: elapsed,
+        runningSince: null,
+        phase: 'secondHalftime',
+        periodEndSeconds: [firstEnd, elapsed],
+      })
+    }
   }
 
   const finishMatch = async () => {
@@ -507,32 +594,28 @@ export function LiveMatchConsole({
   }
 
   useEffect(() => {
-    if (!session?.runningSince || session.phase === 'finished') return
-    const timer = window.setInterval(() => {
-      const format = getLiveMatchFormat(session)
-      const elapsed = getLiveElapsedSeconds(session)
-      setNow(Date.now())
-      const firstPeriodEnded = session.phase === 'firstHalf' && elapsed >= format.minutesPerPeriod * 60
-      const secondPeriodEnded = session.phase === 'secondHalf' &&
-        format.periods === 3 &&
-        elapsed >= format.minutesPerPeriod * 2 * 60
-      if ((firstPeriodEnded || secondPeriodEnded) && !autoPauseRef.current) {
-        autoPauseRef.current = true
-        const nextSession: LiveMatchSession = {
-          ...session,
-          elapsedSeconds: firstPeriodEnded
-            ? format.minutesPerPeriod * 60
-            : format.minutesPerPeriod * 2 * 60,
-          runningSince: null,
-          phase: firstPeriodEnded
-            ? 'halftime'
-            : 'secondHalftime',
+    if (!session?.runningSince || session.phase === 'finished') {
+      lastAlertKeyRef.current = ''
+      return
+    }
+    const tick = () => {
+      const currentNow = Date.now()
+      const elapsed = getLiveElapsedSeconds(session, currentNow)
+      setNow(currentNow)
+      const target = getLivePeriodTargetSeconds(session)
+      if (target !== null && elapsed >= target) {
+        const alertSlot = Math.floor((elapsed - target) / 30)
+        const alertKey = `${session.phase}:${alertSlot}`
+        if (lastAlertKeyRef.current !== alertKey) {
+          lastAlertKeyRef.current = alertKey
+          triggerPeriodAlert()
         }
-        void persistSession(nextSession).finally(() => { autoPauseRef.current = false })
       }
-    }, 500)
+    }
+    tick()
+    const timer = window.setInterval(tick, 500)
     return () => window.clearInterval(timer)
-  }, [persistSession, session])
+  }, [session, triggerPeriodAlert])
 
   const addGoal = async (side: 'for' | 'against') => {
     if (!session) return
@@ -828,7 +911,36 @@ export function LiveMatchConsole({
                   <p className="text-5xl font-black tabular-nums">{summary?.goalsAgainst ?? 0}</p>
                 </div>
               </div>
-              <p className="mt-3 font-mono text-4xl font-black tabular-nums text-amber-300">{formatClock(elapsedSeconds)}</p>
+              <div className="mt-3 flex flex-col items-center gap-1.5">
+                <div className="flex items-center justify-center gap-2">
+                  <p className={`font-mono text-4xl font-black tabular-nums ${isPeriodOvertime ? 'text-rose-300' : 'text-amber-300'}`}>
+                    {formatClock(elapsedSeconds)}
+                  </p>
+                  {session.phase !== 'finished' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        unlockAudio()
+                        setSoundEnabled((enabled) => !enabled)
+                      }}
+                      title={soundEnabled ? 'Couper le bip toutes les 30 s' : 'Activer le bip toutes les 30 s'}
+                      aria-label={soundEnabled ? 'Couper le bip toutes les 30 secondes' : 'Activer le bip toutes les 30 secondes'}
+                      className={`inline-flex size-8 items-center justify-center rounded-full border text-xs transition ${
+                        soundEnabled
+                          ? 'border-amber-300/35 bg-amber-400/15 text-amber-200'
+                          : 'border-white/15 bg-white/5 text-white/45'
+                      }`}
+                    >
+                      {soundEnabled ? <Volume2 aria-hidden="true" className="size-4" /> : <VolumeX aria-hidden="true" className="size-4" />}
+                    </button>
+                  )}
+                </div>
+                {isPeriodOvertime && (
+                  <p role="status" className="rounded-full border border-rose-300/40 bg-rose-500/20 px-3 py-1 text-[11px] font-bold text-rose-100">
+                    Temps réglementaire atteint (+{formatClock(overtimeSeconds)}) · Arrêt manuel
+                  </p>
+                )}
+              </div>
 
               {/* Jauge d'équité et temps de jeu en direct */}
               {summary && summary.players.length > 0 && (
@@ -962,8 +1074,32 @@ export function LiveMatchConsole({
                     Pause
                   </button>
                 ) : null}
+                {canEndCurrentPeriod && (
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => void endPeriod().catch(() => undefined)}
+                    className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-black disabled:opacity-50 ${
+                      isPeriodOvertime
+                        ? 'animate-pulse bg-rose-500 text-white shadow-lg shadow-rose-500/30'
+                        : 'border border-amber-300/35 bg-amber-400/15 text-amber-100'
+                    }`}
+                  >
+                    <Flag aria-hidden="true" className="size-4" />
+                    {session.phase === 'firstHalf' ? 'Fin de période 1' : 'Fin de période 2'}
+                  </button>
+                )}
                 {!['ready', 'finished'].includes(session.phase) && (
-                  <button type="button" disabled={saving} onClick={() => void finishMatch().catch(() => undefined)} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 text-sm font-bold disabled:opacity-50">
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => void finishMatch().catch(() => undefined)}
+                    className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-bold disabled:opacity-50 ${
+                      isPeriodOvertime && !canEndCurrentPeriod
+                        ? 'animate-pulse bg-rose-500 font-black text-white shadow-lg shadow-rose-500/30'
+                        : 'border border-white/20 bg-white/10'
+                    }`}
+                  >
                     <Flag aria-hidden="true" className="size-4" />
                     Terminer
                   </button>

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
-import { CalendarDays, Check, ChevronDown, Clock3, Map as GoogleMapIcon, MapPin, Navigation, Pencil, Plus, Sparkles, Trash2, UsersRound } from 'lucide-react'
+import { CalendarDays, Check, ChevronDown, Clock3, Map as GoogleMapIcon, MapPin, Navigation, Pencil, Plus, Sparkles, Trash2, UsersRound, X } from 'lucide-react'
 import { CallupScheduleEntry } from '@/components/callup-schedule-entry'
 import { MatchLineupEntry, useMatchLineups } from '@/components/match-lineup-planner'
 import { MatchFamilyMessage } from '@/components/match-family-message'
@@ -95,6 +95,7 @@ export function MatchResultEntry({
   const [pendingDeletion, setPendingDeletion] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [cancelledSheet, setCancelledSheet] = useState<MatchSheetEntry | null>(null)
 
   useEffect(() => {
     if (!focusMatch) return
@@ -567,7 +568,7 @@ export function MatchResultEntry({
                             )}
                           </span>
                         </button>
-                        {(showWeather || canEditMatch || canDeleteMatch || (canManage && isPlayed)) && (
+                        {(showWeather || canEditMatch || canDeleteMatch || (canManage && isPlayed) || isCancelled) && (
                           <div className={`flex min-w-0 items-center gap-2 pl-7 sm:pl-10 ${showWeather ? 'justify-between' : 'justify-end'}`}>
                             {showWeather && (
                               <span className="min-w-0 flex-1">
@@ -582,8 +583,19 @@ export function MatchResultEntry({
                                 />
                               </span>
                             )}
-                            {(canEditMatch || canDeleteMatch || (canManage && isPlayed)) && (
+                            {(canEditMatch || canDeleteMatch || (canManage && isPlayed) || isCancelled) && (
                               <div className="flex shrink-0 items-center gap-1.5">
+                                {isCancelled && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setCancelledSheet(entry)}
+                                    aria-label={`Voir les convoqués pour le match annulé contre ${entry.opponent}`}
+                                    className={`inline-flex min-h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[10px] font-bold transition hover:bg-white/20 ${isE1 ? 'border-white/20 bg-white/10 text-white' : 'border-blue-950/15 bg-white/35 text-blue-950'}`}
+                                  >
+                                    <UsersRound aria-hidden="true" className="size-3.5" />
+                                    <span>Convoqués</span>
+                                  </button>
+                                )}
                                 {canManage && isPlayed && (
                                   <LiveMatchHistory
                                     players={players}
@@ -755,6 +767,30 @@ export function MatchResultEntry({
           )
         })}
       </div>
+      {cancelledSheet && (() => {
+        const cancelledDate = dateInputValue(cancelledSheet.date)
+        const calledPlayers = convocations.flatMap((player) => {
+          const callup = player.matches.find((item) => dateInputValue(item.date) === cancelledDate)
+          if (!callup || !['called', 'present', 'calledAbsent'].includes(callup.status)) return []
+          if (callup.team && callup.team !== cancelledSheet.team && callup.team !== 'E1+E2') return []
+          return [{ name: player.name, absent: callup.status === 'calledAbsent' }]
+        }).sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+        return (
+          <div className="fixed inset-0 z-[120] flex items-end justify-center bg-[#08132f]/70 p-0 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setCancelledSheet(null) }}>
+            <section role="dialog" aria-modal="true" aria-labelledby="cancelled-callups-title" className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-[#d4af37]/50 bg-card p-4 shadow-2xl sm:rounded-3xl">
+              <header className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 id="cancelled-callups-title" className="text-lg font-black text-[#172554] dark:text-white">Feuille du match annulé</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">{cancelledSheet.opponent} · {new Date(`${cancelledDate}T12:00:00`).toLocaleDateString('fr-FR')} · ES Genech {cancelledSheet.team === 'E1' ? '1' : '2'}</p>
+                </div>
+                <button type="button" onClick={() => setCancelledSheet(null)} aria-label="Fermer la feuille" className="grid size-9 shrink-0 place-items-center rounded-full bg-muted"><X aria-hidden="true" className="size-4" /></button>
+              </header>
+              <p className="mt-4 rounded-xl bg-amber-100 px-3 py-2 text-sm font-bold text-amber-950">Match annulé · {calledPlayers.length} convoqué{calledPlayers.length === 1 ? '' : 's'}</p>
+              {calledPlayers.length ? <ul className="mt-3 divide-y divide-border rounded-xl border border-border px-3">{calledPlayers.map((player) => <li key={player.name} className="flex items-center justify-between gap-2 py-2 text-sm font-semibold"><span>{player.name}</span>{player.absent && <span className="text-xs font-bold text-amber-700">Absent</span>}</li>)}</ul> : <p className="mt-3 rounded-xl border border-border p-3 text-sm text-muted-foreground">Aucune convocation enregistrée pour ce match.</p>}
+            </section>
+          </div>
+        )
+      })()}
 
       </div>
     </section>

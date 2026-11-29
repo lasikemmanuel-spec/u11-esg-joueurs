@@ -57,6 +57,26 @@
   50% { transform: rotate(8deg) translateY(-0.12rem); }
 }
 
+@keyframes challenge-juggling-ball {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-0.65rem) rotate(25deg); }
+}
+
+@keyframes challenge-juggler-kick {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-14deg); }
+}
+
+.challenge-juggling-ball {
+  transform-origin: center;
+  animation: challenge-juggling-ball 0.7s ease-in-out infinite;
+}
+
+.challenge-juggler-kick {
+  transform-origin: 14px 23px;
+  animation: challenge-juggler-kick 0.7s ease-in-out infinite;
+}
+
 .planning-christmas-flake {
   position: absolute;
   z-index: 0;
@@ -128,7 +148,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .planning-christmas-flake,
-  .planning-christmas-santa {
+  .planning-christmas-santa,
+  .challenge-juggling-ball,
+  .challenge-juggler-kick {
     animation: none;
   }
 }

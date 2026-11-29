@@ -433,13 +433,20 @@ export function PlayerCard({
             aria-expanded={challengeOpen}
             aria-controls={`juggling-challenge-${player.number}`}
             onClick={() => setChallengeOpen((open) => !open)}
-            className="inline-flex min-h-11 w-full items-center justify-between rounded-2xl border-2 border-amber-400/60 bg-gradient-to-r from-[#172554] to-[#1e3a8a] px-4 py-3 text-left font-black text-white shadow-md"
+            className="inline-flex min-h-14 w-full items-center justify-between rounded-2xl border-2 border-amber-500 bg-gradient-to-r from-amber-300 via-yellow-300 to-lime-300 px-4 py-2 text-left font-black text-[#14234e] shadow-[0_6px_18px_rgba(245,158,11,0.38)] transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-400/50"
           >
-            <span className="flex items-center gap-2">
-              <span aria-hidden="true" className="text-xl">⚽</span>
-              <span>Défi foot</span>
+            <span className="flex items-center gap-3">
+              <span aria-hidden="true" className="relative inline-flex size-10 shrink-0 items-center justify-center">
+                <svg viewBox="0 0 40 40" className="size-10 overflow-visible" fill="none">
+                  <circle cx="16" cy="7" r="4" fill="currentColor" />
+                  <path d="M16 12 14 23M15 15 8 20M15 15 23 18M14 23 8 34" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" />
+                  <path className="challenge-juggler-kick" d="m14 23 10 5 5-5" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                <span className="challenge-juggling-ball absolute right-0 top-3 text-base leading-none">⚽</span>
+              </span>
+              <span className="text-base sm:text-lg">Défi foot</span>
             </span>
-            <span aria-hidden="true" className="text-amber-300">{challengeOpen ? '▲' : '▼'}</span>
+            <span aria-hidden="true" className="ml-2 text-sm">{challengeOpen ? '▲' : '▼'}</span>
           </button>
           {challengeOpen && (
             <div id={`juggling-challenge-${player.number}`}>

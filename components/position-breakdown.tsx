@@ -565,7 +565,7 @@ export function PositionBreakdown({
           <section className="rounded-3xl border border-amber-400/60 bg-background p-3 shadow-2xl sm:p-5">
             <header className="mb-3 flex items-center justify-between gap-3">
               <h2 id={`juggling-dialog-title-${challengePlayer.number}`} className="min-w-0 text-lg font-black text-[#172554] dark:text-amber-200">
-                ⚽ Défi jongles · {challengePlayer.firstName} {challengePlayer.lastName}
+                ⚽ Défi foot · {challengePlayer.firstName} {challengePlayer.lastName}
               </h2>
               <button
                 type="button"

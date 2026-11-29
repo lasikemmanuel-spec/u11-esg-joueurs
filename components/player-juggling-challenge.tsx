@@ -71,7 +71,7 @@ export function PlayerJugglingChallenge({ playerNumber, canManage }: { playerNum
     <section className="rounded-2xl border border-amber-400/40 bg-gradient-to-br from-[#172554]/5 to-amber-400/10 p-4 dark:from-blue-950/50 dark:to-amber-950/20" aria-labelledby={`juggling-title-${playerNumber}`}>
       <div className="flex items-center gap-2 text-[#172554] dark:text-amber-200">
         <span aria-hidden="true" className="text-xl" role="img">⚽</span>
-        <h3 id={`juggling-title-${playerNumber}`} className="font-black">Défi foot jongles · Saison {startYear}–{startYear + 1}</h3>
+        <h3 id={`juggling-title-${playerNumber}`} className="font-black">Défi foot · Saison {startYear}–{startYear + 1}</h3>
       </div>
       <div className="mt-3 grid grid-cols-3 gap-2 text-center">
         <div className="rounded-xl bg-white/70 p-2 dark:bg-white/5"><p className="text-xs text-muted-foreground">Premier score</p><strong>{loading ? '…' : baseline}</strong></div>

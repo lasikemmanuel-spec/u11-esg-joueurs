@@ -159,11 +159,12 @@ export function MatchCallupBreakdown({
     return results.reduce(
       (summary, match) => {
         summary[match.outcome] += 1
+        if (match.resultLabel === 'Gagné par forfait') summary.forfeits += 1
         summary.goalsFor += match.goalsFor
         summary.goalsAgainst += match.goalsAgainst
         return summary
       },
-      { win: 0, draw: 0, loss: 0, goalsFor: 0, goalsAgainst: 0 },
+      { win: 0, draw: 0, loss: 0, forfeits: 0, goalsFor: 0, goalsAgainst: 0 },
     )
   }
 
@@ -212,6 +213,7 @@ export function MatchCallupBreakdown({
                   { label: 'Victoires', value: groupSummary.win },
                   { label: 'Nuls', value: groupSummary.draw },
                   { label: 'Défaites', value: groupSummary.loss },
+                  { label: 'Victoires par forfait', value: groupSummary.forfeits },
                   { label: 'Buts marqués', value: groupSummary.goalsFor },
                   { label: 'Buts encaissés', value: groupSummary.goalsAgainst },
                   { label: 'Différence', value: `${groupGoalDifference > 0 ? '+' : ''}${groupGoalDifference}` },

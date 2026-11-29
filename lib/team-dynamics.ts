@@ -3,6 +3,7 @@ import type { MatchResult } from '@/lib/match-results'
 export type TeamMatchStat = {
   matches: number
   wins: number
+  forfeitWins: number
   draws: number
   losses: number
   winRate: number
@@ -22,6 +23,7 @@ export type RecentFormMatch = {
   goalsFor: number
   goalsAgainst: number
   outcome: 'win' | 'draw' | 'loss'
+  forfeit: boolean
 }
 
 export type TeamCompetitionFilter = 'all' | 'championship' | 'friendly'
@@ -65,6 +67,7 @@ function buildStat(matches: MatchResult[]): TeamMatchStat {
     return {
       matches: 0,
       wins: 0,
+      forfeitWins: 0,
       draws: 0,
       losses: 0,
       winRate: 0,
@@ -78,6 +81,7 @@ function buildStat(matches: MatchResult[]): TeamMatchStat {
   }
 
   let wins = 0
+  let forfeitWins = 0
   let draws = 0
   let losses = 0
   let goalsFor = 0
@@ -89,7 +93,10 @@ function buildStat(matches: MatchResult[]): TeamMatchStat {
     goalsAgainst += match.goalsAgainst
     if (match.goalsAgainst === 0) cleanSheets += 1
 
-    if (match.outcome === 'win') wins += 1
+    if (match.outcome === 'win') {
+      wins += 1
+      if (match.resultLabel === 'Gagné par forfait') forfeitWins += 1
+    }
     else if (match.outcome === 'draw') draws += 1
     else if (match.outcome === 'loss') losses += 1
   }
@@ -101,6 +108,7 @@ function buildStat(matches: MatchResult[]): TeamMatchStat {
   return {
     matches: count,
     wins,
+    forfeitWins,
     draws,
     losses,
     winRate,
@@ -225,6 +233,7 @@ export function calculateTeamDynamics(
     goalsFor: match.goalsFor,
     goalsAgainst: match.goalsAgainst,
     outcome: match.outcome,
+    forfeit: match.resultLabel === 'Gagné par forfait',
   }))
 
   const streak = calculateStreak(sorted)

@@ -149,7 +149,8 @@ function TeamCard({ dynamics }: { dynamics: TeamDynamics }) {
                   <span className="font-mono text-[11px] font-bold text-white/90">
                     {match.goalsFor}-{match.goalsAgainst}
                   </span>
-                  <span className="max-w-[70px] truncate text-[9px] text-white/60" title={match.opponent}>
+                  {match.forfeit && <span className="rounded-full bg-amber-400/20 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wide text-amber-300">Forfait</span>}
+                  <span className="max-w-[150px] whitespace-normal break-words text-center text-[9px] leading-tight text-white/70" title={match.opponent}>
                     {match.opponent}
                   </span>
                   <span className="text-[9px] text-white/40">
@@ -173,6 +174,11 @@ function TeamCard({ dynamics }: { dynamics: TeamDynamics }) {
                 <span>Taux de succès</span>
                 <span className="font-bold text-emerald-300">{overall.winRate}%</span>
               </div>
+              {overall.forfeitWins > 0 && (
+                <p className="mt-1 text-[10px] font-semibold text-amber-300">
+                  Dont {overall.forfeitWins} victoire{overall.forfeitWins > 1 ? 's' : ''} par forfait
+                </p>
+              )}
               <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
                 <div
                   className="h-full rounded-full bg-emerald-500 transition-all duration-500"

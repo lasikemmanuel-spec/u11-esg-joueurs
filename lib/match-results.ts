@@ -13,6 +13,7 @@ export type MatchResult = {
   opponent: string | null
   competition: string | null
   homeAway: string | null
+  resultLabel: string
   goalsFor: number
   goalsAgainst: number
   outcome: 'win' | 'draw' | 'loss'
@@ -247,6 +248,7 @@ async function getTeamResults(tab: string, team: 'E1' | 'E2'): Promise<{
       opponent: opponent || null,
       competition: competition || null,
       homeAway: venue.homeAway || null,
+      resultLabel: resultLabelValue,
       goalsFor,
       goalsAgainst,
       outcome: goalsFor > goalsAgainst ? 'win' : goalsFor < goalsAgainst ? 'loss' : 'draw',

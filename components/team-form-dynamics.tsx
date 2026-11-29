@@ -18,7 +18,7 @@ import {
   Trophy,
 } from 'lucide-react'
 import { ClubCrest } from '@/components/club-crest'
-import type { TeamMatchResults } from '@/lib/match-results'
+import type { MatchResult, TeamMatchResults } from '@/lib/match-results'
 import {
   calculateTeamDynamics,
   filterMatchesByCompetition,
@@ -333,17 +333,33 @@ export function TeamFormDynamics({ matchResults }: { matchResults: TeamMatchResu
   const [selectedView, setSelectedView] = useState<'both' | 'E1' | 'E2'>('both')
   const [competitionFilter, setCompetitionFilter] = useState<TeamCompetitionFilter>('all')
 
+  const resultsFromEntries = useMemo(() => (team: 'E1' | 'E2') => matchResults.entries.flatMap((entry): MatchResult[] => {
+    if (entry.team !== team || entry.goalsFor === null || entry.goalsAgainst === null || entry.resultLabel === 'Annulé') return []
+    return [{
+      date: entry.date,
+      opponent: entry.opponent || null,
+      competition: entry.competition || null,
+      homeAway: entry.homeAway || null,
+      resultLabel: entry.resultLabel,
+      goalsFor: entry.goalsFor,
+      goalsAgainst: entry.goalsAgainst,
+      outcome: entry.goalsFor > entry.goalsAgainst ? 'win' : entry.goalsFor < entry.goalsAgainst ? 'loss' : 'draw',
+    }]
+  }), [matchResults.entries])
+  const resultsE1 = useMemo(() => resultsFromEntries('E1'), [resultsFromEntries])
+  const resultsE2 = useMemo(() => resultsFromEntries('E2'), [resultsFromEntries])
+
   const filteredE1 = useMemo(
-    () => filterMatchesByCompetition(matchResults.E1, competitionFilter),
-    [matchResults.E1, competitionFilter],
+    () => filterMatchesByCompetition(resultsE1, competitionFilter),
+    [resultsE1, competitionFilter],
   )
   const filteredE2 = useMemo(
-    () => filterMatchesByCompetition(matchResults.E2, competitionFilter),
-    [matchResults.E2, competitionFilter],
+    () => filterMatchesByCompetition(resultsE2, competitionFilter),
+    [resultsE2, competitionFilter],
   )
   const dynamicsE1 = useMemo(() => calculateTeamDynamics('E1', filteredE1), [filteredE1])
   const dynamicsE2 = useMemo(() => calculateTeamDynamics('E2', filteredE2), [filteredE2])
-  const allResults = useMemo(() => [...matchResults.E1, ...matchResults.E2], [matchResults.E1, matchResults.E2])
+  const allResults = useMemo(() => [...resultsE1, ...resultsE2], [resultsE1, resultsE2])
   const competitionOptions: Array<{ key: TeamCompetitionFilter; label: string; count: number }> = [
     { key: 'all', label: 'Toutes', count: allResults.length },
     { key: 'championship', label: 'Championnat', count: filterMatchesByCompetition(allResults, 'championship').length },

@@ -357,7 +357,7 @@ export function PositionBreakdown({
                     aria-pressed={isSelected}
                     aria-label={`Fiche de ${player.firstName} ${player.lastName}, numéro ${player.number}, ${pos.label}`}
                     onClick={() => setSelectedNumber(player.number)}
-                    className="relative z-10 flex min-h-[480px] w-full flex-col items-center px-5 pt-16 pb-11 text-center focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-amber-300"
+                    className="relative z-10 flex min-h-[480px] w-full flex-col items-center px-5 pt-16 pb-14 text-center focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-amber-300"
                   >
                     <div className="relative z-10 flex w-[82%] min-w-0 items-start justify-between gap-2">
                       <div className="flex min-w-0 flex-col items-start gap-1.5">

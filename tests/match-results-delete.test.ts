@@ -1,9 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { ensureAuthenticatedSheetColumnCount, ensureAuthenticatedSheetTab, getAuthenticatedSheetRows, updateAuthenticatedSheetValues } = vi.hoisted(() => ({
+const {
+  ensureAuthenticatedSheetColumnCount,
+  ensureAuthenticatedSheetTab,
+  getAuthenticatedSheetRows,
+  setAuthenticatedSheetDropdownValues,
+  updateAuthenticatedSheetValues,
+} = vi.hoisted(() => ({
   ensureAuthenticatedSheetColumnCount: vi.fn(),
   ensureAuthenticatedSheetTab: vi.fn(),
   getAuthenticatedSheetRows: vi.fn(),
+  setAuthenticatedSheetDropdownValues: vi.fn(),
   updateAuthenticatedSheetValues: vi.fn(),
 }))
 
@@ -12,6 +19,7 @@ vi.mock('@/lib/google-sheets', () => ({
   ensureAuthenticatedSheetColumnCount,
   ensureAuthenticatedSheetTab,
   getAuthenticatedSheetRows,
+  setAuthenticatedSheetDropdownValues,
   updateAuthenticatedSheetValues,
 }))
 
@@ -41,6 +49,7 @@ describe('match deletion', () => {
     vi.clearAllMocks()
     ensureAuthenticatedSheetColumnCount.mockResolvedValue(undefined)
     ensureAuthenticatedSheetTab.mockResolvedValue(undefined)
+    setAuthenticatedSheetDropdownValues.mockResolvedValue(undefined)
     updateAuthenticatedSheetValues.mockResolvedValue(undefined)
   })
 

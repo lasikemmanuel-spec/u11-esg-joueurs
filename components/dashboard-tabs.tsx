@@ -693,6 +693,7 @@ export function DashboardTabs({
             matchesPlayed={matchesPlayed}
             matchResults={matchResults}
             trainingAttendance={trainingAttendance}
+            canManageChallenges={educatorIdentity?.role === 'admin' || educatorIdentity?.role === 'educator'}
           />
         )}
         {activeTab === 'educator' && (

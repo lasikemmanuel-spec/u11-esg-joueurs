@@ -26,6 +26,7 @@ export type SecurityEventType =
   | 'team_planning_event_created'
   | 'team_planning_event_updated'
   | 'team_planning_event_deleted'
+  | 'player_challenge_saved'
 
 export type SecurityEvent = {
   event: SecurityEventType
@@ -73,6 +74,7 @@ export function logSecurityEvent(event: Omit<SecurityEvent, 'timestamp'>) {
     team_planning_event_created: '📅',
     team_planning_event_updated: '📅',
     team_planning_event_deleted: '🗑️',
+    player_challenge_saved: '⚽',
   }[event.event] ?? '📋'
 
   console.log(

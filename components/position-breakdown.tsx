@@ -45,6 +45,7 @@ export function PositionBreakdown({
   matchesPlayed,
   matchResults,
   trainingAttendance,
+  canManageChallenges,
 }: {
   players: PublicPlayer[]
   stats: PlayerStats[]
@@ -52,6 +53,7 @@ export function PositionBreakdown({
   matchesPlayed: number
   matchResults: TeamMatchResults
   trainingAttendance: TrainingAttendanceSession[]
+  canManageChallenges: boolean
 }) {
   const [selectedNumber, setSelectedNumber] = useState<number | null>(null)
   const [query, setQuery] = useState('')
@@ -515,6 +517,7 @@ export function PositionBreakdown({
             onClose={() => playerDialogRef.current?.close()}
             convocation={convocations.find((convocation) => convocation.number === selectedPlayer.number)}
             matchesPlayed={matchesPlayed}
+            canManageChallenges={canManageChallenges}
             cancelledMatchesForPlayer={countCancelledCallupsForPlayer(
               selectedPlayer.number,
               convocations,

@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { Check, Pencil, X, Sparkles, Trophy, Timer, Shirt, Users, Star, ArrowUpRight } from 'lucide-react'
 import { ClubCrest } from '@/components/club-crest'
+import { PlayerJugglingChallenge } from '@/components/player-juggling-challenge'
 import { TrainingEvolutionChart } from '@/components/training-evolution-chart'
 import { PlayerOffensiveRankings } from '@/components/player-offensive-rankings'
 import { ireStatus, type IreStatus, type PlayerStats as Stats } from '@/lib/stats-shared'
@@ -351,6 +352,7 @@ export function PlayerCard({
   trainingAttendance = [],
   matchesPlayed,
   cancelledMatchesForPlayer = 0,
+  canManageChallenges = false,
   onClose,
 }: {
   stats: Stats
@@ -359,6 +361,7 @@ export function PlayerCard({
   trainingAttendance?: TrainingAttendanceSession[]
   matchesPlayed: number
   cancelledMatchesForPlayer?: number
+  canManageChallenges?: boolean
   onClose?: () => void
 }) {
   const status = IRE_STYLES[ireStatus(stats)]
@@ -461,6 +464,8 @@ export function PlayerCard({
           )}
         </div>
       </div>
+
+      {player && <PlayerJugglingChallenge playerNumber={player.number} canManage={canManageChallenges} />}
 
       {/* Bannière d'encouragement ESG */}
       <div role="status" className="flex items-center gap-3 rounded-2xl border border-amber-400/50 bg-gradient-to-r from-amber-400/15 via-[#172554]/10 to-amber-400/15 p-3 text-foreground shadow-sm dark:bg-[#112040]">

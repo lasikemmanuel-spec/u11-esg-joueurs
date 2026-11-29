@@ -425,6 +425,12 @@ export function PlayerCard({
         </div>
       </header>
 
+      {player && (
+        <div className="order-first">
+          <PlayerJugglingChallenge playerNumber={player.number} canManage={canManageChallenges} />
+        </div>
+      )}
+
       {/* Hero Joueur : Écusson Numéro + Nom en Grand + Badge Poste */}
       <div className="flex items-center gap-3.5 rounded-2xl border border-amber-400/30 bg-gradient-to-r from-[#172554]/10 via-amber-400/5 to-[#172554]/10 p-3 sm:p-4 dark:from-[#172554]/40 dark:to-[#172554]/20">
         {/* Médaillon Numéro de Maillot */}
@@ -464,12 +470,6 @@ export function PlayerCard({
           )}
         </div>
       </div>
-
-      {player && (
-        <div className="mt-1">
-          <PlayerJugglingChallenge playerNumber={player.number} canManage={canManageChallenges} />
-        </div>
-      )}
 
       {/* Bannière d'encouragement ESG */}
       <div role="status" className="flex items-center gap-3 rounded-2xl border border-amber-400/50 bg-gradient-to-r from-amber-400/15 via-[#172554]/10 to-amber-400/15 p-3 text-foreground shadow-sm dark:bg-[#112040]">

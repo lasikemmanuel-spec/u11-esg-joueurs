@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { LoaderCircle, Medal, Save } from 'lucide-react'
+import { CalendarDays, LoaderCircle, Medal, Save, Target } from 'lucide-react'
 import { challengeSeasonSessions, challengeSeasonStartYear, type PlayerJugglingSession } from '@/lib/player-juggling-challenge-shared'
 
 function today() {
@@ -82,10 +82,32 @@ export function PlayerJugglingChallenge({ playerNumber, canManage }: { playerNum
       {seasonSessions.length > 0 && <ol className="mt-3 flex gap-2 overflow-x-auto pb-1" aria-label="Historique des séances de jongles">{seasonSessions.map((session, index) => <li key={`${session.date}-${index}`} className="min-w-24 rounded-xl border border-slate-200 bg-white/60 px-3 py-2 text-center text-xs dark:border-white/10 dark:bg-white/5"><span className="block text-muted-foreground">{new Date(`${session.date}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}</span><strong className="block text-base">{session.sessionBest} jongles</strong></li>)}</ol>}
       {canManageChallenge && <div className="mt-4 border-t border-slate-200 pt-3 dark:border-white/10">
         {!enabled && <p className="mb-2 text-sm text-amber-700 dark:text-amber-300">La saisie n’est pas disponible.</p>}
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <label className="col-span-2 min-w-0 text-xs font-semibold sm:col-span-1">Date<input type="date" value={date} onChange={(event) => setDate(event.target.value)} disabled={!enabled || saving} className="mt-1 box-border w-full min-w-0 max-w-full rounded-lg border bg-background px-2 py-2 text-sm" /></label>
-          <label className="col-span-2 min-w-0 text-xs font-semibold sm:col-span-1">Objectif<input type="number" min="1" max="1000" value={target} onChange={(event) => setTarget(event.target.value)} disabled={!enabled || saving} className="mt-1 box-border w-full min-w-0 max-w-full rounded-lg border bg-background px-2 py-2 text-sm" /></label>
-          {attempts.map((attempt, index) => <label key={index} className="min-w-0 text-xs font-semibold">Essai {index + 1}<input type="number" min="0" max="1000" value={attempt} onChange={(event) => setAttempts((current) => current.map((value, item) => item === index ? event.target.value : value))} disabled={!enabled || saving} placeholder="jongles" className="mt-1 box-border w-full min-w-0 max-w-full rounded-lg border bg-background px-2 py-2 text-sm" /></label>)}
+        <div className="grid grid-cols-2 gap-2">
+          <label className="min-w-0 text-xs font-semibold">
+            <span className="mb-1 flex items-center gap-1"><CalendarDays aria-hidden="true" className="size-3.5 text-amber-600" />Date</span>
+            <input type="date" value={date} onChange={(event) => setDate(event.target.value)} disabled={!enabled || saving} className="box-border w-full min-w-0 max-w-full rounded-lg border bg-background px-1.5 py-2 text-xs sm:px-2 sm:text-sm" />
+          </label>
+          <label className="min-w-0 text-xs font-semibold">
+            <span className="mb-1 flex items-center gap-1"><Target aria-hidden="true" className="size-3.5 text-amber-600" />Objectif</span>
+            <input type="number" min="1" max="1000" value={target} onChange={(event) => setTarget(event.target.value)} disabled={!enabled || saving} className="box-border w-full min-w-0 max-w-full rounded-lg border bg-background px-1.5 py-2 text-xs sm:px-2 sm:text-sm" />
+          </label>
+        </div>
+        <div className="mt-2 grid grid-cols-3 gap-2">
+          {attempts.map((attempt, index) => (
+            <label key={index} className="min-w-0 text-xs font-semibold">
+              Essai {index + 1}
+              <input
+                type="number"
+                min="0"
+                max="1000"
+                value={attempt}
+                onChange={(event) => setAttempts((current) => current.map((value, item) => item === index ? event.target.value : value))}
+                disabled={!enabled || saving}
+                placeholder="jongles"
+                className="mt-1 box-border w-full min-w-0 max-w-full rounded-lg border bg-background px-1 py-2 text-sm"
+              />
+            </label>
+          ))}
         </div>
         <label className="mt-2 block text-xs font-semibold">Note (facultatif)<input value={note} maxLength={180} onChange={(event) => setNote(event.target.value)} disabled={!enabled || saving} placeholder="Ex. pied droit / pied gauche" className="mt-1 w-full rounded-lg border bg-background px-3 py-2 text-sm" /></label>
         <button type="button" onClick={save} disabled={!enabled || saving} className="mt-3 inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-[#172554] px-4 py-2 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50 dark:bg-amber-400 dark:text-[#172554]">{saving ? <LoaderCircle className="size-4 animate-spin" /> : <Save className="size-4" />}Enregistrer l’essai</button>

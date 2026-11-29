@@ -1,12 +1,17 @@
 import 'server-only'
-import { ensureAuthenticatedSheetTab, getAuthenticatedSheetRows, updateAuthenticatedSheetValues } from '@/lib/google-sheets'
-import type { PlayerJugglingSession } from '@/lib/player-juggling-challenge-shared'
+import { ensureAuthenticatedSheetColumnCount, ensureAuthenticatedSheetTab, getAuthenticatedSheetRows, updateAuthenticatedSheetValues } from '@/lib/google-sheets'
+import { JUGGLING_STYLES, type JugglingStyle, type PlayerJugglingSession } from '@/lib/player-juggling-challenge-shared'
 
 const TAB = '🎯 Défis joueurs'
-const HEADERS = ['Date', 'Saison', 'N° joueur', 'Joueur', 'Essai 1', 'Essai 2', 'Essai 3', 'Record séance', 'Objectif', 'Note', 'Enregistré par']
+const LEGACY_HEADERS = ['Date', 'Saison', 'N° joueur', 'Joueur', 'Essai 1', 'Essai 2', 'Essai 3', 'Record séance', 'Objectif', 'Note', 'Enregistré par']
+const HEADERS = [...LEGACY_HEADERS, 'Type de jonglage']
 
 function isHeaders(row: string[] | undefined) {
   return HEADERS.every((header, index) => row?.[index]?.trim() === header)
+}
+
+function isLegacyHeaders(row: string[] | undefined) {
+  return LEGACY_HEADERS.every((header, index) => row?.[index]?.trim() === header)
 }
 
 function seasonFor(date: string) {
@@ -26,6 +31,7 @@ function parseRow(row: string[]): PlayerJugglingSession | null {
   })
   const sessionBest = Number(row[7])
   const target = Number(row[8])
+  const jugglingStyle = JUGGLING_STYLES.find((style) => style === row[11]?.trim()) ?? null
   if (
     !/^\d{4}-\d{2}-\d{2}$/.test(date)
     || !Number.isSafeInteger(playerNumber)
@@ -45,6 +51,7 @@ function parseRow(row: string[]): PlayerJugglingSession | null {
     attempts,
     sessionBest,
     target,
+    jugglingStyle,
     note: row[9]?.trim() ?? '',
     recordedBy: row[10]?.trim() ?? '',
   }
@@ -54,11 +61,23 @@ async function getChallengeSheet() {
   await ensureAuthenticatedSheetTab(TAB)
   const sheet = await getAuthenticatedSheetRows(TAB, { cacheForSeconds: 0 })
   if (sheet.rows.length === 0 || !sheet.rows[0].some(Boolean)) {
+    await ensureAuthenticatedSheetColumnCount(sheet.sheetTitle, HEADERS.length)
     await updateAuthenticatedSheetValues([{
-      range: `'${sheet.sheetTitle.replace(/'/g, "''")}'!A1:K1`,
+      range: `'${sheet.sheetTitle.replace(/'/g, "''")}'!A1:L1`,
       values: [HEADERS],
     }])
     return { ...sheet, rows: [HEADERS] }
+  }
+  if (isLegacyHeaders(sheet.rows[0])) {
+    await ensureAuthenticatedSheetColumnCount(sheet.sheetTitle, HEADERS.length)
+    await updateAuthenticatedSheetValues([{
+      range: `'${sheet.sheetTitle.replace(/'/g, "''")}'!L1`,
+      values: [[HEADERS[11]]],
+    }])
+    return {
+      ...sheet,
+      rows: [HEADERS, ...sheet.rows.slice(1).map((row) => row.length >= HEADERS.length ? row : [...row, ''])],
+    }
   }
   if (!isHeaders(sheet.rows[0])) throw new Error('Les en-têtes de l’onglet des défis joueurs sont invalides.')
   return sheet
@@ -80,6 +99,7 @@ export async function savePlayerJugglingSession(input: {
   date: string
   attempts: number[]
   target: number
+  jugglingStyle: JugglingStyle
   note: string
   recordedBy: string
 }) {
@@ -93,13 +113,14 @@ export async function savePlayerJugglingSession(input: {
     || !Number.isSafeInteger(input.target)
     || input.target < 1
     || input.target > 1000
+    || !JUGGLING_STYLES.includes(input.jugglingStyle)
   ) {
     throw new Error('Données du défi joueur invalides.')
   }
   const sheet = await getChallengeSheet()
   const sessionBest = Math.max(...input.attempts)
   await updateAuthenticatedSheetValues([{
-    range: `'${sheet.sheetTitle.replace(/'/g, "''")}'!A${sheet.rows.length + 1}:K${sheet.rows.length + 1}`,
+    range: `'${sheet.sheetTitle.replace(/'/g, "''")}'!A${sheet.rows.length + 1}:L${sheet.rows.length + 1}`,
     values: [[
       input.date,
       seasonFor(input.date),
@@ -110,6 +131,7 @@ export async function savePlayerJugglingSession(input: {
       String(input.target),
       input.note,
       input.recordedBy,
+      input.jugglingStyle,
     ]],
   }])
   return { ...input, sessionBest }

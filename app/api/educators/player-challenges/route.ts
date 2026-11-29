@@ -3,6 +3,7 @@ import { revalidateTag } from 'next/cache'
 import { getEducatorSession, hasEducatorAccess, isSameOriginRequest } from '@/lib/educator-auth'
 import { getRoster } from '@/lib/players'
 import { getPlayerJugglingSessions, savePlayerJugglingSession } from '@/lib/player-juggling-challenge'
+import { JUGGLING_STYLES, type JugglingStyle } from '@/lib/player-juggling-challenge-shared'
 import { getClientIp, getUserAgent, logSecurityEvent } from '@/lib/security-logger'
 
 export const runtime = 'nodejs'
@@ -13,6 +14,10 @@ function response(body: object, status = 200) {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isJugglingStyle(value: unknown): value is JugglingStyle {
+  return JUGGLING_STYLES.some((style) => style === value)
 }
 
 export async function GET(request: Request) {
@@ -38,8 +43,8 @@ export async function POST(request: Request) {
   if (!hasEducatorAccess(educator)) return response({ error: 'Accès réservé aux éducateurs.' }, 403)
   let input: unknown
   try { input = await request.json() } catch { return response({ error: 'Données invalides.' }, 400) }
-  if (!isRecord(input) || typeof input.playerNumber !== 'number' || !Number.isSafeInteger(input.playerNumber) || typeof input.date !== 'string' || typeof input.target !== 'number' || !Number.isSafeInteger(input.target) || input.target < 1 || input.target > 1000 || !Array.isArray(input.attempts) || input.attempts.length < 1 || input.attempts.length > 3 || !input.attempts.every((attempt) => typeof attempt === 'number' && Number.isSafeInteger(attempt) && attempt >= 0 && attempt <= 1000) || typeof input.note !== 'string' || input.note.length > 180) {
-    return response({ error: 'Vérifie la date, l’objectif et les essais (0 à 1000 jongles).' }, 400)
+  if (!isRecord(input) || typeof input.playerNumber !== 'number' || !Number.isSafeInteger(input.playerNumber) || typeof input.date !== 'string' || typeof input.target !== 'number' || !Number.isSafeInteger(input.target) || input.target < 1 || input.target > 1000 || !Array.isArray(input.attempts) || input.attempts.length < 1 || input.attempts.length > 3 || !input.attempts.every((attempt) => typeof attempt === 'number' && Number.isSafeInteger(attempt) && attempt >= 0 && attempt <= 1000) || !isJugglingStyle(input.jugglingStyle) || typeof input.note !== 'string' || input.note.length > 180) {
+    return response({ error: 'Vérifie la date, le type de jonglage, l’objectif et les essais (0 à 1000 jongles).' }, 400)
   }
   const date = input.date
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`)) || new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) !== date) return response({ error: 'Date invalide.' }, 400)
@@ -53,6 +58,7 @@ export async function POST(request: Request) {
       date,
       attempts: input.attempts,
       target: input.target,
+      jugglingStyle: input.jugglingStyle,
       note: input.note.trim(),
       recordedBy: educator.username,
     })

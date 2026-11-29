@@ -1,3 +1,6 @@
+export const JUGGLING_STYLES = ['Pied droit', 'Pied gauche', 'Libre', 'Tête'] as const
+export type JugglingStyle = typeof JUGGLING_STYLES[number]
+
 export type PlayerJugglingSession = {
   date: string
   playerNumber: number
@@ -5,6 +8,7 @@ export type PlayerJugglingSession = {
   attempts: number[]
   sessionBest: number
   target: number
+  jugglingStyle: JugglingStyle | null
   note: string
   recordedBy: string
 }
@@ -20,4 +24,12 @@ export function challengeSeasonSessions(sessions: PlayerJugglingSession[], date:
   return sessions
     .filter((session) => challengeSeasonStartYear(session.date) === startYear)
     .sort((left, right) => left.date.localeCompare(right.date))
+}
+
+export function challengeSessionsForStyle(sessions: PlayerJugglingSession[], style: JugglingStyle | '') {
+  return style ? sessions.filter((session) => session.jugglingStyle === style) : sessions
+}
+
+export function challengeTargetForStyle(sessions: PlayerJugglingSession[], style: JugglingStyle) {
+  return challengeSessionsForStyle(sessions, style).at(-1)?.target ?? 20
 }

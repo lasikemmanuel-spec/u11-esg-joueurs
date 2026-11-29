@@ -456,7 +456,7 @@ export function MatchResultEntry({
                   const isForfeitWin = entry.resultLabel === 'Gagné par forfait'
                   const dateIsUpcoming = date >= localToday()
                   const showWeather = !isPlayed && !isCancelled && dateIsUpcoming
-                  const canEditMatch = canManage && !isCancelled && (dateIsUpcoming || isPlayed)
+                  const canEditMatch = canManage && (dateIsUpcoming || isPlayed || isCancelled)
                   const canDeleteMatch = canManage &&
                     dateIsUpcoming &&
                     !hasStartedConvocation &&

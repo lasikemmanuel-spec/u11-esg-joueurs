@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Check, Pencil, X, Sparkles, Trophy, Timer, Shirt, Users, Star, ArrowUpRight } from 'lucide-react'
 import { ClubCrest } from '@/components/club-crest'
 import { PlayerJugglingChallenge } from '@/components/player-juggling-challenge'
@@ -366,6 +366,17 @@ export function PlayerCard({
 }) {
   const status = IRE_STYLES[ireStatus(stats)]
   const [challengeOpen, setChallengeOpen] = useState(false)
+  const challengeDialogRef = useRef<HTMLDialogElement>(null)
+
+  useEffect(() => {
+    if (!challengeOpen) return
+    const dialog = challengeDialogRef.current
+    if (!dialog || dialog.open) return
+    dialog.showModal()
+    return () => {
+      if (dialog.open) dialog.close()
+    }
+  }, [challengeOpen])
   const matchPresenceRate = convocation?.presentRate ?? null
   const saturdayCallUpRate = convocation?.callUpRate ?? null
   const playerName = player ? `${player.firstName} ${player.lastName}`.trim() : stats.name
@@ -431,7 +442,7 @@ export function PlayerCard({
           <button
             type="button"
             aria-expanded={challengeOpen}
-            aria-controls={`juggling-challenge-${player.number}`}
+            aria-haspopup="dialog"
             onClick={() => setChallengeOpen((open) => !open)}
             className="inline-flex min-h-14 w-full items-center justify-between rounded-2xl border-2 border-amber-500 bg-gradient-to-r from-amber-300 via-yellow-300 to-lime-300 px-4 py-2 text-left font-black text-[#14234e] shadow-[0_6px_18px_rgba(245,158,11,0.38)] transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-400/50"
           >
@@ -449,9 +460,33 @@ export function PlayerCard({
             <span aria-hidden="true" className="ml-2 text-sm">{challengeOpen ? '▲' : '▼'}</span>
           </button>
           {challengeOpen && (
-            <div id={`juggling-challenge-${player.number}`}>
-              <PlayerJugglingChallenge playerNumber={player.number} canManage={canManageChallenges} />
-            </div>
+            <dialog
+              ref={challengeDialogRef}
+              aria-labelledby={`juggling-dialog-title-${player.number}`}
+              onClose={() => setChallengeOpen(false)}
+              onCancel={() => setChallengeOpen(false)}
+              onClick={(event) => {
+                if (event.target === event.currentTarget) event.currentTarget.close()
+              }}
+              className="fixed inset-0 m-auto max-h-[calc(100dvh-1.5rem)] w-[min(42rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain rounded-3xl border-0 bg-transparent p-0 shadow-2xl backdrop:bg-[#07102a]/80"
+            >
+              <section className="rounded-3xl border border-amber-400/60 bg-background p-3 shadow-2xl sm:p-5">
+                <header className="mb-3 flex items-center justify-between gap-3">
+                  <h2 id={`juggling-dialog-title-${player.number}`} className="text-lg font-black text-[#172554] dark:text-amber-200">
+                    ⚽ Défi foot
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => challengeDialogRef.current?.close()}
+                    aria-label="Fermer le défi foot"
+                    className="inline-flex size-10 shrink-0 items-center justify-center rounded-full border border-amber-500/40 bg-amber-400/15 text-foreground transition hover:bg-amber-400/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+                  >
+                    <X aria-hidden="true" className="size-5" />
+                  </button>
+                </header>
+                <PlayerJugglingChallenge playerNumber={player.number} canManage={canManageChallenges} />
+              </section>
+            </dialog>
           )}
         </div>
       )}

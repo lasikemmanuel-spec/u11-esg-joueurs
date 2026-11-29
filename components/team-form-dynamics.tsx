@@ -174,11 +174,10 @@ function TeamCard({ dynamics }: { dynamics: TeamDynamics }) {
                 <span>Taux de succès</span>
                 <span className="font-bold text-emerald-300">{overall.winRate}%</span>
               </div>
-              {overall.forfeitWins > 0 && (
-                <p className="mt-1 text-[10px] font-semibold text-amber-300">
-                  Dont {overall.forfeitWins} victoire{overall.forfeitWins > 1 ? 's' : ''} par forfait
-                </p>
-              )}
+              <div className="mt-1 flex items-center justify-between text-[10px] font-semibold text-amber-300">
+                <span>Victoires par forfait</span>
+                <span className="tabular-nums">{overall.forfeitWins}</span>
+              </div>
               <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
                 <div
                   className="h-full rounded-full bg-emerald-500 transition-all duration-500"

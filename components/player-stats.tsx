@@ -365,6 +365,7 @@ export function PlayerCard({
   onClose?: () => void
 }) {
   const status = IRE_STYLES[ireStatus(stats)]
+  const [challengeOpen, setChallengeOpen] = useState(false)
   const matchPresenceRate = convocation?.presentRate ?? null
   const saturdayCallUpRate = convocation?.callUpRate ?? null
   const playerName = player ? `${player.firstName} ${player.lastName}`.trim() : stats.name
@@ -426,8 +427,25 @@ export function PlayerCard({
       </header>
 
       {player && (
-        <div className="order-first">
-          <PlayerJugglingChallenge playerNumber={player.number} canManage={canManageChallenges} />
+        <div className="order-first flex flex-col gap-2">
+          <button
+            type="button"
+            aria-expanded={challengeOpen}
+            aria-controls={`juggling-challenge-${player.number}`}
+            onClick={() => setChallengeOpen((open) => !open)}
+            className="inline-flex min-h-11 w-full items-center justify-between rounded-2xl border-2 border-amber-400/60 bg-gradient-to-r from-[#172554] to-[#1e3a8a] px-4 py-3 text-left font-black text-white shadow-md"
+          >
+            <span className="flex items-center gap-2">
+              <span aria-hidden="true" className="text-xl">⚽</span>
+              <span>Défi foot</span>
+            </span>
+            <span aria-hidden="true" className="text-amber-300">{challengeOpen ? '▲' : '▼'}</span>
+          </button>
+          {challengeOpen && (
+            <div id={`juggling-challenge-${player.number}`}>
+              <PlayerJugglingChallenge playerNumber={player.number} canManage={canManageChallenges} />
+            </div>
+          )}
         </div>
       )}
 

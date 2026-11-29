@@ -1,6 +1,6 @@
 import 'server-only'
-import { ensureAuthenticatedSheetColumnCount, ensureAuthenticatedSheetTab, getAuthenticatedSheetRows, updateAuthenticatedSheetValues } from '@/lib/google-sheets'
-import type { MatchResultStatus } from '@/lib/match-result-options'
+import { ensureAuthenticatedSheetColumnCount, ensureAuthenticatedSheetTab, getAuthenticatedSheetRows, setAuthenticatedSheetDropdownValues, updateAuthenticatedSheetValues } from '@/lib/google-sheets'
+import { MATCH_RESULT_STATUSES, type MatchResultStatus } from '@/lib/match-result-options'
 
 export const MATCH_TABS = {
   E1: '⚽ Feuille de Match Equipe 1',
@@ -457,6 +457,12 @@ export async function writeMatchResult(input: MatchResultInput) {
       { range: cellRange(relocatedFromColumn, goalsAgainstRowIndex), values: [['']] },
     )
   }
+  await setAuthenticatedSheetDropdownValues(
+    sheetTitle,
+    resultRowIndex,
+    Array.from({ length: Math.ceil((Math.max(width, targetColumn + 1) - 2) / 4) }, (_, index) => 2 + index * 4),
+    [...MATCH_RESULT_STATUSES],
+  )
   updates.push(...await getMatchDetailsUpdates(input, targetColumn))
   // Keep the fixture and its optional meeting/venue details in the same Sheets batch.
   await updateAuthenticatedSheetValues(updates)

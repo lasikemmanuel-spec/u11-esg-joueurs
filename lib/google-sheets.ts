@@ -484,6 +484,51 @@ export async function updateAuthenticatedSheetValues(
   }
 }
 
+export async function setAuthenticatedSheetDropdownValues(
+  sheetTitle: string,
+  rowIndex: number,
+  columnIndexes: number[],
+  values: string[],
+) {
+  const accessToken = await getGoogleAccessToken()
+  if (!accessToken) throw new Error('Authentification Google indisponible pour modifier les listes de résultats.')
+
+  const metadata = await getSpreadsheetMetadata(accessToken)
+  const sheet = metadata.sheets?.find((item) => item.properties?.title === sheetTitle)?.properties
+  if (sheet?.sheetId === undefined) throw new Error(`Onglet « ${sheetTitle} » introuvable.`)
+
+  const response = await fetchGoogleSheetsApi(
+    `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}:batchUpdate`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        requests: columnIndexes.map((columnIndex) => ({
+          setDataValidation: {
+            range: {
+              sheetId: sheet.sheetId,
+              startRowIndex: rowIndex,
+              endRowIndex: rowIndex + 1,
+              startColumnIndex: columnIndex,
+              endColumnIndex: columnIndex + 1,
+            },
+            rule: {
+              condition: { type: 'ONE_OF_LIST', values: values.map((userEnteredValue) => ({ userEnteredValue })) },
+              strict: true,
+              showCustomUi: true,
+            },
+          },
+        })),
+      }),
+      cache: 'no-store',
+    },
+  )
+  if (!response.ok) throw new Error(`Impossible de mettre à jour les listes de résultats dans « ${sheetTitle} » (${response.status}).`)
+}
+
 export async function clearAuthenticatedSheetValues(range: string) {
   const accessToken = await getGoogleAccessToken()
   if (!accessToken) throw new Error('Authentification Google indisponible pour effacer des coordonnées.')

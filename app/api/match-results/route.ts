@@ -98,10 +98,12 @@ async function save(request: Request, editing: boolean) {
   if (
     typeof date === 'string' &&
     /^\d{4}-\d{2}-\d{2}$/.test(date) &&
-    (date < MATCH_SEASON_START || date > MATCH_SEASON_END)
+    ((date < MATCH_SEASON_START || date > MATCH_SEASON_END) && !editing)
   ) {
     return jsonResponse({
-      error: 'La date du match doit être comprise entre le 1er septembre 2026 et le 30 juin 2027.',
+      error: editing
+        ? 'La date du match est invalide.'
+        : 'La date du match doit être comprise entre le 1er septembre 2026 et le 30 juin 2027.',
     }, 400)
   }
 

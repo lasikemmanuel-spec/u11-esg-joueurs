@@ -454,7 +454,7 @@ export function MatchResultEntry({
                   const isCancelled = entry.resultLabel === 'Annulé'
                   const dateIsUpcoming = date >= localToday()
                   const showWeather = !isPlayed && !isCancelled && dateIsUpcoming
-                  const canEditMatch = canManage && !isCancelled && dateIsUpcoming
+                  const canEditMatch = canManage && !isCancelled && (dateIsUpcoming || isPlayed)
                   const canDeleteMatch = canManage &&
                     dateIsUpcoming &&
                     !hasStartedConvocation &&
@@ -607,14 +607,16 @@ export function MatchResultEntry({
                                     aria-label={'Modifier le match contre ' + (entry.opponent || 'cet adversaire')}
                                     title="Modifier le match"
                                     className={[
-                                      'inline-flex min-h-8 items-center justify-center gap-1 rounded-lg border px-2 text-[10px] font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37] disabled:opacity-50',
+                                      isPlayed
+                                        ? 'inline-flex size-7 items-center justify-center rounded-full opacity-65 transition hover:bg-white/20 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37] disabled:opacity-50'
+                                        : 'inline-flex min-h-8 items-center justify-center gap-1 rounded-lg border px-2 text-[10px] font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37] disabled:opacity-50',
                                       isE1
                                         ? 'border-white/20 bg-white/10 text-white hover:bg-white/20'
                                         : 'border-blue-950/15 bg-blue-950/10 text-blue-950 hover:bg-blue-950/20',
                                     ].join(' ')}
                                   >
                                     <Pencil aria-hidden="true" className="size-3.5" />
-                                    <span>Modifier</span>
+                                    {!isPlayed && <span>Modifier</span>}
                                   </button>
                                 )}
                                 {canDeleteMatch && (

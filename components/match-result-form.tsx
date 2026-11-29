@@ -113,7 +113,7 @@ export function MatchResultForm({
           </label>
           <label className="flex min-w-0 flex-col gap-1 text-xs font-bold text-[#172554] dark:text-amber-200">
             <span className="flex items-center gap-1"><CalendarDays aria-hidden="true" className="size-3.5 text-[#b58b00] dark:text-amber-400" /> Date</span>
-            <input type="date" required min={MATCH_SEASON_START} max={MATCH_SEASON_END} value={draft.date} onChange={(event) => updateDraft({ date: event.target.value })} className={dateTimeInputClass} />
+            <input type="date" required min={editingSlot === null ? MATCH_SEASON_START : undefined} max={editingSlot === null ? MATCH_SEASON_END : undefined} value={draft.date} onChange={(event) => updateDraft({ date: event.target.value })} className={dateTimeInputClass} />
           </label>
           <label className="col-span-full flex min-w-0 flex-col gap-1 text-xs font-bold text-[#172554] dark:text-amber-200">
             Adversaire

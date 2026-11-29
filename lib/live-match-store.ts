@@ -75,6 +75,17 @@ export async function archiveLiveMatchHistory(
   }])
 }
 
+export async function updateLiveMatchHistoryEntry(entry: LiveMatchHistoryEntry): Promise<void> {
+  const { sheetTitle, rows } = await getHistoryRows({ cacheForSeconds: 0 })
+  const rowIndex = rows.findIndex((row, index) => index > 0 && row[0] === entry.id)
+  if (rowIndex < 0) throw new Error(`Feuille archivée introuvable : ${entry.id}`)
+  const escapedTitle = sheetTitle.replace(/'/g, "''")
+  await updateAuthenticatedSheetValues([{
+    range: `'${escapedTitle}'!E${rowIndex + 1}`,
+    values: [[JSON.stringify(entry)]],
+  }])
+}
+
 export async function getSavedLiveMatchHistory(options: { cacheForSeconds?: number } = {}) {
   const { rows } = await getHistoryRows(options)
   return rows.flatMap((row, index) => {

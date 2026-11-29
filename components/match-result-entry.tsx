@@ -589,6 +589,7 @@ export function MatchResultEntry({
                                     players={players}
                                     compact
                                     tone={isE1 ? 'dark' : 'light'}
+                                    canEdit={canManage}
                                     match={{
                                       date,
                                       team: entry.team,

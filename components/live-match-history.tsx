@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { History, X } from 'lucide-react'
+import { History, Pencil, X } from 'lucide-react'
 import type {
   LiveMatchEvent,
   LiveMatchHistoryEntry,
@@ -70,6 +70,7 @@ export function LiveMatchHistory({
   compact = false,
   tone = 'dark',
   match,
+  canEdit = false,
 }: {
   players: PublicPlayer[]
   compact?: boolean
@@ -81,6 +82,7 @@ export function LiveMatchHistory({
     opponent: string
     score: string
   }
+  canEdit?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [history, setHistory] = useState<HistoryItem[] | null>(null)
@@ -88,6 +90,17 @@ export function LiveMatchHistory({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const selected = history?.find((item) => item.id === selectedId) ?? history?.[0]
+
+  const [correcting, setCorrecting] = useState(false)
+  const [durationInput, setDurationInput] = useState('')
+  const [correctionSaving, setCorrectionSaving] = useState(false)
+  const [correctionError, setCorrectionError] = useState('')
+
+  // Reset correction form when switching between history entries
+  useEffect(() => {
+    setCorrecting(false)
+    setCorrectionError('')
+  }, [selectedId])
 
   useEffect(() => {
     if (!open) return
@@ -136,6 +149,36 @@ export function LiveMatchHistory({
 
   function isHistoryItems(value: unknown): value is HistoryItem[] {
     return Array.isArray(value) && value.every(isHistoryItem)
+  }
+
+  async function confirmCorrection() {
+    if (!selected) return
+    const minutes = Number.parseInt(durationInput, 10)
+    if (!Number.isSafeInteger(minutes) || minutes < 1 || minutes > 300) {
+      setCorrectionError('Durée invalide. Saisis un nombre de minutes entre 1 et 300.')
+      return
+    }
+    setCorrectionSaving(true)
+    setCorrectionError('')
+    try {
+      const response = await fetch('/api/educators/live-match', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: selected.id, durationMinutes: minutes }),
+      })
+      const result = await response.json() as { error?: string; entry?: unknown; summary?: unknown }
+      if (!response.ok) throw new Error(result.error ?? 'Impossible de corriger la durée.')
+      const corrected = { ...(result.entry as object), summary: result.summary }
+      if (!isHistoryItem(corrected)) throw new Error('Réponse inattendue du serveur.')
+      setHistory((prev) =>
+        prev ? prev.map((item) => item.id === corrected.id ? corrected : item) : prev,
+      )
+      setCorrecting(false)
+    } catch (saveError) {
+      setCorrectionError(saveError instanceof Error ? saveError.message : 'Impossible de corriger la durée.')
+    } finally {
+      setCorrectionSaving(false)
+    }
   }
 
   return (
@@ -260,6 +303,66 @@ export function LiveMatchHistory({
                           </div>
                         ))}
                       </section>
+
+                      {canEdit && (
+                        <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3">
+                          {!correcting ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setDurationInput(String(Math.round(selected.session.elapsedSeconds / 60)))
+                                setCorrectionError('')
+                                setCorrecting(true)
+                              }}
+                              className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-bold text-white hover:bg-white/20"
+                            >
+                              <Pencil aria-hidden="true" className="size-3.5 text-amber-200" />
+                              Corriger la durée
+                            </button>
+                          ) : (
+                            <div className="space-y-2">
+                              <p className="text-xs font-black uppercase tracking-wide text-amber-200">Corriger la durée du match</p>
+                              <div className="flex items-center gap-2">
+                                <label className="text-xs font-bold text-white/70">
+                                  Durée réelle (minutes)
+                                  <input
+                                    type="number"
+                                    min={1}
+                                    max={300}
+                                    value={durationInput}
+                                    onChange={(e) => setDurationInput(e.target.value)}
+                                    disabled={correctionSaving}
+                                    className="mt-1 block w-24 rounded-lg border border-white/15 bg-[#101c41] px-2 py-1 text-sm text-white tabular-nums"
+                                  />
+                                </label>
+                              </div>
+                              {correctionError && (
+                                <p role="alert" className="rounded-lg border border-rose-200/30 bg-rose-400/10 px-3 py-2 text-xs text-rose-100">
+                                  {correctionError}
+                                </p>
+                              )}
+                              <div className="flex gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => void confirmCorrection()}
+                                  disabled={correctionSaving}
+                                  className="rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-black text-blue-950 hover:bg-amber-300 disabled:opacity-50"
+                                >
+                                  {correctionSaving ? 'Enregistrement…' : 'Confirmer'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => { setCorrecting(false); setCorrectionError('') }}
+                                  disabled={correctionSaving}
+                                  className="rounded-lg border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-bold text-white hover:bg-white/20 disabled:opacity-50"
+                                >
+                                  Annuler
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
 
                       <section className="rounded-xl border border-white/10 bg-white/[0.04] p-3">
                         <h3 className="mb-2 text-xs font-black uppercase tracking-wide text-amber-200">Actions du match</h3>

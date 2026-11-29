@@ -23,6 +23,7 @@ import {
   getSavedLiveMatch,
   resetFinalizedLiveMatch,
   saveLiveMatchSession,
+  updateLiveMatchHistoryEntry,
 } from '@/lib/live-match-store'
 import { MATCH_SEASON_END, MATCH_SEASON_START } from '@/lib/match-season'
 import { getClientIp, getUserAgent, logSecurityEvent } from '@/lib/security-logger'
@@ -448,5 +449,70 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error('Erreur d’enregistrement du match en direct:', error)
     return jsonResponse({ error: error instanceof Error ? error.message : 'Impossible d’enregistrer le match en direct.' }, 500)
+  }
+}
+
+export async function PATCH(request: Request) {
+  if (!isSameOriginRequest(request)) {
+    return jsonResponse({ error: 'Requête non autorisée.' }, 403)
+  }
+  const access = await authorize(request)
+  if (access.response) return access.response
+
+  try {
+    const body = await request.json() as unknown
+    if (
+      !isRecord(body) ||
+      typeof body.id !== 'string' ||
+      !body.id ||
+      typeof body.durationMinutes !== 'number' ||
+      !Number.isSafeInteger(body.durationMinutes) ||
+      body.durationMinutes < 1 ||
+      body.durationMinutes > 300
+    ) {
+      return jsonResponse({ error: 'Paramètres invalides. Fournis id (string) et durationMinutes (entier 1–300).' }, 400)
+    }
+    const { id, durationMinutes } = body as { id: string; durationMinutes: number }
+
+    const historyItems = await getSavedLiveMatchHistory({ cacheForSeconds: 0 })
+    const entry = historyItems.find((item) => item.id === id)
+    if (!entry) {
+      return jsonResponse({ error: 'Feuille archivée introuvable.' }, 404)
+    }
+
+    // Validate: new duration must cover all recorded events
+    const maxEventMinute = entry.session.events.reduce(
+      (max, event) => Math.max(max, event.minute),
+      0,
+    )
+    if (durationMinutes < maxEventMinute) {
+      return jsonResponse({
+        error: `La durée corrigée (${durationMinutes} min) ne peut pas être inférieure à la dernière action enregistrée (min ${maxEventMinute}).`,
+      }, 400)
+    }
+
+    const newElapsedSeconds = durationMinutes * 60
+    const correctedSession: typeof entry.session = {
+      ...entry.session,
+      elapsedSeconds: newElapsedSeconds,
+      runningSince: null,
+    }
+    const summary = calculateLiveMatchSummary(correctedSession)
+    const correctedEntry: LiveMatchHistoryEntry = { ...entry, session: correctedSession }
+    await updateLiveMatchHistoryEntry(correctedEntry)
+
+    logSecurityEvent({
+      event: 'live_match_modified',
+      username: access.educator!.username,
+      ip: getClientIp(request),
+      userAgent: getUserAgent(request),
+      role: access.educator!.role,
+      detail: `action=correct_duration id=${id} durationMinutes=${durationMinutes}`,
+    })
+
+    return jsonResponse({ ok: true, entry: correctedEntry, summary })
+  } catch (error) {
+    console.error('Erreur de correction de durée du match archivé:', error)
+    return jsonResponse({ error: error instanceof Error ? error.message : 'Impossible de corriger la durée du match.' }, 500)
   }
 }

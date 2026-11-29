@@ -438,7 +438,7 @@ export function DashboardTabs({
     return (
       <>
         {mainHeader}
-        <main className="relative z-20 mx-auto flex max-w-7xl flex-col gap-4 px-4 pt-6 pb-8 md:gap-6 md:px-6 md:pt-8 md:pb-8 xl:pb-8">
+        <main className="relative z-20 mx-auto flex max-w-7xl flex-col gap-4 px-4 pt-6 pb-[calc(8rem+env(safe-area-inset-bottom))] md:gap-6 md:px-6 md:pt-8 md:pb-[calc(8rem+env(safe-area-inset-bottom))] xl:pb-8">
           <section className="mx-auto w-full max-w-md overflow-hidden rounded-2xl border border-amber-400/40 bg-card shadow-2xl">
             <div className="bg-gradient-to-r from-[#172554] via-[#1e3a8a] to-[#172554] p-5 text-center text-white border-b border-amber-400/30">
               <ClubCrest className="mx-auto size-16 ring-2 ring-amber-400/80 shadow-md" />
@@ -509,7 +509,7 @@ export function DashboardTabs({
   return (
     <>
     {mainHeader}
-    <main className="relative z-20 mx-auto flex max-w-7xl flex-col gap-4 px-4 pt-6 pb-8 md:gap-6 md:px-6 md:pt-8 md:pb-8 xl:pb-8">
+    <main className="relative z-20 mx-auto flex max-w-7xl flex-col gap-4 px-4 pt-6 pb-[calc(8rem+env(safe-area-inset-bottom))] md:gap-6 md:px-6 md:pt-8 md:pb-[calc(8rem+env(safe-area-inset-bottom))] xl:pb-8">
     <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm xl:grid xl:grid-cols-[220px_minmax(0,1fr)]">
       <nav aria-label="Navigation principale" className="hidden border-b border-border bg-card p-2 xl:block xl:border-r xl:border-b-0 xl:p-3">
         <div className="mx-auto flex max-w-3xl gap-2 rounded-full bg-muted p-1 xl:flex-col xl:rounded-xl">
@@ -731,7 +731,7 @@ export function DashboardTabs({
       )}
       <nav
         aria-label="Navigation principale"
-        className="relative z-50 mt-4 overflow-visible border-t border-accent/60 bg-card/90 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-8px_28px_rgba(23,37,84,0.12)] backdrop-blur-xl xl:hidden"
+        className="fixed inset-x-0 bottom-0 z-50 overflow-visible border-t border-accent/60 bg-card/95 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-8px_28px_rgba(23,37,84,0.16)] backdrop-blur-xl xl:hidden"
       >
         {moreMenuOpen && moreMenuTabs.length > 0 && (
           <div

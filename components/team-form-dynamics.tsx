@@ -151,7 +151,7 @@ function TeamCard({ dynamics }: { dynamics: TeamDynamics }) {
               {recentMatches.map((match, idx) => (
                 <div
                   key={`${match.date}-${idx}`}
-                  className="group relative flex h-44 w-32 shrink-0 flex-col items-center gap-1 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.05] p-2 transition hover:bg-white/10"
+                  className="group relative flex h-36 w-24 shrink-0 flex-col items-center gap-1 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.05] p-2 transition hover:bg-white/10"
                 >
                   <OutcomePill outcome={match.outcome} />
                   <span className="font-mono text-[11px] font-bold text-white/90">

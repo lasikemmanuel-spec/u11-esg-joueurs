@@ -406,10 +406,13 @@ export function PositionBreakdown({
                     aria-haspopup="dialog"
                     aria-label={`Ouvrir le défi jongles de ${player.firstName} ${player.lastName}`}
                     onClick={() => setChallengePlayerNumber(player.number)}
-                    className="absolute top-[6.5rem] right-[8%] z-20 inline-flex items-center gap-1.5 rounded-full border-2 border-amber-200 bg-gradient-to-br from-amber-300 via-yellow-300 to-amber-500 px-2.5 py-1.5 text-[9px] font-black uppercase tracking-wide text-[#14234e] shadow-[0_3px_10px_rgba(245,158,11,0.5)] transition hover:-rotate-2 hover:scale-105 hover:brightness-110 active:scale-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-200/70"
+                   className="absolute bottom-1 left-1/2 z-20 inline-flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border-2 border-amber-200 bg-gradient-to-r from-[#101a3d] via-[#1e3a8a] to-[#101a3d] px-3 py-1 text-xs font-black text-amber-100 shadow-[0_0_18px_rgba(251,191,36,0.55)] ring-2 ring-amber-400/80 transition hover:-translate-y-1 hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-200"
                   >
-                    <span className="challenge-juggling-ball inline-block text-sm leading-none" aria-hidden="true">⚽</span>
-                    Défi jongles
+                   <span className="inline-flex size-6 items-center justify-center rounded-full border border-amber-100/80 bg-gradient-to-br from-amber-300 to-orange-400 text-sm shadow-inner" aria-hidden="true">
+                      <span className="challenge-juggling-ball inline-block leading-none">⚽</span>
+                    </span>
+                    <span className="tracking-wide">Défi foot</span>
+                    <span aria-hidden="true" className="text-amber-300">✦</span>
                   </button>
                 </article>
               )

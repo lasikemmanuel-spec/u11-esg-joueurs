@@ -465,7 +465,11 @@ export function PlayerCard({
         </div>
       </div>
 
-      {player && <PlayerJugglingChallenge playerNumber={player.number} canManage={canManageChallenges} />}
+      {player && (
+        <div className="mt-1">
+          <PlayerJugglingChallenge playerNumber={player.number} canManage={canManageChallenges} />
+        </div>
+      )}
 
       {/* Bannière d'encouragement ESG */}
       <div role="status" className="flex items-center gap-3 rounded-2xl border border-amber-400/50 bg-gradient-to-r from-amber-400/15 via-[#172554]/10 to-amber-400/15 p-3 text-foreground shadow-sm dark:bg-[#112040]">

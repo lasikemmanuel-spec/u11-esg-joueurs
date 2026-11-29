@@ -13,6 +13,7 @@ function today() {
 export function PlayerJugglingChallenge({ playerNumber, canManage }: { playerNumber: number; canManage: boolean }) {
   const [sessions, setSessions] = useState<PlayerJugglingSession[]>([])
   const [enabled, setEnabled] = useState(false)
+  const [canManageChallenge, setCanManageChallenge] = useState(canManage)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -31,7 +32,8 @@ export function PlayerJugglingChallenge({ playerNumber, canManage }: { playerNum
         if (active) {
           const loadedSessions = Array.isArray(data.sessions) ? data.sessions as PlayerJugglingSession[] : []
           setSessions(loadedSessions)
-          setEnabled(Boolean(data.enabled))
+          setEnabled(data.enabled !== false)
+          setCanManageChallenge(canManage || Boolean(data.canManage))
           const latest = challengeSeasonSessions(loadedSessions, today()).at(-1)
           if (latest) setTarget(String(latest.target))
         }
@@ -39,7 +41,7 @@ export function PlayerJugglingChallenge({ playerNumber, canManage }: { playerNum
       .catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : 'Chargement impossible.') })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [playerNumber])
+  }, [canManage, playerNumber])
 
   const startYear = challengeSeasonStartYear(today())
   const seasonSessions = useMemo(() => challengeSeasonSessions(sessions, today()), [sessions])
@@ -78,8 +80,8 @@ export function PlayerJugglingChallenge({ playerNumber, canManage }: { playerNum
       </div>
       <div className="mt-3" aria-label={`Progression vers l’objectif : ${progress}%`}><div className="mb-1 flex justify-between text-xs"><span>Progression vers l’objectif</span><span>{record} / {seasonSessions.at(-1)?.target ?? target} jongles</span></div><div className="h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-white/10"><div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${progress}%` }} /></div></div>
       {seasonSessions.length > 0 && <ol className="mt-3 flex gap-2 overflow-x-auto pb-1" aria-label="Historique des séances de jongles">{seasonSessions.map((session, index) => <li key={`${session.date}-${index}`} className="min-w-24 rounded-xl border border-slate-200 bg-white/60 px-3 py-2 text-center text-xs dark:border-white/10 dark:bg-white/5"><span className="block text-muted-foreground">{new Date(`${session.date}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}</span><strong className="block text-base">{session.sessionBest} jongles</strong></li>)}</ol>}
-      {canManage && <div className="mt-4 border-t border-slate-200 pt-3 dark:border-white/10">
-        {!enabled && <p className="mb-2 text-sm text-amber-700 dark:text-amber-300">La saisie sera disponible après publication de l’application.</p>}
+      {canManageChallenge && <div className="mt-4 border-t border-slate-200 pt-3 dark:border-white/10">
+        {!enabled && <p className="mb-2 text-sm text-amber-700 dark:text-amber-300">La saisie n’est pas disponible.</p>}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <label className="text-xs font-semibold">Date<input type="date" value={date} onChange={(event) => setDate(event.target.value)} disabled={!enabled || saving} className="mt-1 w-full rounded-lg border bg-background px-2 py-2 text-sm" /></label>
           <label className="text-xs font-semibold">Objectif<input type="number" min="1" max="1000" value={target} onChange={(event) => setTarget(event.target.value)} disabled={!enabled || saving} className="mt-1 w-full rounded-lg border bg-background px-2 py-2 text-sm" /></label>

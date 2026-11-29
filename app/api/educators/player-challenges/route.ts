@@ -23,7 +23,7 @@ export async function GET(request: Request) {
   if (!Number.isSafeInteger(number) || number < 0) return response({ error: 'Joueur invalide.' }, 400)
   try {
     const sessions = await getPlayerJugglingSessions(number)
-    return response({ sessions, canManage: hasEducatorAccess(educator), enabled: process.env.VERCEL_ENV === 'production' })
+    return response({ sessions, canManage: hasEducatorAccess(educator), enabled: true })
   } catch (error) {
     console.error('Erreur de lecture du défi joueur:', error)
     return response({ error: 'Impossible de charger le suivi du défi.' }, 503)
@@ -31,7 +31,6 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  if (process.env.VERCEL_ENV !== 'production') return response({ error: 'Enregistrement désactivé dans cet aperçu.' }, 403)
   if (!isSameOriginRequest(request)) return response({ error: 'Requête non autorisée.' }, 403)
   let educator
   try { educator = await getEducatorSession(request) } catch { return response({ error: 'Connexion indisponible.' }, 503) }

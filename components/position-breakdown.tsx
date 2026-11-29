@@ -406,10 +406,10 @@ export function PositionBreakdown({
                     aria-haspopup="dialog"
                     aria-label={`Ouvrir le défi jongles de ${player.firstName} ${player.lastName}`}
                     onClick={() => setChallengePlayerNumber(player.number)}
-                    className="absolute top-[10.2rem] right-[8%] z-20 inline-flex items-center gap-1.5 rounded-full border-2 border-amber-200 bg-gradient-to-br from-amber-300 via-yellow-300 to-amber-500 px-2.5 py-1.5 text-[10px] font-black uppercase tracking-wide text-[#14234e] shadow-[0_3px_10px_rgba(245,158,11,0.5)] transition hover:scale-105 hover:brightness-110 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-200/70"
+                    className="absolute top-[6.5rem] right-[8%] z-20 inline-flex items-center gap-1.5 rounded-full border-2 border-amber-200 bg-gradient-to-br from-amber-300 via-yellow-300 to-amber-500 px-2.5 py-1.5 text-[9px] font-black uppercase tracking-wide text-[#14234e] shadow-[0_3px_10px_rgba(245,158,11,0.5)] transition hover:-rotate-2 hover:scale-105 hover:brightness-110 active:scale-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-200/70"
                   >
                     <span className="challenge-juggling-ball inline-block text-sm leading-none" aria-hidden="true">⚽</span>
-                    Défi
+                    Défi jongles
                   </button>
                 </article>
               )

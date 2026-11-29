@@ -406,13 +406,12 @@ export function PositionBreakdown({
                     aria-haspopup="dialog"
                     aria-label={`Ouvrir le défi jongles de ${player.firstName} ${player.lastName}`}
                     onClick={() => setChallengePlayerNumber(player.number)}
-                   className="absolute bottom-1 left-1/2 z-20 inline-flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border-2 border-amber-200 bg-gradient-to-r from-[#101a3d] via-[#1e3a8a] to-[#101a3d] px-3 py-1 text-xs font-black text-amber-100 shadow-[0_0_18px_rgba(251,191,36,0.55)] ring-2 ring-amber-400/80 transition hover:-translate-y-1 hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-200"
+                   className="absolute bottom-5 left-1/2 z-20 inline-flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border-2 border-amber-200 bg-gradient-to-r from-[#101a3d] via-[#1e3a8a] to-[#101a3d] px-2 py-1 text-[11px] font-black text-amber-100 shadow-[0_0_18px_rgba(251,191,36,0.55)] ring-2 ring-amber-400/80 transition hover:-translate-y-1 hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-200"
                   >
-                   <span className="inline-flex size-6 items-center justify-center rounded-full border border-amber-100/80 bg-gradient-to-br from-amber-300 to-orange-400 text-sm shadow-inner" aria-hidden="true">
+                   <span className="inline-flex size-5 items-center justify-center rounded-full border border-amber-100/80 bg-gradient-to-br from-amber-300 to-orange-400 text-xs shadow-inner" aria-hidden="true">
                       <span className="challenge-juggling-ball inline-block leading-none">⚽</span>
                     </span>
-                    <span className="tracking-wide">Défi foot</span>
-                    <span aria-hidden="true" className="text-amber-300">✦</span>
+                   <span className="tracking-wide">Défi foot</span>
                   </button>
                 </article>
               )

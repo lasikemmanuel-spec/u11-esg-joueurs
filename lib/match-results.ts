@@ -13,7 +13,7 @@ export type MatchResult = {
   opponent: string | null
   competition: string | null
   homeAway: string | null
-  resultLabel: string
+  resultLabel?: string
   goalsFor: number
   goalsAgainst: number
   outcome: 'win' | 'draw' | 'loss'

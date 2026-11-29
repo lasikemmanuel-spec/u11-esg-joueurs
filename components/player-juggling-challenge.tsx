@@ -82,14 +82,14 @@ export function PlayerJugglingChallenge({ playerNumber, canManage }: { playerNum
       {seasonSessions.length > 0 && <ol className="mt-3 flex gap-2 overflow-x-auto pb-1" aria-label="Historique des séances de jongles">{seasonSessions.map((session, index) => <li key={`${session.date}-${index}`} className="min-w-24 rounded-xl border border-slate-200 bg-white/60 px-3 py-2 text-center text-xs dark:border-white/10 dark:bg-white/5"><span className="block text-muted-foreground">{new Date(`${session.date}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}</span><strong className="block text-base">{session.sessionBest} jongles</strong></li>)}</ol>}
       {canManageChallenge && <div className="mt-4 border-t border-slate-200 pt-3 dark:border-white/10">
         {!enabled && <p className="mb-2 text-sm text-amber-700 dark:text-amber-300">La saisie n’est pas disponible.</p>}
-        <div className="grid grid-cols-2 gap-2">
-          <label className="min-w-0 text-xs font-semibold">
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="w-36 max-w-full shrink-0 text-xs font-semibold sm:w-40">
             <span className="mb-1 flex items-center gap-1"><CalendarDays aria-hidden="true" className="size-3.5 text-amber-600" />Date</span>
-            <input type="date" value={date} onChange={(event) => setDate(event.target.value)} disabled={!enabled || saving} className="box-border w-full min-w-0 max-w-full rounded-lg border bg-background px-1.5 py-2 text-xs sm:px-2 sm:text-sm" />
+            <input type="date" value={date} onChange={(event) => setDate(event.target.value)} disabled={!enabled || saving} className="box-border w-full min-w-0 max-w-full rounded-lg border bg-background px-1.5 py-2 text-xs" />
           </label>
-          <label className="min-w-0 text-xs font-semibold">
+          <label className="w-20 max-w-full shrink-0 text-xs font-semibold sm:w-24">
             <span className="mb-1 flex items-center gap-1"><Target aria-hidden="true" className="size-3.5 text-amber-600" />Objectif</span>
-            <input type="number" min="1" max="1000" value={target} onChange={(event) => setTarget(event.target.value)} disabled={!enabled || saving} className="box-border w-full min-w-0 max-w-full rounded-lg border bg-background px-1.5 py-2 text-xs sm:px-2 sm:text-sm" />
+            <input type="number" min="1" max="1000" value={target} onChange={(event) => setTarget(event.target.value)} disabled={!enabled || saving} className="box-border w-full min-w-0 max-w-full rounded-lg border bg-background px-1.5 py-2 text-sm" />
           </label>
         </div>
         <div className="mt-2 grid grid-cols-3 gap-2">

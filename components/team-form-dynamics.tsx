@@ -112,9 +112,17 @@ function TeamCard({ dynamics }: { dynamics: TeamDynamics }) {
 
         {/* Badge de série */}
         {overall.matches > 0 && (
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-400/15 px-3 py-1 text-xs font-bold text-amber-300 shadow-sm">
-            <Flame className="size-3.5 text-amber-400" />
-            <span>{streak.label}</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-400/15 px-3 py-1 text-xs font-bold text-amber-300 shadow-sm">
+              <Flame className="size-3.5 text-amber-400" />
+              <span>{streak.label}</span>
+            </div>
+            {overall.forfeitWins > 0 && (
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-yellow-300/40 bg-yellow-300/15 px-3 py-1 text-xs font-black text-yellow-200 shadow-sm">
+                <span>{overall.forfeitWins}</span>
+                <span>victoire{overall.forfeitWins > 1 ? 's' : ''} par forfait</span>
+              </div>
+            )}
           </div>
         )}
       </div>

@@ -453,6 +453,7 @@ export function MatchResultEntry({
                   const isE1 = entry.team === 'E1'
                   const isPlayed = entry.goalsFor !== null && entry.goalsAgainst !== null && entry.resultLabel !== 'Annulé'
                   const isCancelled = entry.resultLabel === 'Annulé'
+                  const isForfeitWin = entry.resultLabel === 'Gagné par forfait'
                   const dateIsUpcoming = date >= localToday()
                   const showWeather = !isPlayed && !isCancelled && dateIsUpcoming
                   const canEditMatch = canManage && !isCancelled && (dateIsUpcoming || isPlayed)
@@ -479,7 +480,7 @@ export function MatchResultEntry({
                   )
                   const matchPanelId = `match-details-${date}-${entry.team}-${entry.slotColumn}`
                   const isMatchExpanded = expandedMatchKeys.has(matchKey)
-                  const scoreBg = result === 'Gagné'
+                  const scoreBg = result?.startsWith('Gagné')
                     ? 'bg-emerald-500 text-white'
                     : result === 'Perdu'
                       ? 'bg-red-500 text-white'
@@ -547,8 +548,9 @@ export function MatchResultEntry({
                               </span>
                             </span>
                             {(isPlayed || isCancelled) && (
-                              <span className={['shrink-0 rounded-xl px-2.5 py-1.5 font-mono text-sm font-black shadow-sm', scoreBg].join(' ')}>
-                                {scoreLabel}
+                              <span className="flex shrink-0 flex-col items-center gap-0.5">
+                                <span className={['rounded-xl px-2.5 py-1.5 font-mono text-sm font-black shadow-sm', scoreBg].join(' ')}>{scoreLabel}</span>
+                                {isForfeitWin && <span className="text-[9px] font-black uppercase tracking-wide opacity-85">Forfait</span>}
                               </span>
                             )}
                           </span>
@@ -568,7 +570,7 @@ export function MatchResultEntry({
                             )}
                           </span>
                         </button>
-                        {(showWeather || canEditMatch || canDeleteMatch || (canManage && isPlayed) || isCancelled) && (
+                        {(showWeather || canEditMatch || canDeleteMatch || (canManage && isPlayed) || isCancelled || isForfeitWin) && (
                           <div className={`flex min-w-0 items-center gap-2 pl-7 sm:pl-10 ${showWeather ? 'justify-between' : 'justify-end'}`}>
                             {showWeather && (
                               <span className="min-w-0 flex-1">
@@ -583,13 +585,13 @@ export function MatchResultEntry({
                                 />
                               </span>
                             )}
-                            {(canEditMatch || canDeleteMatch || (canManage && isPlayed) || isCancelled) && (
+                            {(canEditMatch || canDeleteMatch || (canManage && isPlayed) || isCancelled || isForfeitWin) && (
                               <div className="flex shrink-0 items-center gap-1.5">
-                                {isCancelled && (
+                                {(isCancelled || isForfeitWin) && (
                                   <button
                                     type="button"
                                     onClick={() => setCancelledSheet(entry)}
-                                    aria-label={`Voir les convoqués pour le match annulé contre ${entry.opponent}`}
+                                    aria-label={`Voir les convoqués pour le match contre ${entry.opponent}`}
                                     className={`inline-flex min-h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[10px] font-bold transition hover:bg-white/20 ${isE1 ? 'border-white/20 bg-white/10 text-white' : 'border-blue-950/15 bg-white/35 text-blue-950'}`}
                                   >
                                     <UsersRound aria-hidden="true" className="size-3.5" />
@@ -780,12 +782,12 @@ export function MatchResultEntry({
             <section role="dialog" aria-modal="true" aria-labelledby="cancelled-callups-title" className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-[#d4af37]/50 bg-card p-4 shadow-2xl sm:rounded-3xl">
               <header className="flex items-start justify-between gap-3">
                 <div>
-                  <h2 id="cancelled-callups-title" className="text-lg font-black text-[#172554] dark:text-white">Feuille du match annulé</h2>
+                  <h2 id="cancelled-callups-title" className="text-lg font-black text-[#172554] dark:text-white">{cancelledSheet.resultLabel === 'Annulé' ? 'Feuille du match annulé' : 'Feuille du match par forfait'}</h2>
                   <p className="mt-1 text-sm text-muted-foreground">{cancelledSheet.opponent} · {new Date(`${cancelledDate}T12:00:00`).toLocaleDateString('fr-FR')} · ES Genech {cancelledSheet.team === 'E1' ? '1' : '2'}</p>
                 </div>
                 <button type="button" onClick={() => setCancelledSheet(null)} aria-label="Fermer la feuille" className="grid size-9 shrink-0 place-items-center rounded-full bg-muted"><X aria-hidden="true" className="size-4" /></button>
               </header>
-              <p className="mt-4 rounded-xl bg-amber-100 px-3 py-2 text-sm font-bold text-amber-950">Match annulé · {calledPlayers.length} convoqué{calledPlayers.length === 1 ? '' : 's'}</p>
+              <p className="mt-4 rounded-xl bg-amber-100 px-3 py-2 text-sm font-bold text-amber-950">{cancelledSheet.resultLabel === 'Annulé' ? 'Match annulé' : 'Victoire par forfait'} · {calledPlayers.length} convoqué{calledPlayers.length === 1 ? '' : 's'}</p>
               {calledPlayers.length ? <ul className="mt-3 divide-y divide-border rounded-xl border border-border px-3">{calledPlayers.map((player) => <li key={player.name} className="flex items-center justify-between gap-2 py-2 text-sm font-semibold"><span>{player.name}</span>{player.absent && <span className="text-xs font-bold text-amber-700">Absent</span>}</li>)}</ul> : <p className="mt-3 rounded-xl border border-border p-3 text-sm text-muted-foreground">Aucune convocation enregistrée pour ce match.</p>}
             </section>
           </div>

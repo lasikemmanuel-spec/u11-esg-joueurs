@@ -428,7 +428,7 @@ export function TeamFormDynamics({ matchResults }: { matchResults: TeamMatchResu
 
         <div className="flex flex-col gap-2 border-t border-white/10 pt-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-[10px] font-black uppercase tracking-[0.16em] text-white/55">Type de compétition</p>
-          <div role="group" aria-label="Filtrer par type de compétition" className="grid grid-cols-3 gap-1 rounded-2xl border border-white/15 bg-black/10 p-1">
+          <div role="group" aria-label="Filtrer par type de compétition" className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1fr)] gap-1 rounded-2xl border border-white/15 bg-black/10 p-1">
             {competitionOptions.map(({ key, label, count }) => (
               <button
                 key={key}
@@ -436,7 +436,7 @@ export function TeamFormDynamics({ matchResults }: { matchResults: TeamMatchResu
                 aria-pressed={competitionFilter === key}
                 onClick={() => setCompetitionFilter(key)}
                 className={[
-                  'flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-2.5 text-[11px] font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200 sm:px-4',
+                  'flex min-w-0 min-h-10 items-center justify-center gap-1 whitespace-nowrap rounded-xl px-1.5 text-[9px] font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200 sm:gap-1.5 sm:px-3 sm:text-[11px]',
                   competitionFilter === key
                     ? 'bg-emerald-300 text-emerald-950 shadow'
                     : 'text-white/75 hover:bg-white/10 hover:text-white',

@@ -720,6 +720,7 @@ export function DashboardTabs({
           </div>
         )}
       </div>
+    </section>
 
       {moreMenuOpen && (
         <button
@@ -894,7 +895,6 @@ export function DashboardTabs({
           </section>
         </div>
       )}
-    </section>
     {children}
     </main>
     </>

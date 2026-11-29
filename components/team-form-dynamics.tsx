@@ -151,14 +151,14 @@ function TeamCard({ dynamics }: { dynamics: TeamDynamics }) {
               {recentMatches.map((match, idx) => (
                 <div
                   key={`${match.date}-${idx}`}
-                  className="group relative flex flex-col items-center gap-1 rounded-2xl border border-white/10 bg-white/[0.05] p-2 hover:bg-white/10 transition"
+                  className="group relative flex h-44 w-32 shrink-0 flex-col items-center gap-1 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.05] p-2 transition hover:bg-white/10"
                 >
                   <OutcomePill outcome={match.outcome} />
                   <span className="font-mono text-[11px] font-bold text-white/90">
                     {match.goalsFor}-{match.goalsAgainst}
                   </span>
                   {match.forfeit && <span className="rounded-full bg-amber-400/20 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wide text-amber-300">Forfait</span>}
-                  <span className="max-w-[150px] whitespace-normal break-words text-center text-[9px] leading-tight text-white/70" title={match.opponent}>
+                  <span className="line-clamp-3 min-h-8 w-full whitespace-normal break-words text-center text-[9px] leading-tight text-white/70" title={match.opponent}>
                     {match.opponent}
                   </span>
                   <span className="text-[9px] text-white/40">

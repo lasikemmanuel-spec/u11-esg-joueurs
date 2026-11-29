@@ -1,8 +1,9 @@
 'use client'
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from 'react'
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, LayoutGrid, ListFilter, Search, UserRound } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, LayoutGrid, ListFilter, Search, UserRound, X } from 'lucide-react'
 import { PlayerCard } from '@/components/player-stats'
+import { PlayerJugglingChallenge } from '@/components/player-juggling-challenge'
 import { ClubCrest } from '@/components/club-crest'
 import { countCancelledCallupsForPlayer } from '@/lib/cancelled-match-callups'
 import type { Convocation } from '@/lib/convocations'
@@ -56,11 +57,13 @@ export function PositionBreakdown({
   canManageChallenges: boolean
 }) {
   const [selectedNumber, setSelectedNumber] = useState<number | null>(null)
+  const [challengePlayerNumber, setChallengePlayerNumber] = useState<number | null>(null)
   const [query, setQuery] = useState('')
   const [selectedPositionTab, setSelectedPositionTab] = useState<string>('all')
   const [viewMode, setViewMode] = useState<'cards' | 'accordion'>('cards')
   const [expandedPositions, setExpandedPositions] = useState<Set<string>>(() => new Set())
   const playerDialogRef = useRef<HTMLDialogElement>(null)
+  const challengeDialogRef = useRef<HTMLDialogElement>(null)
   const navScrollRef = useRef<HTMLElement>(null)
   const [canScrollLeft, setCanScrollLeft] = useState(false)
   const [canScrollRight, setCanScrollRight] = useState(false)
@@ -150,6 +153,7 @@ export function PositionBreakdown({
   ))
 
   const selectedPlayer = players.find((player) => player.number === selectedNumber)
+  const challengePlayer = players.find((player) => player.number === challengePlayerNumber)
   const selectedStats = selectedPlayer
     ? stats.find((playerStats) => playerStats.number === selectedPlayer.number) ?? {
         number: selectedPlayer.number,
@@ -186,6 +190,12 @@ export function PositionBreakdown({
     if (selectedPlayer && !dialog.open) dialog.showModal()
     if (!selectedPlayer && dialog.open) dialog.close()
   }, [selectedPlayer])
+
+  useEffect(() => {
+    const dialog = challengeDialogRef.current
+    if (challengePlayerNumber !== null && dialog && !dialog.open) dialog.showModal()
+    if (challengePlayerNumber === null && dialog?.open) dialog.close()
+  }, [challengePlayerNumber])
 
   return (
     <section
@@ -334,60 +344,74 @@ export function PositionBreakdown({
               ]
 
               return (
-                <button
+                <article
                   key={player.number}
-                  type="button"
-                  aria-pressed={isSelected}
-                  aria-label={`Fiche de ${player.firstName} ${player.lastName}, numéro ${player.number}, ${pos.label}`}
-                  onClick={() => setSelectedNumber(player.number)}
-                  className={`player-hex-card group relative flex min-h-[480px] w-full max-w-[330px] justify-self-center flex-col items-center overflow-hidden border px-5 pt-16 pb-11 text-center transition-all duration-200 active:scale-[0.98] ${
+                  className={`player-hex-card group relative flex min-h-[480px] w-full max-w-[330px] justify-self-center flex-col items-center overflow-hidden border transition-all duration-200 ${
                     isSelected
                       ? 'border-amber-300 bg-[#1b2d5c] shadow-lg ring-2 ring-amber-300/50'
                       : 'border-amber-400/60 bg-[#111d3d] hover:-translate-y-0.5 hover:border-amber-300 hover:shadow-lg'
                   }`}
                 >
-                  <div className="relative z-10 flex w-[82%] min-w-0 items-start justify-between gap-2">
-                    <div className="flex min-w-0 flex-col items-start gap-1.5">
-                      <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-2xl border border-amber-300/80 bg-[#0a142d] font-mono text-xl font-black text-amber-300 shadow-md ring-2 ring-amber-400/20">
-                        {player.number}
-                      </span>
-                      <span className={`inline-flex max-w-full items-center gap-1 rounded-lg border px-2 py-1 text-[10px] leading-tight font-extrabold ${pos.badgeClass}`}>
-                        <span aria-hidden="true">{pos.icon}</span>
-                        <span>{pos.label}</span>
-                      </span>
-                    </div>
-                    <ClubCrest className="mt-1 size-10 opacity-85 drop-shadow-md" />
-                  </div>
-
-                  <div className="player-card-portrait relative z-10 mt-1 flex h-40 w-[84%] items-end justify-center overflow-hidden border-b border-amber-300/60">
-                    <ClubCrest className="absolute top-1/2 left-1/2 size-32 -translate-x-1/2 -translate-y-1/2 opacity-[0.13]" />
-                    <UserRound aria-hidden="true" className="absolute bottom-0 size-36 text-white/20" strokeWidth={1.1} />
-                    <span className="relative mb-2 font-mono text-5xl font-black tracking-wider text-amber-100 drop-shadow-lg">{initials || '⚽'}</span>
-                  </div>
-
-                  <div className="relative z-10 mt-3 w-[82%] min-w-0">
-                    <h4 className="break-words text-xl font-black leading-tight text-white transition-colors group-hover:text-amber-200 sm:text-2xl">
-                      {player.firstName}
-                    </h4>
-                    <p className="mt-0.5 break-words text-xs font-semibold uppercase tracking-[0.1em] text-slate-300 sm:text-sm">
-                      {player.lastName}
-                    </p>
-                    {player.transferStatus && (
-                      <span className="mt-1 inline-flex max-w-full break-words rounded-md bg-amber-400/15 px-2 py-0.5 text-[9px] font-bold text-amber-200">
-                        {player.transferStatus}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="relative z-10 mt-auto mb-1 grid w-[82%] grid-cols-3 gap-x-2 gap-y-3 border-t border-amber-300/55 pt-4">
-                    {cardMetrics.map((metric) => (
-                      <div key={metric.label} className="min-w-0 text-center">
-                        <p className="whitespace-nowrap text-[9px] font-extrabold uppercase tracking-[0.06em] text-slate-300">{metric.label}</p>
-                        <p className={`mt-0.5 truncate font-mono text-base font-black ${metric.tone}`}>{metric.value}</p>
+                  <button
+                    type="button"
+                    aria-pressed={isSelected}
+                    aria-label={`Fiche de ${player.firstName} ${player.lastName}, numéro ${player.number}, ${pos.label}`}
+                    onClick={() => setSelectedNumber(player.number)}
+                    className="relative z-10 flex min-h-[480px] w-full flex-col items-center px-5 pt-16 pb-11 text-center focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-amber-300"
+                  >
+                    <div className="relative z-10 flex w-[82%] min-w-0 items-start justify-between gap-2">
+                      <div className="flex min-w-0 flex-col items-start gap-1.5">
+                        <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-2xl border border-amber-300/80 bg-[#0a142d] font-mono text-xl font-black text-amber-300 shadow-md ring-2 ring-amber-400/20">
+                          {player.number}
+                        </span>
+                        <span className={`inline-flex max-w-full items-center gap-1 rounded-lg border px-2 py-1 text-[10px] leading-tight font-extrabold ${pos.badgeClass}`}>
+                          <span aria-hidden="true">{pos.icon}</span>
+                          <span>{pos.label}</span>
+                        </span>
                       </div>
-                    ))}
-                  </div>
-                </button>
+                      <ClubCrest className="mt-1 size-10 opacity-85 drop-shadow-md" />
+                    </div>
+
+                    <div className="player-card-portrait relative z-10 mt-1 flex h-40 w-[84%] items-end justify-center overflow-hidden border-b border-amber-300/60">
+                      <ClubCrest className="absolute top-1/2 left-1/2 size-32 -translate-x-1/2 -translate-y-1/2 opacity-[0.13]" />
+                      <UserRound aria-hidden="true" className="absolute bottom-0 size-36 text-white/20" strokeWidth={1.1} />
+                      <span className="relative mb-2 font-mono text-5xl font-black tracking-wider text-amber-100 drop-shadow-lg">{initials || '⚽'}</span>
+                    </div>
+
+                    <div className="relative z-10 mt-3 w-[82%] min-w-0">
+                      <h4 className="break-words text-xl font-black leading-tight text-white transition-colors group-hover:text-amber-200 sm:text-2xl">
+                        {player.firstName}
+                      </h4>
+                      <p className="mt-0.5 break-words text-xs font-semibold uppercase tracking-[0.1em] text-slate-300 sm:text-sm">
+                        {player.lastName}
+                      </p>
+                      {player.transferStatus && (
+                        <span className="mt-1 inline-flex max-w-full break-words rounded-md bg-amber-400/15 px-2 py-0.5 text-[9px] font-bold text-amber-200">
+                          {player.transferStatus}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="relative z-10 mt-auto mb-1 grid w-[82%] grid-cols-3 gap-x-2 gap-y-3 border-t border-amber-300/55 pt-4">
+                      {cardMetrics.map((metric) => (
+                        <div key={metric.label} className="min-w-0 text-center">
+                          <p className="whitespace-nowrap text-[9px] font-extrabold uppercase tracking-[0.06em] text-slate-300">{metric.label}</p>
+                          <p className={`mt-0.5 truncate font-mono text-base font-black ${metric.tone}`}>{metric.value}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    aria-haspopup="dialog"
+                    aria-label={`Ouvrir le défi jongles de ${player.firstName} ${player.lastName}`}
+                    onClick={() => setChallengePlayerNumber(player.number)}
+                    className="absolute top-[10.2rem] right-[8%] z-20 inline-flex items-center gap-1.5 rounded-full border-2 border-amber-200 bg-gradient-to-br from-amber-300 via-yellow-300 to-amber-500 px-2.5 py-1.5 text-[10px] font-black uppercase tracking-wide text-[#14234e] shadow-[0_3px_10px_rgba(245,158,11,0.5)] transition hover:scale-105 hover:brightness-110 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-200/70"
+                  >
+                    <span className="challenge-juggling-ball inline-block text-sm leading-none" aria-hidden="true">⚽</span>
+                    Défi
+                  </button>
+                </article>
               )
             })
           )}
@@ -517,13 +541,41 @@ export function PositionBreakdown({
             onClose={() => playerDialogRef.current?.close()}
             convocation={convocations.find((convocation) => convocation.number === selectedPlayer.number)}
             matchesPlayed={matchesPlayed}
-            canManageChallenges={canManageChallenges}
             cancelledMatchesForPlayer={countCancelledCallupsForPlayer(
               selectedPlayer.number,
               convocations,
               matchResults.entries,
             )}
           />
+        </dialog>
+      )}
+      {challengePlayer && (
+        <dialog
+          ref={challengeDialogRef}
+          aria-labelledby={`juggling-dialog-title-${challengePlayer.number}`}
+          onClose={() => setChallengePlayerNumber(null)}
+          onCancel={() => setChallengePlayerNumber(null)}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) event.currentTarget.close()
+          }}
+          className="fixed inset-0 m-auto max-h-[calc(100dvh-1.5rem)] w-[min(42rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain rounded-3xl border-0 bg-transparent p-0 shadow-2xl backdrop:bg-[#07102a]/80"
+        >
+          <section className="rounded-3xl border border-amber-400/60 bg-background p-3 shadow-2xl sm:p-5">
+            <header className="mb-3 flex items-center justify-between gap-3">
+              <h2 id={`juggling-dialog-title-${challengePlayer.number}`} className="min-w-0 text-lg font-black text-[#172554] dark:text-amber-200">
+                ⚽ Défi jongles · {challengePlayer.firstName} {challengePlayer.lastName}
+              </h2>
+              <button
+                type="button"
+                onClick={() => challengeDialogRef.current?.close()}
+                aria-label="Fermer le défi foot"
+                className="inline-flex size-10 shrink-0 items-center justify-center rounded-full border border-amber-500/40 bg-amber-400/15 text-foreground transition hover:bg-amber-400/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+              >
+                <X aria-hidden="true" className="size-5" />
+              </button>
+            </header>
+            <PlayerJugglingChallenge playerNumber={challengePlayer.number} canManage={canManageChallenges} />
+          </section>
         </dialog>
       )}
     </section>

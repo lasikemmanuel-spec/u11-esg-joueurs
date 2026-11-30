@@ -28,6 +28,11 @@ export type RecentFormMatch = {
 
 export type TeamCompetitionFilter = 'all' | 'championship' | 'friendly'
 
+export type MatchCountsByCompetitionAndVenue = Record<
+  Exclude<TeamCompetitionFilter, 'all'>,
+  { home: number; away: number }
+>
+
 export type TeamDynamics = {
   team: 'E1' | 'E2'
   overall: TeamMatchStat
@@ -129,6 +134,24 @@ function getCompetitionCategory(competition: string | null): Exclude<TeamCompeti
   if (/amical|friendly/.test(normalized)) return 'friendly'
   if (/championnat|championship/.test(normalized)) return 'championship'
   return null
+}
+
+export function countMatchesByCompetitionAndVenue(results: MatchResult[]): MatchCountsByCompetitionAndVenue {
+  const counts: MatchCountsByCompetitionAndVenue = {
+    championship: { home: 0, away: 0 },
+    friendly: { home: 0, away: 0 },
+  }
+
+  for (const match of results) {
+    const competition = getCompetitionCategory(match.competition)
+    if (!competition) continue
+
+    const venue = parseHomeAway(match.homeAway)
+    if (venue === 'Neutre') continue
+    counts[competition][venue === 'Domicile' ? 'home' : 'away'] += 1
+  }
+
+  return counts
 }
 
 export function filterMatchesByCompetition(

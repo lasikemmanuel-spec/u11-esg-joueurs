@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calculateTeamDynamics, filterMatchesByCompetition } from '@/lib/team-dynamics'
+import { calculateTeamDynamics, countMatchesByCompetitionAndVenue, filterMatchesByCompetition } from '@/lib/team-dynamics'
 import type { MatchResult } from '@/lib/match-results'
 
 describe('calculateTeamDynamics', () => {
@@ -66,6 +66,30 @@ describe('calculateTeamDynamics', () => {
 
       expect(championship.overall).toMatchObject({ matches: 1, wins: 1, goalsFor: 2, goalsAgainst: 0 })
       expect(friendlies.overall).toMatchObject({ matches: 2, wins: 0, draws: 1, losses: 1, goalsFor: 1, goalsAgainst: 3 })
+    })
+  })
+
+  it('counts completed championship and friendly matches by venue', () => {
+    const match = (competition: string, homeAway: string): MatchResult => ({
+      date: '2026-09-12',
+      opponent: 'Club',
+      competition,
+      homeAway,
+      goalsFor: 1,
+      goalsAgainst: 0,
+      outcome: 'win',
+    })
+
+    expect(countMatchesByCompetitionAndVenue([
+      match('Championnat U11', 'Domicile'),
+      match('CHAMPIONNAT', 'Extérieur'),
+      match('Match amical', 'Domicile'),
+      match('AMICAL', 'Extérieur'),
+      match('Plateau', 'Domicile'),
+      match('Amical', 'Terrain neutre'),
+    ])).toEqual({
+      championship: { home: 1, away: 1 },
+      friendly: { home: 1, away: 1 },
     })
   })
 

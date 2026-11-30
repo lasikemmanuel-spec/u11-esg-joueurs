@@ -1,10 +1,13 @@
 import { ireStatus, type StatsData } from '@/lib/stats-shared'
-import { Activity, CalendarCheck2, Goal, Handshake, Timer, Users } from 'lucide-react'
+import { countMatchesByCompetitionAndVenue } from '@/lib/team-dynamics'
+import type { TeamMatchResults } from '@/lib/match-results'
+import { Activity, CalendarCheck2, Goal, Handshake, House, Plane, Timer, Users } from 'lucide-react'
 
 const sum = (values: (number | null)[]) => values.reduce<number>((acc, v) => acc + (v ?? 0), 0)
 
-export function TeamStatsSummary({ stats }: { stats: StatsData }) {
+export function TeamStatsSummary({ stats, matchResults }: { stats: StatsData; matchResults: TeamMatchResults }) {
   const { players } = stats
+  const matchCounts = countMatchesByCompetitionAndVenue([...matchResults.E1, ...matchResults.E2])
   const called = players.filter((p) => p.callUpRate !== null)
   const avgCallUp = called.length ? Math.round(sum(called.map((p) => p.callUpRate)) / called.length) : null
   const counts = { fair: 0, under: 0, over: 0, none: 0 }
@@ -49,6 +52,12 @@ export function TeamStatsSummary({ stats }: { stats: StatsData }) {
     { key: 'over', label: 'Plus convoqué', count: counts.over, color: 'bg-rose-500', text: 'text-rose-700 dark:text-rose-300' },
     { key: 'none', label: 'Sans données', count: counts.none, color: 'bg-slate-400', text: 'text-muted-foreground' },
   ]
+  const matchCountItems = [
+    { key: 'championship-home', label: 'Championnat · domicile', value: matchCounts.championship.home, icon: House },
+    { key: 'championship-away', label: 'Championnat · extérieur', value: matchCounts.championship.away, icon: Plane },
+    { key: 'friendly-home', label: 'Amical · domicile', value: matchCounts.friendly.home, icon: House },
+    { key: 'friendly-away', label: 'Amical · extérieur', value: matchCounts.friendly.away, icon: Plane },
+  ]
 
   return (
     <section
@@ -91,6 +100,21 @@ export function TeamStatsSummary({ stats }: { stats: StatsData }) {
             </div>
           ))}
         </dl>
+
+        <div className="rounded-2xl border border-border/70 bg-muted/30 p-3 sm:p-4">
+          <h3 className="mb-2.5 text-xs font-extrabold text-foreground">Matchs disputés</h3>
+          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {matchCountItems.map(({ key, label, value, icon: Icon }) => (
+              <div key={key} className="flex min-h-[72px] flex-col justify-between rounded-xl border border-border/70 bg-card p-3">
+                <dt className="flex items-center gap-1.5 text-[11px] font-semibold leading-tight text-muted-foreground">
+                  <Icon aria-hidden="true" className="size-3.5 shrink-0 text-sky-600 dark:text-sky-300" />
+                  {label}
+                </dt>
+                <dd className="font-mono text-xl font-black tabular-nums text-foreground">{value.toLocaleString('fr-FR')}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
 
         <div className="rounded-2xl border border-border/70 bg-muted/30 p-3 sm:p-4">
           <div className="mb-2.5 flex items-center justify-between gap-2">

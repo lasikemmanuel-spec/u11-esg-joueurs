@@ -1,9 +1,71 @@
-import type { TrainingAttendanceSession } from '@/lib/training-attendance-shared'
+import type { PublicPlayer } from '@/lib/players'
+import type {
+  TrainingAttendanceSession,
+  TrainingAttendanceStatus,
+} from '@/lib/training-attendance-shared'
 
 export type CountedTrainingStatus = 'P' | 'AJ' | 'AI'
+export type NonPresentTrainingStatus = Exclude<TrainingAttendanceStatus, 'P'>
+
+export type TrainingSessionAttendanceDetails = {
+  present: number
+  total: number
+  presentPlayers: PublicPlayer[]
+  otherPlayers: { player: PublicPlayer; status: NonPresentTrainingStatus }[]
+  missingPlayers: PublicPlayer[]
+}
+
+const NON_PRESENT_STATUSES = new Set<NonPresentTrainingStatus>(['AJ', 'AI', 'B', 'E'])
+
+function comparePlayersByFirstName(a: PublicPlayer, b: PublicPlayer) {
+  return (
+    a.firstName.localeCompare(b.firstName, 'fr-FR') ||
+    a.lastName.localeCompare(b.lastName, 'fr-FR') ||
+    a.number - b.number
+  )
+}
 
 export function isCountedTrainingStatus(status: string): status is CountedTrainingStatus {
   return status === 'P' || status === 'AJ' || status === 'AI'
+}
+
+export function getTrainingSessionAttendanceDetails(
+  session: TrainingAttendanceSession | undefined,
+  players: PublicPlayer[],
+): TrainingSessionAttendanceDetails | null {
+  if (!session || session.cancellation || players.length === 0) return null
+
+  const presentPlayers: PublicPlayer[] = []
+  const otherPlayers: { player: PublicPlayer; status: NonPresentTrainingStatus }[] = []
+  const missingPlayers: PublicPlayer[] = []
+  let countedPlayers = 0
+
+  for (const player of players) {
+    const status = session.playerStatuses[player.number]?.trim() ?? ''
+    if (isCountedTrainingStatus(status)) countedPlayers += 1
+
+    if (status === 'P') {
+      presentPlayers.push(player)
+    } else if (NON_PRESENT_STATUSES.has(status as NonPresentTrainingStatus)) {
+      otherPlayers.push({ player, status: status as NonPresentTrainingStatus })
+    } else {
+      missingPlayers.push(player)
+    }
+  }
+
+  if (countedPlayers === 0) return null
+
+  presentPlayers.sort(comparePlayersByFirstName)
+  otherPlayers.sort((a, b) => comparePlayersByFirstName(a.player, b.player))
+  missingPlayers.sort(comparePlayersByFirstName)
+
+  return {
+    present: presentPlayers.length,
+    total: players.length,
+    presentPlayers,
+    otherPlayers,
+    missingPlayers,
+  }
 }
 
 export function calculateTrainingAttendanceRate(presents: number, countedSessions: number): number | null {

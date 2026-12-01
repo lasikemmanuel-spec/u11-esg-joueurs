@@ -26,7 +26,11 @@ import { ClubCrest } from '@/components/club-crest'
 import { MatchWeather } from '@/components/match-weather'
 import { MATCH_SEASON_END, MATCH_SEASON_START } from '@/lib/match-season'
 import type { MatchSheetEntry } from '@/lib/match-results'
-import { isCountedTrainingStatus } from '@/lib/training-attendance-metrics'
+import {
+  getTrainingSessionAttendanceDetails,
+  type NonPresentTrainingStatus,
+  type TrainingSessionAttendanceDetails,
+} from '@/lib/training-attendance-metrics'
 import type { PublicPlayer } from '@/lib/players'
 import type { TrainingAttendanceSession } from '@/lib/training-attendance-shared'
 import {
@@ -58,6 +62,25 @@ const TYPE_LABELS: Record<PlanningEvent['type'], string> = {
   tournament: 'Tournoi',
   meeting: 'Réunion',
   cohesion: 'Journée de cohésion',
+}
+
+const NON_PRESENT_STATUS_BADGES: Record<NonPresentTrainingStatus, { label: string; className: string }> = {
+  AJ: {
+    label: 'Absence justifiée',
+    className: 'border-amber-300/70 bg-amber-500/15 text-amber-900 dark:text-amber-200',
+  },
+  AI: {
+    label: 'Absence injustifiée',
+    className: 'border-rose-300/70 bg-rose-500/15 text-rose-800 dark:text-rose-200',
+  },
+  B: {
+    label: 'Blessé',
+    className: 'border-sky-300/70 bg-sky-500/15 text-sky-800 dark:text-sky-200',
+  },
+  E: {
+    label: 'Exempt',
+    className: 'border-violet-300/70 bg-violet-500/15 text-violet-800 dark:text-violet-200',
+  },
 }
 
 const EVENT_COLORS: Record<PlanningEvent['type'], { card: string; badge: string }> = {
@@ -225,24 +248,6 @@ function getDateParts(dateKey: string) {
   }
 }
 
-function getTrainingAttendanceCount(
-  session: TrainingAttendanceSession | undefined,
-  players: PublicPlayer[],
-) {
-  if (!session || session.cancellation || players.length === 0) return null
-
-  let present = 0
-  let countedPlayers = 0
-  for (const player of players) {
-    const status = session.playerStatuses[player.number]?.trim() ?? ''
-    if (!isCountedTrainingStatus(status)) continue
-    countedPlayers += 1
-    if (status === 'P') present += 1
-  }
-  if (countedPlayers === 0) return null
-  return { present, total: players.length }
-}
-
 function sortEvents(events: PlanningCardEvent[]) {
   return [...events].sort((a, b) => `${a.date}T${a.startTime}`.localeCompare(`${b.date}T${b.startTime}`))
 }
@@ -307,6 +312,11 @@ export function TeamPlanning({
   const [repeatUntil, setRepeatUntil] = useState('')
   const [pendingSeriesId, setPendingSeriesId] = useState('')
   const [pendingDeleteId, setPendingDeleteId] = useState('')
+  const [attendanceToView, setAttendanceToView] = useState<{
+    date: string
+    title: string
+    details: TrainingSessionAttendanceDetails
+  } | null>(null)
 
   const loadEvents = useCallback(async () => {
     setLoading(true)
@@ -1427,7 +1437,7 @@ export function TeamPlanning({
                 : null)
               : null
             const attendance = event.type === 'training'
-              ? getTrainingAttendanceCount(
+              ? getTrainingSessionAttendanceDetails(
                   trainingAttendance.find((session) => session.date === event.date),
                   players,
                 )
@@ -1469,13 +1479,16 @@ export function TeamPlanning({
                         {getPlanningTeamLabel(event.team)}
                       </span>
                       {attendance && !showTrainingAction && (
-                        <span
-                          title={`${attendance.present} joueurs présents sur ${attendance.total}`}
-                          className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:text-emerald-200 md:text-xs"
+                        <button
+                          type="button"
+                          onClick={() => setAttendanceToView({ date: event.date, title: event.title, details: attendance })}
+                          aria-label={`Voir les ${attendance.present} joueurs présents à l’entraînement du ${formatDate(event.date)}`}
+                          title="Voir la liste des joueurs présents"
+                          className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-800 transition hover:bg-emerald-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-emerald-200 md:text-xs"
                         >
                           <UsersRound aria-hidden="true" className="size-3 md:size-3.5" />
                           {attendance.present} présents
-                        </span>
+                        </button>
                       )}
                       {event.source === 'match-sheet' && event.notes && (
                         <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground md:text-xs">
@@ -1561,13 +1574,16 @@ export function TeamPlanning({
                           Présence joueurs
                         </button>
                         {attendance && (
-                          <span
-                            title={`${attendance.present} joueurs présents sur ${attendance.total}`}
-                            className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:text-emerald-200 md:text-xs"
+                          <button
+                            type="button"
+                            onClick={() => setAttendanceToView({ date: event.date, title: event.title, details: attendance })}
+                            aria-label={`Voir les ${attendance.present} joueurs présents à l’entraînement du ${formatDate(event.date)}`}
+                            title="Voir la liste des joueurs présents"
+                            className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-800 transition hover:bg-emerald-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-emerald-200 md:text-xs"
                           >
                             <UsersRound aria-hidden="true" className="size-3 md:size-3.5" />
                             {attendance.present} présents
-                          </span>
+                          </button>
                         )}
                       </div>
                     ) : <span aria-hidden="true" />}
@@ -1631,6 +1647,80 @@ export function TeamPlanning({
             )
           })}
         </ul>
+      )}
+
+      {attendanceToView && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="training-attendance-details-title"
+          className="fixed inset-0 z-[70] grid place-items-center bg-[#172554]/60 p-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setAttendanceToView(null)
+          }}
+        >
+          <section className="max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-accent/60 bg-card p-4 shadow-2xl sm:p-5">
+            <header className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-muted-foreground">{formatDate(attendanceToView.date)}</p>
+                <h2 id="training-attendance-details-title" className="mt-1 text-lg font-black text-primary">
+                  {attendanceToView.title}
+                </h2>
+                <p className="mt-1 text-sm font-bold text-emerald-700 dark:text-emerald-300">
+                  {attendanceToView.details.present} présent{attendanceToView.details.present === 1 ? '' : 's'} sur {attendanceToView.details.total} joueurs
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAttendanceToView(null)}
+                aria-label="Fermer la liste des présences"
+                className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground hover:bg-accent/40"
+              >
+                <X aria-hidden="true" className="size-4" />
+              </button>
+            </header>
+
+            <section className="mt-4">
+              <h3 className="text-sm font-extrabold text-foreground">Présents ({attendanceToView.details.present})</h3>
+              {attendanceToView.details.presentPlayers.length > 0 ? (
+                <ul className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                  {attendanceToView.details.presentPlayers.map((player) => (
+                    <li key={player.number} className="flex items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-3 py-2 text-sm">
+                      <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-xs font-black text-emerald-800 dark:text-emerald-200">
+                        {player.number}
+                      </span>
+                      <span className="min-w-0 truncate font-semibold text-foreground">{player.firstName} {player.lastName}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-2 rounded-lg bg-muted/50 px-3 py-2 text-sm text-muted-foreground">Aucun joueur présent enregistré.</p>
+              )}
+            </section>
+
+            {(attendanceToView.details.otherPlayers.length > 0 || attendanceToView.details.missingPlayers.length > 0) && (
+              <details className="mt-4 rounded-lg border border-border/70 bg-muted/30 p-3">
+                <summary className="cursor-pointer text-sm font-bold text-foreground">
+                  Autres statuts ({attendanceToView.details.otherPlayers.length + attendanceToView.details.missingPlayers.length})
+                </summary>
+                <ul className="mt-2 grid gap-1.5 sm:grid-cols-2">
+                  {attendanceToView.details.otherPlayers.map(({ player, status }) => (
+                    <li key={player.number} className="flex min-w-0 items-center justify-between gap-2 rounded-lg bg-card px-3 py-2 text-xs">
+                      <span className="truncate font-semibold text-foreground">{player.firstName} {player.lastName}</span>
+                      <span className="shrink-0 text-muted-foreground">{NON_PRESENT_STATUS_LABELS[status]}</span>
+                    </li>
+                  ))}
+                  {attendanceToView.details.missingPlayers.map((player) => (
+                    <li key={player.number} className="flex min-w-0 items-center justify-between gap-2 rounded-lg bg-card px-3 py-2 text-xs">
+                      <span className="truncate font-semibold text-foreground">{player.firstName} {player.lastName}</span>
+                      <span className="shrink-0 text-muted-foreground">Non renseigné</span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </section>
+        </div>
       )}
     </section>
   )

@@ -1,11 +1,51 @@
 import { describe, expect, it } from 'vitest'
 import {
   calculateTrainingAttendanceRate,
+  getTrainingSessionAttendanceDetails,
   getTrainingAttendanceCounts,
 } from '@/lib/training-attendance-metrics'
 import type { TrainingAttendanceSession } from '@/lib/training-attendance-shared'
 
 describe('training attendance metrics', () => {
+  it('returns a sorted present-player list for completed and historical sessions', () => {
+    const players = [
+      { number: 2, firstName: 'Zoé', lastName: 'Martin', position: null, transferStatus: null },
+      { number: 1, firstName: 'Adam', lastName: 'Durand', position: null, transferStatus: null },
+      { number: 3, firstName: 'Léa', lastName: 'Petit', position: null, transferStatus: null },
+    ]
+    const session: TrainingAttendanceSession = {
+      date: '2026-10-02',
+      playerStatuses: { 1: 'P', 2: 'P', 3: 'AJ' },
+    }
+
+    expect(getTrainingSessionAttendanceDetails(session, players)).toMatchObject({
+      present: 2,
+      total: 3,
+      presentPlayers: [players[1], players[0]],
+      otherPlayers: [{ player: players[2], status: 'AJ' }],
+      missingPlayers: [],
+    })
+  })
+
+  it('does not expose missing, cancelled, or unrecorded sessions as attendance details', () => {
+    const players = [
+      { number: 1, firstName: 'Adam', lastName: 'Durand', position: null, transferStatus: null },
+    ]
+
+    expect(getTrainingSessionAttendanceDetails(undefined, players)).toBeNull()
+    expect(getTrainingSessionAttendanceDetails({ date: '2026-10-02', playerStatuses: {} }, players)).toBeNull()
+    expect(getTrainingSessionAttendanceDetails({
+      date: '2026-10-02',
+      playerStatuses: { 1: 'P' },
+      cancellation: {
+        date: '2026-10-02',
+        reason: 'Météo',
+        cancelledBy: 'coach',
+        cancelledAt: '2026-10-02T12:00:00.000Z',
+      },
+    }, players)).toBeNull()
+  })
+
   it('excludes injured and exempt sessions from the attendance rate', () => {
     const sessions: TrainingAttendanceSession[] = [
       { date: '2026-11-01', playerStatuses: { 1: 'P' } },

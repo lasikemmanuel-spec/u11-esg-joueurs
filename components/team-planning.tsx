@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import dynamic from 'next/dynamic'
+import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
 import {
   Ban,
@@ -315,6 +316,7 @@ export function TeamPlanning({
   const [attendanceToView, setAttendanceToView] = useState<{
     date: string
     title: string
+    canEdit: boolean
     details: TrainingSessionAttendanceDetails
   } | null>(null)
 
@@ -394,33 +396,43 @@ export function TeamPlanning({
     setActionError('')
   }, [])
 
+  const hasBlockingDialogOpen = formOpen || Boolean(attendanceToView) || (view === 'year' && Boolean(selectedYearDate))
+
+  useEffect(() => {
+    if (!hasBlockingDialogOpen) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = previousOverflow
+    }
+  }, [hasBlockingDialogOpen])
+
   useEffect(() => {
     if (!formOpen) return
-    const previousOverflow = document.body.style.overflow
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !saving) resetForm()
     }
-    document.body.style.overflow = 'hidden'
     window.addEventListener('keydown', closeOnEscape)
-    return () => {
-      document.body.style.overflow = previousOverflow
-      window.removeEventListener('keydown', closeOnEscape)
-    }
+    return () => window.removeEventListener('keydown', closeOnEscape)
   }, [formOpen, resetForm, saving])
 
   useEffect(() => {
-    if (view !== 'year' || !selectedYearDate) return
-    const previousOverflow = document.body.style.overflow
+    if (!attendanceToView) return
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setAttendanceToView(null)
+    }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [attendanceToView])
+
+  useEffect(() => {
+    if (view !== 'year' || !selectedYearDate || attendanceToView) return
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setSelectedYearDate(null)
     }
-    document.body.style.overflow = 'hidden'
     window.addEventListener('keydown', closeOnEscape)
-    return () => {
-      document.body.style.overflow = previousOverflow
-      window.removeEventListener('keydown', closeOnEscape)
-    }
-  }, [selectedYearDate, view])
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [attendanceToView, selectedYearDate, view])
 
   const openNewEventForm = () => {
     setMatchPlannerOpen(false)
@@ -1229,7 +1241,20 @@ export function TeamPlanning({
                     </p>
                   ) : (
                     <ul className={`grid gap-2 ${selectedYearDateEvents.length > 1 ? 'sm:grid-cols-2' : 'grid-cols-1'}`}>
-                      {selectedYearDateEvents.map((event) => (
+                      {selectedYearDateEvents.map((event) => {
+                        const attendance = event.type === 'training'
+                          ? getTrainingSessionAttendanceDetails(
+                              trainingAttendance.find((session) => session.date === event.date),
+                              players,
+                            )
+                          : null
+                        const showTrainingAction = canManage &&
+                          event.type === 'training' &&
+                          event.status !== 'cancelled' &&
+                          event.date >= MATCH_SEASON_START &&
+                          event.date <= MATCH_SEASON_END
+
+                        return (
                         <li
                           key={event.id}
                           className={`relative overflow-hidden rounded-xl border border-border/70 border-l-[3px] p-3 shadow-sm ${EVENT_COLORS[event.type].card} ${isSecretSantaEvent(event) ? 'planning-christmas-card' : ''}`}
@@ -1254,6 +1279,23 @@ export function TeamPlanning({
                             <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground">
                               {getPlanningTeamLabel(event.team)}
                             </span>
+                            {attendance && (
+                              <button
+                                type="button"
+                                onClick={() => setAttendanceToView({
+                                  date: event.date,
+                                  title: event.title,
+                                  canEdit: showTrainingAction,
+                                  details: attendance,
+                                })}
+                                aria-label={`Voir les ${attendance.present} joueurs présents à l’entraînement du ${formatDate(event.date)}`}
+                                title="Voir la liste des joueurs présents"
+                                className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-800 transition hover:bg-emerald-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-emerald-200"
+                              >
+                                <UsersRound aria-hidden="true" className="size-3" />
+                                {attendance.present} présents
+                              </button>
+                            )}
                           </div>
                           {canManage && event.source !== 'match-sheet' && (
                             <div className="flex shrink-0 items-center gap-1">
@@ -1311,8 +1353,24 @@ export function TeamPlanning({
                               <span>{formatEventDateRange(event.date, event.endDate)}</span>
                             )}
                           </div>
+                          {showTrainingAction && (
+                            <div className="relative z-10 mt-2.5 border-t border-border/50 pt-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedYearDate(null)
+                                  onOpenTraining(event.date)
+                                }}
+                                className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-primary px-2.5 text-xs font-bold text-primary-foreground transition hover:opacity-90"
+                              >
+                                <ClipboardCheck aria-hidden="true" className="size-3.5" />
+                                Présence joueurs
+                              </button>
+                            </div>
+                          )}
                         </li>
-                      ))}
+                        )
+                      })}
                     </ul>
                   )}
                 </div>
@@ -1481,10 +1539,15 @@ export function TeamPlanning({
                       {attendance && !showTrainingAction && (
                         <button
                           type="button"
-                          onClick={() => setAttendanceToView({ date: event.date, title: event.title, details: attendance })}
+                          onClick={() => setAttendanceToView({
+                            date: event.date,
+                            title: event.title,
+                            canEdit: false,
+                            details: attendance,
+                          })}
                           aria-label={`Voir les ${attendance.present} joueurs présents à l’entraînement du ${formatDate(event.date)}`}
                           title="Voir la liste des joueurs présents"
-                          className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-800 transition hover:bg-emerald-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-emerald-200 md:text-xs"
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800 transition hover:bg-emerald-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-emerald-200 md:text-xs"
                         >
                           <UsersRound aria-hidden="true" className="size-3 md:size-3.5" />
                           {attendance.present} présents
@@ -1561,9 +1624,9 @@ export function TeamPlanning({
                 </div>
 
                 {canManage && event.source !== 'match-sheet' && (
-                  <div className="mt-3 flex items-center justify-between border-t border-border/60 pt-2">
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2">
                     {showTrainingAction ? (
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
                           onClick={() => onOpenTraining(event.date)}
@@ -1576,10 +1639,15 @@ export function TeamPlanning({
                         {attendance && (
                           <button
                             type="button"
-                            onClick={() => setAttendanceToView({ date: event.date, title: event.title, details: attendance })}
+                            onClick={() => setAttendanceToView({
+                              date: event.date,
+                              title: event.title,
+                              canEdit: true,
+                              details: attendance,
+                            })}
                             aria-label={`Voir les ${attendance.present} joueurs présents à l’entraînement du ${formatDate(event.date)}`}
                             title="Voir la liste des joueurs présents"
-                            className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-800 transition hover:bg-emerald-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-emerald-200 md:text-xs"
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800 transition hover:bg-emerald-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-emerald-200 md:text-xs"
                           >
                             <UsersRound aria-hidden="true" className="size-3 md:size-3.5" />
                             {attendance.present} présents
@@ -1649,78 +1717,147 @@ export function TeamPlanning({
         </ul>
       )}
 
-      {attendanceToView && (
+      {attendanceToView && typeof document !== 'undefined' && createPortal(
         <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="training-attendance-details-title"
-          className="fixed inset-0 z-[70] grid place-items-center bg-[#172554]/60 p-4"
+          className="fixed inset-0 z-[130] flex items-center justify-center bg-[#08132f]/65 p-4 backdrop-blur-sm"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) setAttendanceToView(null)
           }}
         >
-          <section className="max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-accent/60 bg-card p-4 shadow-2xl sm:p-5">
-            <header className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-xs font-semibold text-muted-foreground">{formatDate(attendanceToView.date)}</p>
-                <h2 id="training-attendance-details-title" className="mt-1 text-lg font-black text-primary">
-                  {attendanceToView.title}
-                </h2>
-                <p className="mt-1 text-sm font-bold text-emerald-700 dark:text-emerald-300">
-                  {attendanceToView.details.present} présent{attendanceToView.details.present === 1 ? '' : 's'} sur {attendanceToView.details.total} joueurs
-                </p>
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="training-attendance-details-title"
+            className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-[#d4af37]/60 bg-card shadow-2xl sm:rounded-3xl"
+          >
+            <header className="flex shrink-0 items-center justify-between gap-3 bg-gradient-to-r from-[#172554] via-[#1e3a8a] to-[#172554] px-4 py-3 text-white">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <ClubCrest className="size-9 shrink-0 ring-2 ring-[#d4af37]" />
+                <div className="min-w-0">
+                  <p className="text-[9px] font-black uppercase tracking-widest text-[#d4af37]">ES Genech · U11</p>
+                  <h2 id="training-attendance-details-title" className="truncate text-sm font-black capitalize sm:text-base">
+                    {attendanceToView.title} · {formatDate(attendanceToView.date, {
+                      weekday: 'long',
+                      day: 'numeric',
+                      month: 'long',
+                      year: 'numeric',
+                    })}
+                  </h2>
+                </div>
               </div>
               <button
                 type="button"
                 onClick={() => setAttendanceToView(null)}
                 aria-label="Fermer la liste des présences"
-                className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground hover:bg-accent/40"
+                className="inline-flex size-10 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 transition hover:bg-white/20"
               >
-                <X aria-hidden="true" className="size-4" />
+                <X aria-hidden="true" className="size-5" />
               </button>
             </header>
 
-            <section className="mt-4">
-              <h3 className="text-sm font-extrabold text-foreground">Présents ({attendanceToView.details.present})</h3>
-              {attendanceToView.details.presentPlayers.length > 0 ? (
-                <ul className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-                  {attendanceToView.details.presentPlayers.map((player) => (
-                    <li key={player.number} className="flex items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-3 py-2 text-sm">
-                      <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-xs font-black text-emerald-800 dark:text-emerald-200">
-                        {player.number}
-                      </span>
-                      <span className="min-w-0 truncate font-semibold text-foreground">{player.firstName} {player.lastName}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="mt-2 rounded-lg bg-muted/50 px-3 py-2 text-sm text-muted-foreground">Aucun joueur présent enregistré.</p>
-              )}
-            </section>
+            <div className="min-h-0 overflow-y-auto p-4 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-2.5">
+                <p className="inline-flex items-center gap-2 text-sm font-black text-emerald-900 dark:text-emerald-200">
+                  <UsersRound aria-hidden="true" className="size-4 shrink-0" />
+                  {attendanceToView.details.present} présent{attendanceToView.details.present === 1 ? '' : 's'} sur {attendanceToView.details.total} joueurs
+                </p>
+                {attendanceToView.details.total > 0 && (
+                  <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-extrabold tabular-nums text-emerald-800 dark:text-emerald-200">
+                    {Math.round((attendanceToView.details.present / attendanceToView.details.total) * 100)}%
+                  </span>
+                )}
+              </div>
 
-            {(attendanceToView.details.otherPlayers.length > 0 || attendanceToView.details.missingPlayers.length > 0) && (
-              <details className="mt-4 rounded-lg border border-border/70 bg-muted/30 p-3">
-                <summary className="cursor-pointer text-sm font-bold text-foreground">
-                  Autres statuts ({attendanceToView.details.otherPlayers.length + attendanceToView.details.missingPlayers.length})
-                </summary>
-                <ul className="mt-2 grid gap-1.5 sm:grid-cols-2">
-                  {attendanceToView.details.otherPlayers.map(({ player, status }) => (
-                    <li key={player.number} className="flex min-w-0 items-center justify-between gap-2 rounded-lg bg-card px-3 py-2 text-xs">
-                      <span className="truncate font-semibold text-foreground">{player.firstName} {player.lastName}</span>
-                      <span className="shrink-0 text-muted-foreground">{NON_PRESENT_STATUS_LABELS[status]}</span>
-                    </li>
-                  ))}
-                  {attendanceToView.details.missingPlayers.map((player) => (
-                    <li key={player.number} className="flex min-w-0 items-center justify-between gap-2 rounded-lg bg-card px-3 py-2 text-xs">
-                      <span className="truncate font-semibold text-foreground">{player.firstName} {player.lastName}</span>
-                      <span className="shrink-0 text-muted-foreground">Non renseigné</span>
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            )}
+              <section className="mt-4">
+                <h3 className="text-sm font-extrabold text-foreground">
+                  Joueurs présents ({attendanceToView.details.present})
+                </h3>
+                {attendanceToView.details.presentPlayers.length > 0 ? (
+                  <ul className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {attendanceToView.details.presentPlayers.map((player) => (
+                      <li
+                        key={player.number}
+                        className="flex items-center gap-2.5 rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-3 py-2 text-sm shadow-xs"
+                      >
+                        <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#14234e] to-[#26478c] text-xs font-black tabular-nums text-amber-300 ring-1 ring-amber-300/40">
+                          {player.number}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate font-semibold text-foreground">
+                          {player.firstName} <span className="font-bold uppercase">{player.lastName}</span>
+                        </span>
+                        {player.position && (
+                          <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                            {player.position}
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-2 rounded-lg bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
+                    Aucun joueur présent enregistré.
+                  </p>
+                )}
+              </section>
+
+              {(attendanceToView.details.otherPlayers.length > 0 || attendanceToView.details.missingPlayers.length > 0) && (
+                <details className="mt-4 rounded-xl border border-border/70 bg-muted/30 p-3">
+                  <summary className="cursor-pointer text-sm font-bold text-foreground">
+                    Absents &amp; autres statuts ({attendanceToView.details.otherPlayers.length + attendanceToView.details.missingPlayers.length})
+                  </summary>
+                  <ul className="mt-2.5 grid gap-1.5 sm:grid-cols-2">
+                    {attendanceToView.details.otherPlayers.map(({ player, status }) => (
+                      <li key={player.number} className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-border/50 bg-card px-3 py-2 text-xs">
+                        <span className="min-w-0 truncate font-semibold text-foreground">
+                          {player.firstName} <span className="uppercase">{player.lastName}</span>
+                        </span>
+                        <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold ${NON_PRESENT_STATUS_BADGES[status].className}`}>
+                          {NON_PRESENT_STATUS_BADGES[status].label}
+                        </span>
+                      </li>
+                    ))}
+                    {attendanceToView.details.missingPlayers.map((player) => (
+                      <li key={player.number} className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-border/50 bg-card px-3 py-2 text-xs">
+                        <span className="min-w-0 truncate font-semibold text-foreground">
+                          {player.firstName} <span className="uppercase">{player.lastName}</span>
+                        </span>
+                        <span className="shrink-0 rounded-full border border-border bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                          Non renseigné
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </div>
+
+            <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border/60 bg-background/95 px-4 py-3">
+              {attendanceToView.canEdit && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const targetDate = attendanceToView.date
+                    setAttendanceToView(null)
+                    setSelectedYearDate(null)
+                    onOpenTraining(targetDate)
+                  }}
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-primary px-4 text-xs font-bold text-primary-foreground transition hover:opacity-90 sm:text-sm"
+                >
+                  <ClipboardCheck aria-hidden="true" className="size-4" />
+                  Modifier les présences
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setAttendanceToView(null)}
+                className="inline-flex min-h-10 items-center justify-center rounded-xl border border-border px-4 text-xs font-bold text-foreground transition hover:bg-muted sm:text-sm"
+              >
+                Fermer
+              </button>
+            </footer>
           </section>
-        </div>
+        </div>,
+        document.body,
       )}
     </section>
   )

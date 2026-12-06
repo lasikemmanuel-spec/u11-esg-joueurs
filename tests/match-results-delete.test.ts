@@ -178,6 +178,22 @@ describe('match deletion', () => {
     expect(updates.some((update) => update.range === "'⚽ Feuille de Match Equipe 2'!G3")).toBe(false)
   })
 
+  it('keeps whole-day deletion from clearing a match that already has a result', async () => {
+    const playedMatch = sheetRows([{ column: 2, date: '14/11/2026', opponent: 'Club A' }])
+    playedMatch[5][2] = 'Match perdu'
+    playedMatch[6][2] = '0'
+    playedMatch[7][2] = '2'
+    getAuthenticatedSheetRows
+      .mockResolvedValueOnce({ sheetTitle: MATCH_TABS.E1, rows: playedMatch })
+      .mockResolvedValueOnce({
+        sheetTitle: MATCH_TABS.E2,
+        rows: sheetRows([{ column: 2, date: '14/11/2026', opponent: 'Club B' }]),
+      })
+
+    await expect(deleteMatchDay('2026-11-14')).rejects.toThrow('n’est plus en planification')
+    expect(updateAuthenticatedSheetValues).not.toHaveBeenCalled()
+  })
+
   it('does not write when the requested match no longer occupies its slot', async () => {
     getAuthenticatedSheetRows.mockResolvedValue({
       sheetTitle: MATCH_TABS.E1,
@@ -192,19 +208,31 @@ describe('match deletion', () => {
     expect(updateAuthenticatedSheetValues).not.toHaveBeenCalled()
   })
 
-  it('does not delete a match that already has a result', async () => {
+  it('deletes a played match and clears its saved details', async () => {
     const rows = sheetRows([{ column: 2, date: '14/11/2026', opponent: 'Club' }])
-    rows[5][2] = 'Gagné'
-    getAuthenticatedSheetRows.mockResolvedValue({
-      sheetTitle: MATCH_TABS.E1,
-      rows,
-    })
+    rows[5][2] = 'Match gagné'
+    rows[6][2] = '2'
+    rows[7][2] = '1'
+    getAuthenticatedSheetRows
+      .mockResolvedValueOnce({ sheetTitle: MATCH_TABS.E1, rows })
+      .mockResolvedValueOnce({
+        sheetTitle: '⚽ Détails rendez-vous',
+        rows: [
+          ['Clé', 'Équipe', 'Date', 'Heure match', 'Heure rendez-vous', 'Adresse'],
+          ['E1|2026-11-14|2', 'E1', '2026-11-14', '14:00', '', 'Adresse du stade'],
+        ],
+      })
 
     await expect(deleteMatchResult({
       team: 'E1',
       date: '2026-11-14',
       slotColumn: 2,
-    })).rejects.toThrow('n’est plus en planification')
-    expect(updateAuthenticatedSheetValues).not.toHaveBeenCalled()
+    })).resolves.toMatchObject({ deletedMatches: 1 })
+
+    const updates = updateAuthenticatedSheetValues.mock.calls[0][0]
+    expect(updates).toContainEqual({ range: "'⚽ Feuille de Match Equipe 1'!C6", values: [['']] })
+    expect(updates).toContainEqual({ range: "'⚽ Feuille de Match Equipe 1'!C7", values: [['']] })
+    expect(updates).toContainEqual({ range: "'⚽ Feuille de Match Equipe 1'!C8", values: [['']] })
+    expect(updates).toContainEqual({ range: "'⚽ Détails rendez-vous'!A2:F2", values: [['', '', '', '', '', '']] })
   })
 })

@@ -1,9 +1,15 @@
 import type { MatchSheetEntry } from '@/lib/match-results'
 import { normalizeMatchDate } from '@/lib/match-day-display'
+import { MATCH_RESULT_LABELS, normalizeMatchResultLabel } from '@/lib/match-result-options'
 import { isValidPlanningDate, type PlanningEvent } from '@/lib/team-planning-shared'
 
 export type PlanningCardEvent = PlanningEvent & {
   source?: 'match-sheet'
+  matchResult?: {
+    resultLabel: string
+    goalsFor: number
+    goalsAgainst: number
+  }
   weather?: {
     eventTime: string
     homeAway: string
@@ -21,15 +27,15 @@ function normalizeText(value: string) {
     .trim()
 }
 
-function isAlreadyInPlanning(
+function findPlanningMatch(
   match: MatchSheetEntry,
   date: string,
   planningEvents: PlanningEvent[],
 ) {
   const opponent = normalizeText(match.opponent)
-  if (!opponent) return false
+  if (!opponent) return undefined
 
-  return planningEvents.some((event) =>
+  return planningEvents.find((event) =>
     event.type === 'match' &&
     event.date === date &&
     (event.team === match.team || event.team === 'both') &&
@@ -42,17 +48,42 @@ export function getScheduledMatchPlanningEvents(
   planningEvents: PlanningEvent[],
   today: string,
 ): PlanningCardEvent[] {
-  return matches.flatMap((match) => {
+  return matches.flatMap<PlanningCardEvent>((match) => {
     const date = normalizeMatchDate(match.date)
+    const resultLabel = normalizeMatchResultLabel(match.resultLabel)
+    const isCancelled = resultLabel === MATCH_RESULT_LABELS.cancelled
+    const isTraining =
+      resultLabel === MATCH_RESULT_LABELS.training ||
+      normalizeText(match.competition).includes('entrainement')
+    const hasScore = match.goalsFor !== null && match.goalsAgainst !== null
+    let matchResult: PlanningCardEvent['matchResult']
+    if (match.goalsFor !== null && match.goalsAgainst !== null && !isCancelled && !isTraining) {
+      const goalsFor = match.goalsFor
+      const goalsAgainst = match.goalsAgainst
+      matchResult = {
+        resultLabel: resultLabel ?? (
+          goalsFor > goalsAgainst
+            ? MATCH_RESULT_LABELS.win
+            : goalsFor < goalsAgainst
+              ? MATCH_RESULT_LABELS.loss
+              : MATCH_RESULT_LABELS.draw
+        ),
+        goalsFor,
+        goalsAgainst,
+      }
+    }
     if (
       !isValidPlanningDate(date) ||
-      date < today ||
-      match.resultLabel ||
-      match.goalsFor !== null ||
-      match.goalsAgainst !== null ||
-      normalizeText(match.competition).includes('entrainement') ||
-      isAlreadyInPlanning(match, date, planningEvents)
+      isCancelled ||
+      isTraining ||
+      (Boolean(match.resultLabel) && !hasScore) ||
+      (date < today && !matchResult)
     ) return []
+
+    const existingPlanningMatch = findPlanningMatch(match, date, planningEvents)
+    if (existingPlanningMatch) {
+      return matchResult ? [{ ...existingPlanningMatch, matchResult }] : []
+    }
 
     return [{
       id: `match-sheet-${match.team}-${match.slotColumn}`,
@@ -69,6 +100,7 @@ export function getScheduledMatchPlanningEvents(
       notes: match.competition.trim(),
       status: 'confirmed',
       source: 'match-sheet',
+      ...(matchResult ? { matchResult } : {}),
       weather: {
         eventTime: match.kickoffTime,
         homeAway: match.homeAway,

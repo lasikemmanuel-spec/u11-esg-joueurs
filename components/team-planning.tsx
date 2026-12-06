@@ -289,7 +289,8 @@ export function TeamPlanning({
 }) {
   const router = useRouter()
   const [events, setEvents] = useState<PlanningEvent[]>([])
-  const [view, setView] = useState<PlanningPeriodView>('year')
+  const [view, setView] = useState<PlanningPeriodView>('week')
+  const [expandedMatchResultIds, setExpandedMatchResultIds] = useState<Set<string>>(() => new Set())
   const [selectedTypes, setSelectedTypes] = useState<PlanningEvent['type'][]>(() => [...PLANNING_EVENT_TYPES])
   const [periodAnchorDate, setPeriodAnchorDate] = useState(() => toDateKey(new Date()))
   const [selectedYearDate, setSelectedYearDate] = useState<string | null>(null)
@@ -1574,6 +1575,35 @@ export function TeamPlanning({
                     <h3 className={`mt-1 truncate text-base font-black leading-snug md:text-lg ${event.status === 'cancelled' ? 'line-through' : ''}`}>
                       {event.title}
                     </h3>
+                    {event.matchResult && (
+                      <div className="mt-2">
+                        <button
+                          type="button"
+                          aria-expanded={expandedMatchResultIds.has(event.id)}
+                          aria-controls={`planning-match-result-${event.id}`}
+                          onClick={() => setExpandedMatchResultIds((current) => {
+                            const next = new Set(current)
+                            if (next.has(event.id)) next.delete(event.id)
+                            else next.add(event.id)
+                            return next
+                          })}
+                          className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-[#d4af37]/50 bg-[#d4af37]/15 px-3 text-xs font-bold text-[#725200] transition hover:bg-[#d4af37]/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-amber-200"
+                        >
+                          <span>Résultat</span>
+                          <span className="font-black tabular-nums">
+                            {event.matchResult.goalsFor}–{event.matchResult.goalsAgainst}
+                          </span>
+                        </button>
+                        {expandedMatchResultIds.has(event.id) && (
+                          <p
+                            id={`planning-match-result-${event.id}`}
+                            className="mt-1 text-sm font-bold text-foreground"
+                          >
+                            {event.matchResult.resultLabel}
+                          </p>
+                        )}
+                      </div>
+                    )}
                     <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground md:text-sm">
                       {(event.startTime || event.endTime || event.meetingTime) && (
                         <span className="inline-flex items-center gap-1 whitespace-nowrap">

@@ -397,6 +397,28 @@ describe('write and read access boundaries', () => {
     expect(deleteMatchDay).not.toHaveBeenCalled()
   })
 
+  it('allows educators to delete one past match', async () => {
+    vi.mocked(getEducatorSession).mockResolvedValue(educator)
+    vi.mocked(deleteMatchResult).mockResolvedValue({
+      sheetTitle: 'Feuille de match E1',
+      deletedMatches: 1,
+    })
+
+    const response = await deleteMatch(request('/api/match-results', 'DELETE', {
+      scope: 'match',
+      date: '2026-11-14',
+      team: 'E1',
+      slotColumn: 2,
+    }))
+
+    expect(response.status).toBe(200)
+    expect(deleteMatchResult).toHaveBeenCalledWith({
+      team: 'E1',
+      date: '2026-11-14',
+      slotColumn: 2,
+    })
+  })
+
   it('allows educators to delete a whole match day', async () => {
     vi.mocked(getEducatorSession).mockResolvedValue(educator)
     vi.mocked(deleteMatchDay).mockResolvedValue({ deletedMatches: 2 })

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
-import { CalendarDays, Check, ChevronDown, Clock3, Map as GoogleMapIcon, MapPin, Navigation, Pencil, Plus, Sparkles, Trash2, UsersRound, X } from 'lucide-react'
+import { CalendarDays, Check, ChevronDown, Clock3, Map as GoogleMapIcon, MapPin, Navigation, Pencil, Plus, Search, Sparkles, Trash2, UsersRound, X } from 'lucide-react'
 import { CallupScheduleEntry } from '@/components/callup-schedule-entry'
 import { MatchLineupEntry, useMatchLineups } from '@/components/match-lineup-planner'
 import { MatchFamilyMessage } from '@/components/match-family-message'
@@ -52,6 +52,14 @@ function dateInputValue(value: string) {
   return ''
 }
 
+function normalizeSearchValue(value: string) {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLocaleLowerCase('fr-FR')
+}
+
 export function MatchResultEntry({
   entries,
   matchesPlayed,
@@ -86,6 +94,7 @@ export function MatchResultEntry({
   const [status, setStatus] = useState<MatchEntryStatus | null>(null)
   const [draft, setDraft] = useState<MatchResultDraft>(createMatchResultDraft)
   const [month, setMonth] = useState(clampToMatchSeason(localToday()).slice(0, 7))
+  const [opponentSearch, setOpponentSearch] = useState('')
   const [editingSlot, setEditingSlot] = useState<number | null>(null)
   const [openCallupDate, setOpenCallupDate] = useState('')
   const [expandedDayDate, setExpandedDayDate] = useState<string | null>(null)
@@ -102,6 +111,7 @@ export function MatchResultEntry({
     if (!focusMatch) return
     const date = dateInputValue(focusMatch.date)
     if (!date) return
+    setOpponentSearch('')
     setMonth(date.slice(0, 7))
     setExpandedDayDate(date)
     setExpandedMatchKeys((current) => {
@@ -146,9 +156,14 @@ export function MatchResultEntry({
     }
   }, [open, pending])
 
+  const normalizedOpponentSearch = normalizeSearchValue(opponentSearch)
   const monthEntries = useMemo(
-    () => entries.filter((entry) => dateInputValue(entry.date).slice(0, 7) === month),
-    [entries, month],
+    () => entries.filter((entry) =>
+      dateInputValue(entry.date).slice(0, 7) === month &&
+      (!normalizedOpponentSearch ||
+        normalizeSearchValue(entry.opponent).includes(normalizedOpponentSearch)),
+    ),
+    [entries, month, normalizedOpponentSearch],
   )
   const dayEntries = useMemo(() => {
     const grouped = new Map<string, MatchSheetEntry[]>()
@@ -184,6 +199,7 @@ export function MatchResultEntry({
     if (!focusCallups) return
     const date = dateInputValue(focusCallups.date)
     if (!date) return
+    setOpponentSearch('')
     setMonth(date.slice(0, 7))
     setExpandedDayDate(date)
     setOpenCallupDate(date)
@@ -374,9 +390,22 @@ export function MatchResultEntry({
         <p role="alert" className="mt-3 text-sm font-medium text-destructive">{matchLineups.error}</p>
       )}
       <div className="mt-4 flex flex-col gap-2">
+        <label className="flex min-h-10 items-center gap-2 rounded-xl border border-border bg-background px-3 focus-within:ring-2 focus-within:ring-[#d4af37]">
+          <Search aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+          <input
+            type="search"
+            aria-label="Rechercher un adversaire dans le mois sélectionné"
+            value={opponentSearch}
+            onChange={(event) => setOpponentSearch(event.target.value)}
+            placeholder="Rechercher un adversaire…"
+            className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+          />
+        </label>
         {dayEntries.length === 0 ? (
           <p className="rounded-lg bg-muted px-3 py-4 text-center text-sm text-muted-foreground">
-            Aucun match enregistré pour ce mois.
+            {opponentSearch.trim()
+              ? 'Aucun adversaire ne correspond à la recherche.'
+              : 'Aucun match enregistré pour ce mois.'}
           </p>
         ) : dayEntries.map(({ date, matches }) => {
           const isSaturday = new Date(`${date}T12:00:00`).getDay() === 6
@@ -432,6 +461,7 @@ export function MatchResultEntry({
                     </button>
                   )}
                   {canManage &&
+                    !opponentSearch.trim() &&
                     !hasStartedConvocation &&
                     openCallupDate !== date &&
                     date >= localToday() &&
@@ -467,11 +497,12 @@ export function MatchResultEntry({
                   const showWeather = !isPlayed && !isCancelled && !isTraining && dateIsUpcoming
                   const canEditMatch = canManage && (dateIsUpcoming || isPlayed || isCancelled || isTraining)
                   const canDeleteMatch = canManage &&
-                    dateIsUpcoming &&
-                    !hasStartedConvocation &&
-                    !entry.resultLabel &&
-                    entry.goalsFor === null &&
-                    entry.goalsAgainst === null
+                    (!dateIsUpcoming || (
+                      !hasStartedConvocation &&
+                      !entry.resultLabel &&
+                      entry.goalsFor === null &&
+                      entry.goalsAgainst === null
+                    ))
                   const result = isPlayed
                     ? getEditableMatchResultLabel(entry.resultLabel, entry.goalsFor, entry.goalsAgainst)
                     : null

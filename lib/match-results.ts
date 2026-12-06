@@ -308,6 +308,7 @@ function getMatchDeletionUpdates(
   rows: string[][],
   team: 'E1' | 'E2',
   matches: MatchResultDeletion[],
+  allowPlayedMatches = false,
 ) {
   const dateRowIndex = getMatchDateRowIndex(rows, MATCH_TABS[team])
   const headerRowIndex = dateRowIndex - 1
@@ -333,9 +334,12 @@ function getMatchDeletionUpdates(
       throw new Error('Ce match n’existe plus dans la feuille. Actualise la page.')
     }
     if (
-      cell(rows[dateRowIndex + 3], match.slotColumn) ||
-      cell(rows[dateRowIndex + 4], match.slotColumn) ||
-      cell(rows[dateRowIndex + 5], match.slotColumn)
+      !allowPlayedMatches &&
+      (
+        cell(rows[dateRowIndex + 3], match.slotColumn) ||
+        cell(rows[dateRowIndex + 4], match.slotColumn) ||
+        cell(rows[dateRowIndex + 5], match.slotColumn)
+      )
     ) {
       throw new Error('Ce match n’est plus en planification et ne peut pas être supprimé.')
     }
@@ -363,6 +367,30 @@ function getMatchDeletionUpdates(
     }
   }
   return updates
+}
+
+async function getMatchDetailsDeletionUpdates(matches: MatchResultDeletion[]) {
+  let sheetTitle: string
+  let rows: string[][]
+  try {
+    ({ sheetTitle, rows } = await getAuthenticatedSheetRows(MATCH_DETAILS_TAB))
+  } catch (error) {
+    if (error instanceof Error && error.message === 'Aucun onglet Google Sheets trouvé.') return []
+    throw error
+  }
+
+  const matchKeys = new Set(matches.map((match) =>
+    matchDetailsKey(match.team, match.date, match.slotColumn),
+  ))
+  const escapedTitle = sheetTitle.replace(/'/g, "''")
+  return rows.flatMap((row, index) =>
+    index > 0 && matchKeys.has(row[0] ?? '')
+      ? [{
+          range: `'${escapedTitle}'!A${index + 1}:F${index + 1}`,
+          values: [['', '', '', '', '', '']],
+        }]
+      : [],
+  )
 }
 
 /**
@@ -481,7 +509,10 @@ export async function writeMatchResult(input: MatchResultInput) {
 
 export async function deleteMatchResult(match: MatchResultDeletion) {
   const { sheetTitle, rows } = await getAuthenticatedSheetRows(MATCH_TABS[match.team])
-  const updates = getMatchDeletionUpdates(sheetTitle, rows, match.team, [match])
+  const updates = [
+    ...getMatchDeletionUpdates(sheetTitle, rows, match.team, [match], true),
+    ...await getMatchDetailsDeletionUpdates([match]),
+  ]
   await updateAuthenticatedSheetValues(updates)
   return { sheetTitle, deletedMatches: 1 }
 }

@@ -211,6 +211,7 @@ export async function DELETE(request: Request) {
     typeof date === 'string' &&
     /^\d{4}-\d{2}-\d{2}$/.test(date) &&
     date < currentMatchDate()
+  const isPastDayDeletion = scope === 'day' && isPastDate
   if (
     (scope !== 'match' && scope !== 'day') ||
     typeof date !== 'string' ||
@@ -219,7 +220,7 @@ export async function DELETE(request: Request) {
     new Date(date + 'T00:00:00Z').toISOString().slice(0, 10) !== date ||
     date < MATCH_SEASON_START ||
     date > MATCH_SEASON_END ||
-    isPastDate ||
+    isPastDayDeletion ||
     (scope === 'match' &&
       ((team !== 'E1' && team !== 'E2') ||
         typeof slotColumn !== 'number' ||
@@ -229,7 +230,7 @@ export async function DELETE(request: Request) {
     (scope === 'day' && (team !== undefined || slotColumn !== undefined))
   ) {
     return jsonResponse({
-      error: isPastDate
+      error: isPastDayDeletion
         ? 'Seuls les matchs à venir peuvent être supprimés.'
         : 'Le match ou la journée à supprimer est invalide.',
     }, 400)

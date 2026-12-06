@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { revalidateTag } from 'next/cache'
 import { getEducatorSession, hasEducatorAccess, isSameOriginRequest } from '@/lib/educator-auth'
 import { deleteMatchDay, deleteMatchResult, writeMatchResult } from '@/lib/match-results'
-import { MATCH_RESULT_STATUSES } from '@/lib/match-result-options'
+import { MATCH_RESULT_LABELS, MATCH_RESULT_STATUSES } from '@/lib/match-result-options'
 import { MATCH_SEASON_END, MATCH_SEASON_START } from '@/lib/match-season'
 import { logSecurityEvent, getClientIp, getUserAgent } from '@/lib/security-logger'
 
@@ -91,9 +91,15 @@ async function save(request: Request, editing: boolean) {
     goalsAgainst <= 50
   const validResultLabel = resultLabel === '' || MATCH_RESULT_STATUSES.includes(resultLabel as typeof MATCH_RESULT_STATUSES[number])
   const hasResultForScore = typeof resultLabel === 'string' && resultLabel !== ''
+  const isScorelessResult =
+    resultLabel === '' ||
+    resultLabel === MATCH_RESULT_LABELS.cancelled ||
+    resultLabel === MATCH_RESULT_LABELS.training
   const validResultAndScore =
     validResultLabel &&
-    (hasValidScore ? hasResultForScore : (resultLabel === '' || resultLabel === 'Annulé'))
+    (hasValidScore
+      ? hasResultForScore && resultLabel !== MATCH_RESULT_LABELS.training
+      : isScorelessResult)
 
   if (
     typeof date === 'string' &&

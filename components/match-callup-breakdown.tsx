@@ -1,6 +1,7 @@
 import type { Convocation } from '@/lib/convocations'
 import type { MatchResult, TeamMatchResults } from '@/lib/match-results'
 import type { CohesionDay } from '@/lib/cohesion'
+import { isForfeitMatchResultLabel } from '@/lib/match-result-options'
 import { ClubCrest } from '@/components/club-crest'
 
 const PRESENT_STATUSES = new Set(['present'])
@@ -159,7 +160,7 @@ export function MatchCallupBreakdown({
     return results.reduce(
       (summary, match) => {
         summary[match.outcome] += 1
-        if (match.resultLabel === 'Gagné par forfait') summary.forfeits += 1
+        if (isForfeitMatchResultLabel(match.resultLabel ?? '')) summary.forfeits += 1
         summary.goalsFor += match.goalsFor
         summary.goalsAgainst += match.goalsAgainst
         return summary

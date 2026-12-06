@@ -1,4 +1,4 @@
-import { MATCH_RESULT_STATUSES, type MatchResultStatus } from '@/lib/match-result-options'
+import { MATCH_RESULT_LABELS, normalizeMatchResultLabel } from '@/lib/match-result-options'
 import { clampToMatchSeason, MATCH_SEASON_END, MATCH_SEASON_START } from '@/lib/match-season'
 
 export type MatchResultDraft = {
@@ -47,11 +47,19 @@ export function validateMatchResultDraft(draft: MatchResultDraft) {
     return 'Saisis les deux scores ou laisse les deux champs vides pour planifier le match.'
   }
   const hasScore = Boolean(draft.goalsFor && draft.goalsAgainst)
-  if (hasScore && !draft.resultLabel) {
-    return 'Choisis le résultat à inscrire dans le Sheet : Gagné, Nul ou Perdu.'
+  if (hasScore && draft.resultLabel === MATCH_RESULT_LABELS.training) {
+    return 'Un entraînement ne peut pas avoir de score de match.'
   }
-  if (!hasScore && draft.resultLabel && draft.resultLabel !== 'Annulé') {
-    return 'Un résultat Gagné, Nul ou Perdu nécessite les deux scores.'
+  if (hasScore && !draft.resultLabel) {
+    return 'Choisis le résultat à inscrire dans le Sheet : Match gagné, Match nul ou Match perdu.'
+  }
+  if (
+    !hasScore &&
+    draft.resultLabel &&
+    draft.resultLabel !== MATCH_RESULT_LABELS.cancelled &&
+    draft.resultLabel !== MATCH_RESULT_LABELS.training
+  ) {
+    return 'Un résultat Match gagné, Match nul ou Match perdu nécessite les deux scores.'
   }
   return null
 }
@@ -81,9 +89,10 @@ export function getEditableMatchResultLabel(
   goalsFor: number | null,
   goalsAgainst: number | null,
 ) {
-  if (MATCH_RESULT_STATUSES.includes(resultLabel as MatchResultStatus)) return resultLabel
+  const normalizedResultLabel = normalizeMatchResultLabel(resultLabel)
+  if (normalizedResultLabel) return normalizedResultLabel
   if (goalsFor === null || goalsAgainst === null) return ''
-  if (goalsFor > goalsAgainst) return 'Gagné'
-  if (goalsFor < goalsAgainst) return 'Perdu'
-  return 'Nul'
+  if (goalsFor > goalsAgainst) return MATCH_RESULT_LABELS.win
+  if (goalsFor < goalsAgainst) return MATCH_RESULT_LABELS.loss
+  return MATCH_RESULT_LABELS.draw
 }

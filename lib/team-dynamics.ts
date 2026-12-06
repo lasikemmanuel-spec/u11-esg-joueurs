@@ -1,4 +1,5 @@
 import type { MatchResult } from '@/lib/match-results'
+import { isForfeitMatchResultLabel } from '@/lib/match-result-options'
 
 export type TeamMatchStat = {
   matches: number
@@ -100,7 +101,7 @@ function buildStat(matches: MatchResult[]): TeamMatchStat {
 
     if (match.outcome === 'win') {
       wins += 1
-      if (match.resultLabel === 'Gagné par forfait') forfeitWins += 1
+      if (isForfeitMatchResultLabel(match.resultLabel ?? '')) forfeitWins += 1
     }
     else if (match.outcome === 'draw') draws += 1
     else if (match.outcome === 'loss') losses += 1
@@ -256,7 +257,7 @@ export function calculateTeamDynamics(
     goalsFor: match.goalsFor,
     goalsAgainst: match.goalsAgainst,
     outcome: match.outcome,
-    forfeit: match.resultLabel === 'Gagné par forfait',
+    forfeit: isForfeitMatchResultLabel(match.resultLabel ?? ''),
   }))
 
   const streak = calculateStreak(sorted)

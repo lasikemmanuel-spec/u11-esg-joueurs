@@ -11,6 +11,7 @@ import { MatchWeather } from '@/components/match-weather'
 import { ClubCrest } from '@/components/club-crest'
 import { LiveMatchHistory } from '@/components/live-match-history'
 import type { MatchSheetEntry } from '@/lib/match-results'
+import { isForfeitMatchResultLabel, MATCH_RESULT_LABELS } from '@/lib/match-result-options'
 import type { Convocation } from '@/lib/convocations'
 import {
   createMatchResultDraft,
@@ -379,7 +380,10 @@ export function MatchResultEntry({
           </p>
         ) : dayEntries.map(({ date, matches }) => {
           const isSaturday = new Date(`${date}T12:00:00`).getDay() === 6
-          const canScheduleCallup = canManage && isSaturday && matches.some((entry) => entry.resultLabel !== 'Annulé')
+          const canScheduleCallup = canManage && isSaturday && matches.some((entry) =>
+            entry.resultLabel !== MATCH_RESULT_LABELS.cancelled &&
+            entry.resultLabel !== MATCH_RESULT_LABELS.training,
+          )
           const hasConvocations = completedConvocationDates.has(date)
           const hasStartedConvocation = convocationDates.some((savedDate) => dateInputValue(savedDate) === date)
           const isExpanded = expandedDayDate === date
@@ -451,12 +455,17 @@ export function MatchResultEntry({
               {isExpanded && <div id={dayContentId} className="grid gap-3 p-3 sm:grid-cols-2">
                 {matches.map((entry) => {
                   const isE1 = entry.team === 'E1'
-                  const isPlayed = entry.goalsFor !== null && entry.goalsAgainst !== null && entry.resultLabel !== 'Annulé'
-                  const isCancelled = entry.resultLabel === 'Annulé'
-                  const isForfeitWin = entry.resultLabel === 'Gagné par forfait'
+                  const isCancelled = entry.resultLabel === MATCH_RESULT_LABELS.cancelled
+                  const isTraining = entry.resultLabel === MATCH_RESULT_LABELS.training
+                  const isPlayed =
+                    entry.goalsFor !== null &&
+                    entry.goalsAgainst !== null &&
+                    !isCancelled &&
+                    !isTraining
+                  const isForfeitWin = isForfeitMatchResultLabel(entry.resultLabel)
                   const dateIsUpcoming = date >= localToday()
-                  const showWeather = !isPlayed && !isCancelled && dateIsUpcoming
-                  const canEditMatch = canManage && (dateIsUpcoming || isPlayed || isCancelled)
+                  const showWeather = !isPlayed && !isCancelled && !isTraining && dateIsUpcoming
+                  const canEditMatch = canManage && (dateIsUpcoming || isPlayed || isCancelled || isTraining)
                   const canDeleteMatch = canManage &&
                     dateIsUpcoming &&
                     !hasStartedConvocation &&
@@ -467,11 +476,13 @@ export function MatchResultEntry({
                     ? getEditableMatchResultLabel(entry.resultLabel, entry.goalsFor, entry.goalsAgainst)
                     : null
                   const scoreLabel = isCancelled
-                    ? 'Annulé'
-                    : !isPlayed
-                      ? 'À jouer'
-                      : entry.goalsFor + ' – ' + entry.goalsAgainst
-                  const resultLabel = isPlayed && result ? result : null
+                    ? MATCH_RESULT_LABELS.cancelled
+                    : isTraining
+                      ? MATCH_RESULT_LABELS.training
+                      : !isPlayed
+                        ? 'À jouer'
+                        : entry.goalsFor + ' – ' + entry.goalsAgainst
+                  const resultLabel = isPlayed && result ? result : isTraining ? MATCH_RESULT_LABELS.training : null
                   const matchKey = entry.team + '-' + entry.slotColumn
                   const savedLineup = matchLineups.lineups.find((lineup) =>
                     lineup.team === entry.team &&
@@ -480,11 +491,11 @@ export function MatchResultEntry({
                   )
                   const matchPanelId = `match-details-${date}-${entry.team}-${entry.slotColumn}`
                   const isMatchExpanded = expandedMatchKeys.has(matchKey)
-                  const scoreBg = result?.startsWith('Gagné')
+                  const scoreBg = result === MATCH_RESULT_LABELS.win || result === MATCH_RESULT_LABELS.forfeitWin
                     ? 'bg-emerald-500 text-white'
-                    : result === 'Perdu'
+                    : result === MATCH_RESULT_LABELS.loss
                       ? 'bg-red-500 text-white'
-                      : result === 'Nul'
+                      : result === MATCH_RESULT_LABELS.draw
                         ? 'bg-amber-400 text-blue-950'
                         : isCancelled
                           ? 'bg-muted text-muted-foreground'

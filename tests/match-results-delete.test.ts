@@ -97,6 +97,37 @@ describe('match deletion', () => {
       range: "'⚽ Détails rendez-vous'!A1:F1",
       values: [['Clé', 'Équipe', 'Date', 'Heure match', 'Heure rendez-vous', 'Adresse']],
     })
+    expect(setAuthenticatedSheetDropdownValues).toHaveBeenCalledWith(
+      MATCH_TABS.E1,
+      5,
+      expect.any(Array),
+      ['Match gagné', 'Match gagné par forfait', 'Match nul', 'Match perdu', 'Annulé', 'Entraînement'],
+    )
+  })
+
+  it('normalizes legacy result labels when reading the sheet', async () => {
+    const rows = sheetRows([{ column: 2, date: '14/11/2026', opponent: 'Club' }])
+    rows[3][2] = 'Championnat'
+    rows[4][2] = 'Domicile'
+    rows[5][2] = 'Perdu'
+    rows[6][2] = '0'
+    rows[7][2] = '2'
+    getAuthenticatedSheetRows.mockImplementation(async (tab: string) => ({
+      sheetTitle: tab,
+      rows: tab === MATCH_TABS.E1
+        ? rows
+        : sheetRows([{ column: 2, date: '21/11/2026', opponent: 'Autre club' }]),
+    }))
+
+    const results = await getMatchResults()
+
+    expect(results.entries.find((entry) => entry.team === 'E1' && entry.slotColumn === 2)).toMatchObject({
+      resultLabel: 'Match perdu',
+    })
+    expect(results.E1[0]).toMatchObject({
+      resultLabel: 'Match perdu',
+      outcome: 'loss',
+    })
   })
 
   it('clears match data and player roles from one slot', async () => {

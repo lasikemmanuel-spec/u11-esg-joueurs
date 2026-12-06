@@ -263,6 +263,57 @@ describe('write and read access boundaries', () => {
     expect(writeMatchResult).not.toHaveBeenCalled()
   })
 
+  it('saves a scoreless training label using the sheet wording', async () => {
+    vi.mocked(getEducatorSession).mockResolvedValue(educator)
+    vi.mocked(writeMatchResult).mockResolvedValue({
+      sheetTitle: 'Feuille de match E1',
+      slotColumn: 2,
+      updatedExistingMatch: false,
+    })
+
+    const response = await saveMatchResult(request('/api/match-results', 'POST', {
+      team: 'E1',
+      date: '2026-11-21',
+      opponent: 'Club',
+      competition: 'Championnat',
+      homeAway: 'Domicile',
+      kickoffTime: '',
+      meetingTime: '',
+      venueAddress: '',
+      resultLabel: 'Entraînement',
+      goalsFor: null,
+      goalsAgainst: null,
+    }))
+
+    expect(response.status).toBe(200)
+    expect(writeMatchResult).toHaveBeenCalledWith(expect.objectContaining({
+      resultLabel: 'Entraînement',
+      goalsFor: null,
+      goalsAgainst: null,
+    }))
+  })
+
+  it('does not save scores for a training label', async () => {
+    vi.mocked(getEducatorSession).mockResolvedValue(educator)
+
+    const response = await saveMatchResult(request('/api/match-results', 'POST', {
+      team: 'E1',
+      date: '2026-11-21',
+      opponent: 'Club',
+      competition: 'Championnat',
+      homeAway: 'Domicile',
+      kickoffTime: '',
+      meetingTime: '',
+      venueAddress: '',
+      resultLabel: 'Entraînement',
+      goalsFor: 2,
+      goalsAgainst: 1,
+    }))
+
+    expect(response.status).toBe(400)
+    expect(writeMatchResult).not.toHaveBeenCalled()
+  })
+
   it('returns a retryable response when Google Sheets rate-limits match saving', async () => {
     vi.mocked(getEducatorSession).mockResolvedValue(educator)
     vi.mocked(writeMatchResult).mockRejectedValue(new Error('Impossible de lire l’onglet protégé (429).'))

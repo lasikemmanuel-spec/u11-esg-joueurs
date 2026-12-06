@@ -2,6 +2,7 @@ import 'server-only'
 import {
   ensureAuthenticatedSheetTab,
   getAuthenticatedSheetRows,
+  setAuthenticatedSheetDropdownValues,
   updateAuthenticatedSheetValues,
 } from '@/lib/google-sheets'
 import {
@@ -12,6 +13,7 @@ import {
   type LiveMatchSession,
   type LiveMatchSummary,
 } from '@/lib/live-match-shared'
+import { MATCH_RESULT_LABELS, MATCH_RESULT_STATUSES } from '@/lib/match-result-options'
 import { MATCH_TABS, type MatchSheetEntry } from '@/lib/match-results'
 
 const LIVE_MATCH_TAB = '⚽ Matchs en direct'
@@ -293,15 +295,26 @@ export async function finalizeLiveMatch(session: LiveMatchSession, summary: Live
     rows[goalsAgainstRow]?.[session.slotColumn] ?? '',
   ]
   const outcome = summary.goalsFor > summary.goalsAgainst
-    ? 'Gagné'
+    ? MATCH_RESULT_LABELS.win
     : summary.goalsFor < summary.goalsAgainst
-      ? 'Perdu'
-      : 'Nul'
+      ? MATCH_RESULT_LABELS.loss
+      : MATCH_RESULT_LABELS.draw
   const expectedScore = [outcome, String(summary.goalsFor), String(summary.goalsAgainst)]
   const scoreAlreadySaved = existingScore.every((value, index) => value === expectedScore[index])
   if (existingScore.some(Boolean) && !scoreAlreadySaved) {
     throw new Error('Un résultat existe déjà dans cette feuille. Vérifie-le avant de remplacer les données.')
   }
+
+  const sheetWidth = Math.max(
+    session.slotColumn + 1,
+    ...rows.map((row) => row.length),
+  )
+  await setAuthenticatedSheetDropdownValues(
+    sheetTitle,
+    resultRow,
+    Array.from({ length: Math.ceil((sheetWidth - 2) / 4) }, (_, index) => 2 + index * 4),
+    [...MATCH_RESULT_STATUSES],
+  )
 
   const escapedTitle = sheetTitle.replace(/'/g, "''")
   const updates: Array<{ range: string; values: string[][] }> = []

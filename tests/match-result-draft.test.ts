@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   createMatchResultDraft,
+  getEditableMatchResultLabel,
   saveMatchResultDraft,
   validateMatchResultDraft,
 } from '@/lib/match-result-draft'
@@ -36,8 +37,22 @@ describe('match result draft', () => {
     })).toContain('Choisis le résultat')
     expect(validateMatchResultDraft({
       ...draft,
-      resultLabel: 'Gagné',
+      resultLabel: 'Match gagné',
     })).toContain('nécessite les deux scores')
+  })
+
+  it('accepts a scoreless training label and normalizes legacy sheet values', () => {
+    const draft = createMatchResultDraft('2026-11-26')
+    expect(validateMatchResultDraft({ ...draft, resultLabel: 'Entraînement' })).toBeNull()
+    expect(validateMatchResultDraft({
+      ...draft,
+      goalsFor: '2',
+      goalsAgainst: '1',
+      resultLabel: 'Entraînement',
+    })).toContain('ne peut pas avoir de score')
+    expect(getEditableMatchResultLabel('Perdu', 0, 2)).toBe('Match perdu')
+    expect(getEditableMatchResultLabel('Nul', 1, 1)).toBe('Match nul')
+    expect(getEditableMatchResultLabel('Gagné par forfait', null, null)).toBe('Match gagné par forfait')
   })
 
   it('posts new matches without score values when planning', async () => {

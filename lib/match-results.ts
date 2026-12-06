@@ -1,6 +1,11 @@
 import 'server-only'
 import { ensureAuthenticatedSheetColumnCount, ensureAuthenticatedSheetTab, getAuthenticatedSheetRows, setAuthenticatedSheetDropdownValues, updateAuthenticatedSheetValues } from '@/lib/google-sheets'
-import { MATCH_RESULT_STATUSES, type MatchResultStatus } from '@/lib/match-result-options'
+import {
+  MATCH_RESULT_LABELS,
+  MATCH_RESULT_STATUSES,
+  normalizeMatchResultLabel,
+  type MatchResultStatus,
+} from '@/lib/match-result-options'
 
 export const MATCH_TABS = {
   E1: '⚽ Feuille de Match Equipe 1',
@@ -186,7 +191,8 @@ async function getTeamResults(tab: string, team: 'E1' | 'E2'): Promise<{
     const competition = cell(competitions, column)
     const venue = parseVenue(cell(homeAway, column))
     const resultLabelValue = cell(resultLabels, column)
-    const resultLabel = resultLabelValue.toLocaleLowerCase('fr-FR')
+    const normalizedResultLabel = normalizeMatchResultLabel(resultLabelValue) ?? resultLabelValue
+    const resultLabel = normalizedResultLabel.toLocaleLowerCase('fr-FR')
     const goalsFor = toScore(cell(goalsForRow, column))
     const goalsAgainst = toScore(cell(goalsAgainstRow, column))
     const hasEntry = Boolean(date || opponent || competition || venue || goalsFor !== null || goalsAgainst !== null)
@@ -204,7 +210,7 @@ async function getTeamResults(tab: string, team: 'E1' | 'E2'): Promise<{
         kickoffTime: venue.kickoffTime,
         meetingTime: venue.meetingTime,
         venueAddress: venue.venueAddress,
-        resultLabel: resultLabelValue,
+        resultLabel: normalizedResultLabel,
         goalsFor,
         goalsAgainst,
         ...participation,
@@ -236,6 +242,7 @@ async function getTeamResults(tab: string, team: 'E1' | 'E2'): Promise<{
     if (
       !date ||
       resultLabel.includes('annul') ||
+      normalizedResultLabel === MATCH_RESULT_LABELS.training ||
       competition.toLocaleLowerCase('fr-FR').includes('entrainement') ||
       goalsFor === null ||
       goalsAgainst === null
@@ -248,7 +255,7 @@ async function getTeamResults(tab: string, team: 'E1' | 'E2'): Promise<{
       opponent: opponent || null,
       competition: competition || null,
       homeAway: venue.homeAway || null,
-      resultLabel: resultLabelValue,
+      resultLabel: normalizedResultLabel,
       goalsFor,
       goalsAgainst,
       outcome: goalsFor > goalsAgainst ? 'win' : goalsFor < goalsAgainst ? 'loss' : 'draw',

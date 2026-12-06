@@ -1,8 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { ensureAuthenticatedSheetTab, getAuthenticatedSheetRows, updateAuthenticatedSheetValues } = vi.hoisted(() => ({
+const {
+  ensureAuthenticatedSheetTab,
+  getAuthenticatedSheetRows,
+  setAuthenticatedSheetDropdownValues,
+  updateAuthenticatedSheetValues,
+} = vi.hoisted(() => ({
   ensureAuthenticatedSheetTab: vi.fn(),
   getAuthenticatedSheetRows: vi.fn(),
+  setAuthenticatedSheetDropdownValues: vi.fn(),
   updateAuthenticatedSheetValues: vi.fn(),
 }))
 
@@ -10,6 +16,7 @@ vi.mock('server-only', () => ({}))
 vi.mock('@/lib/google-sheets', () => ({
   ensureAuthenticatedSheetTab,
   getAuthenticatedSheetRows,
+  setAuthenticatedSheetDropdownValues,
   updateAuthenticatedSheetValues,
 }))
 
@@ -55,6 +62,7 @@ describe('live match sheet persistence', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     ensureAuthenticatedSheetTab.mockResolvedValue(undefined)
+    setAuthenticatedSheetDropdownValues.mockResolvedValue(undefined)
     updateAuthenticatedSheetValues.mockResolvedValue(undefined)
   })
 
@@ -186,13 +194,19 @@ describe('live match sheet persistence', () => {
     await finalizeLiveMatch(session(), summary)
 
     expect(updateAuthenticatedSheetValues).toHaveBeenCalledWith(expect.arrayContaining([
-      { range: "'⚽ Feuille de Match Equipe 1'!C6", values: [['Gagné']] },
+      { range: "'⚽ Feuille de Match Equipe 1'!C6", values: [['Match gagné']] },
       { range: "'⚽ Feuille de Match Equipe 1'!C7", values: [['2']] },
       { range: "'⚽ Feuille de Match Equipe 1'!C8", values: [['1']] },
       { range: "'⚽ Feuille de Match Equipe 1'!D12", values: [['50']] },
       { range: "'⚽ Feuille de Match Equipe 1'!E12", values: [['1']] },
       { range: "'⚽ Feuille de Match Equipe 1'!F12", values: [['1']] },
     ]))
+    expect(setAuthenticatedSheetDropdownValues).toHaveBeenCalledWith(
+      MATCH_TABS.E1,
+      5,
+      [2, 6],
+      ['Match gagné', 'Match gagné par forfait', 'Match nul', 'Match perdu', 'Annulé', 'Entraînement'],
+    )
   })
 
   it('writes player statistics to columns even when the sheet headers are reordered', async () => {

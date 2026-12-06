@@ -24,6 +24,7 @@ import {
 import type { MatchSheetEntry } from '@/lib/match-results'
 import type { PublicPlayer } from '@/lib/players'
 import { LiveMatchEventList } from '@/components/live-match-event-list'
+import { LivePlayerPickerField } from '@/components/live-player-picker'
 import {
   getOfflineLiveMatch,
   liveMatchKey,
@@ -590,6 +591,18 @@ export function LiveMatchConsole({
   const activePlayers = useMemo(
     () => players.filter((player) => onPitch.has(player.number)),
     [onPitch, players],
+  )
+  const activePlayerOptions = useMemo(
+    () => activePlayers.map((player) => ({
+      value: String(player.number),
+      label: `${player.firstName} ${player.lastName}`,
+      secondary: player.position,
+    })),
+    [activePlayers],
+  )
+  const assistPlayerOptions = useMemo(
+    () => activePlayerOptions.filter((option) => option.value !== scorerNumber),
+    [activePlayerOptions, scorerNumber],
   )
   const playersAtEventMinute = useMemo(
     () => session ? getLivePlayersAtMinute(session, eventMinuteForLineup) : new Set<number>(),
@@ -1325,20 +1338,32 @@ export function LiveMatchConsole({
                     </label>
                   </div>
                   <div className="grid gap-2 sm:grid-cols-2">
-                    <label className="text-xs font-semibold text-white/70">
-                      Buteur ESG (facultatif)
-                      <select value={scorerNumber} onChange={(event) => setScorerNumber(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-white/15 bg-[#101c41] px-2 text-sm text-white">
-                        <option value="">Choisir le buteur</option>
-                        {activePlayers.map((player) => <option key={player.number} value={player.number}>{player.firstName} {player.lastName}</option>)}
-                      </select>
-                    </label>
-                    <label className="text-xs font-semibold text-white/70">
-                      Passeur (facultatif)
-                      <select value={assistNumber} onChange={(event) => setAssistNumber(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-white/15 bg-[#101c41] px-2 text-sm text-white">
-                        <option value="">Sans passe décisive</option>
-                        {activePlayers.filter((player) => String(player.number) !== scorerNumber).map((player) => <option key={player.number} value={player.number}>{player.firstName} {player.lastName}</option>)}
-                      </select>
-                    </label>
+                    <LivePlayerPickerField
+                      label="Buteur ESG (facultatif)"
+                      dialogTitle="Choisir le buteur"
+                      dialogSubtitle={`${activePlayerOptions.length} joueur${activePlayerOptions.length > 1 ? 's' : ''} sur le terrain`}
+                      emptyLabel="Choisir le buteur"
+                      emptyOptionLabel="Non renseigné (buteur inconnu)"
+                      value={scorerNumber}
+                      options={activePlayerOptions}
+                      disabled={saving}
+                      onChange={(nextScorer) => {
+                        setScorerNumber(nextScorer)
+                        if (nextScorer && nextScorer === assistNumber) {
+                          setAssistNumber('')
+                        }
+                      }}
+                    />
+                    <LivePlayerPickerField
+                      label="Passeur (facultatif)"
+                      dialogTitle="Choisir le passeur"
+                      dialogSubtitle={`${assistPlayerOptions.length} joueur${assistPlayerOptions.length > 1 ? 's' : ''} sur le terrain`}
+                      emptyLabel="Sans passe décisive"
+                      value={assistNumber}
+                      options={assistPlayerOptions}
+                      disabled={saving}
+                      onChange={setAssistNumber}
+                    />
                   </div>
                   <div className="mt-3 grid grid-cols-2 gap-2">
                     <button type="button" disabled={saving} onClick={() => void addGoal('for').catch(() => undefined)} className="min-h-11 rounded-xl bg-emerald-400 px-3 text-sm font-black text-emerald-950 disabled:opacity-50">+ But ESG</button>

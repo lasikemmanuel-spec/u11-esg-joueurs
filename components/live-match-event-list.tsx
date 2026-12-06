@@ -1,6 +1,7 @@
 'use client'
 
 import { Check, CircleHelp, Pencil, Trash2, X } from 'lucide-react'
+import { LivePlayerPickerField } from '@/components/live-player-picker'
 import type { PublicPlayer } from '@/lib/players'
 import {
   formatLiveMinute,
@@ -64,6 +65,23 @@ export function LiveMatchEventList({
             const eligibleNumbers = event.kind === 'goal' && event.side === 'for'
               ? [...getLivePlayersAtEvent(session, event.id)]
               : []
+            const eligibleSet = new Set(eligibleNumbers)
+            const eligibleOptions = [
+              ...players
+                .filter((player) => eligibleSet.has(player.number))
+                .map((player) => ({
+                  value: String(player.number),
+                  label: `${player.firstName} ${player.lastName}`,
+                  secondary: player.position,
+                })),
+              ...eligibleNumbers
+                .filter((number) => !players.some((player) => player.number === number))
+                .map((number) => ({
+                  value: String(number),
+                  label: `N° ${number}`,
+                })),
+            ]
+            const assistOptions = eligibleOptions.filter((option) => option.value !== editingEventScorerNumber)
             return (
             <li key={event.id} className="rounded-xl bg-white/[0.06] px-3 py-2">
               <div className="flex items-center gap-3">
@@ -110,44 +128,26 @@ export function LiveMatchEventList({
               </div>
               {editingEventId === event.id && event.kind === 'goal' && event.side === 'for' && (
                 <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                  <label className="text-xs font-semibold text-white/70">
-                    Buteur ESG
-                    <select
-                      value={editingEventScorerNumber}
-                      onChange={(inputEvent) => onEditingScorerChange(inputEvent.target.value)}
-                      className="mt-1 h-10 w-full rounded-lg border border-white/15 bg-[#101c41] px-2 text-sm text-white"
-                    >
-                      <option value="">Non renseigné</option>
-                      {eligibleNumbers.map((number) => {
-                        const player = players.find((item) => item.number === number)
-                        return (
-                          <option key={number} value={number}>
-                            {player ? `${player.firstName} ${player.lastName}` : `N° ${number}`}
-                          </option>
-                        )
-                      })}
-                    </select>
-                  </label>
-                  <label className="text-xs font-semibold text-white/70">
-                    Passeur
-                    <select
-                      value={editingEventAssistNumber}
-                      onChange={(inputEvent) => onEditingAssistChange(inputEvent.target.value)}
-                      className="mt-1 h-10 w-full rounded-lg border border-white/15 bg-[#101c41] px-2 text-sm text-white"
-                    >
-                      <option value="">Sans passe décisive</option>
-                      {eligibleNumbers
-                        .filter((number) => String(number) !== editingEventScorerNumber)
-                        .map((number) => {
-                          const player = players.find((item) => item.number === number)
-                          return (
-                            <option key={number} value={number}>
-                              {player ? `${player.firstName} ${player.lastName}` : `N° ${number}`}
-                            </option>
-                          )
-                        })}
-                    </select>
-                  </label>
+                  <LivePlayerPickerField
+                    label="Buteur ESG"
+                    dialogTitle="Modifier le buteur"
+                    dialogSubtitle={`${eligibleOptions.length} joueur${eligibleOptions.length > 1 ? 's' : ''} sur le terrain`}
+                    emptyLabel="Non renseigné"
+                    value={editingEventScorerNumber}
+                    options={eligibleOptions}
+                    disabled={saving}
+                    onChange={onEditingScorerChange}
+                  />
+                  <LivePlayerPickerField
+                    label="Passeur"
+                    dialogTitle="Modifier le passeur"
+                    dialogSubtitle={`${assistOptions.length} joueur${assistOptions.length > 1 ? 's' : ''} sur le terrain`}
+                    emptyLabel="Sans passe décisive"
+                    value={editingEventAssistNumber}
+                    options={assistOptions}
+                    disabled={saving}
+                    onChange={onEditingAssistChange}
+                  />
                 </div>
               )}
             </li>

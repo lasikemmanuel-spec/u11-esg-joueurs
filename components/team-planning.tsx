@@ -397,7 +397,10 @@ export function TeamPlanning({
     setActionError('')
   }, [])
 
-  const hasBlockingDialogOpen = formOpen || Boolean(attendanceToView) || (view === 'year' && Boolean(selectedYearDate))
+  const hasBlockingDialogOpen =
+    formOpen ||
+    Boolean(attendanceToView) ||
+    ((view === 'year' || view === 'month') && Boolean(selectedYearDate))
 
   useEffect(() => {
     if (!hasBlockingDialogOpen) return
@@ -427,7 +430,7 @@ export function TeamPlanning({
   }, [attendanceToView])
 
   useEffect(() => {
-    if (view !== 'year' || !selectedYearDate || attendanceToView) return
+    if ((view !== 'year' && view !== 'month') || !selectedYearDate || attendanceToView) return
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setSelectedYearDate(null)
     }
@@ -1136,10 +1139,21 @@ export function TeamPlanning({
               const isInMonth = dateKey.slice(0, 7) === periodRange.startDate.slice(0, 7)
               const dateEvents = isInMonth ? getEventsOnDate(visibleEvents, dateKey) : []
               const day = new Date(`${dateKey}T12:00:00`).getDate()
+              const dateLabel = formatDate(dateKey, { weekday: 'long', day: 'numeric', month: 'long' })
+              const eventLabel = dateEvents.length > 0
+                ? `, ${dateEvents.length} événement${dateEvents.length === 1 ? '' : 's'} : ${dateEvents.map((event) => event.title).join(', ')}`
+                : ', aucun événement'
+              const isSelected = selectedYearDate === dateKey
               return (
-                <div
+                <button
                   key={dateKey}
-                  className={`min-h-[4.25rem] border-b border-r border-border/70 p-1 sm:min-h-24 sm:p-1.5 ${isInMonth ? '' : 'bg-muted/20 text-muted-foreground/50'}`}
+                  type="button"
+                  disabled={!isInMonth}
+                  aria-label={`${dateLabel}${eventLabel}`}
+                  aria-pressed={isSelected}
+                  title={dateEvents.map((event) => event.title).join(', ') || dateLabel}
+                  onClick={() => setSelectedYearDate(dateKey)}
+                  className={`min-h-[4.25rem] w-full border-b border-r border-border/70 p-1 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:min-h-24 sm:p-1.5 ${isInMonth ? 'hover:bg-muted' : 'cursor-default bg-muted/20 text-muted-foreground/50'} ${isSelected ? 'ring-2 ring-inset ring-primary' : ''}`}
                 >
                   <div className="flex justify-center sm:justify-start">
                     <time
@@ -1186,14 +1200,14 @@ export function TeamPlanning({
                       {dateEvents.length} événement{dateEvents.length === 1 ? '' : 's'} : {dateEvents.map((event) => event.title).join(', ')}
                     </span>
                   )}
-                </div>
+                </button>
               )
             })}
           </div>
         </section>
       )}
 
-      {!loading && !loadError && view === 'year' && periodRange && (
+      {!loading && !loadError && (view === 'year' || view === 'month') && periodRange && (
         <>
           {selectedYearDate && (
             <div
@@ -1205,7 +1219,7 @@ export function TeamPlanning({
               <section
                 role="dialog"
                 aria-modal="true"
-                aria-labelledby="annual-date-events-title"
+                aria-labelledby="planning-date-events-title"
                 className={`flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-2xl border border-[#d4af37]/60 bg-card shadow-2xl sm:rounded-3xl ${selectedYearDateEvents.length <= 1 ? 'max-w-lg' : 'max-w-xl'}`}
               >
                 <header className="flex shrink-0 items-center justify-between gap-3 bg-gradient-to-r from-[#172554] via-[#1e3a8a] to-[#172554] px-4 py-3 text-white">
@@ -1213,7 +1227,7 @@ export function TeamPlanning({
                     <ClubCrest className="size-9 shrink-0 ring-2 ring-[#d4af37]" />
                     <div className="min-w-0">
                       <p className="text-[9px] font-black uppercase tracking-widest text-[#d4af37]">ES Genech · U11</p>
-                      <h3 id="annual-date-events-title" className="truncate text-sm font-black capitalize sm:text-base">
+                      <h3 id="planning-date-events-title" className="truncate text-sm font-black capitalize sm:text-base">
                         Événements du {formatDate(selectedYearDate, {
                           weekday: 'long',
                           day: 'numeric',
@@ -1408,6 +1422,7 @@ export function TeamPlanning({
             </div>
           )}
 
+          {view === 'year' && (
           <section aria-label={`Calendrier de la saison ${periodRange.startDate.slice(0, 4)}–${periodRange.endDate.slice(0, 4)}`}>
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
               {orderedYearMonthStarts.map((monthStart) => {
@@ -1486,12 +1501,13 @@ export function TeamPlanning({
               })}
             </div>
           </section>
+          )}
         </>
       )}
 
       {loading ? (
         <p role="status" className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Chargement du planning…</p>
-      ) : loadError || view === 'year' ? null : visibleEvents.length === 0 ? (
+      ) : loadError || view === 'year' || (view === 'month' && selectedYearDate) ? null : visibleEvents.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border bg-muted/20 p-8 text-center">
           <CalendarDays aria-hidden="true" className="mx-auto size-8 text-muted-foreground" />
           <p className="mt-2 font-semibold">

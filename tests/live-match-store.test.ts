@@ -13,7 +13,12 @@ vi.mock('@/lib/google-sheets', () => ({
   updateAuthenticatedSheetValues,
 }))
 
-import { archiveLiveMatchHistory, finalizeLiveMatch, getSavedLiveMatch } from '@/lib/live-match-store'
+import {
+  archiveLiveMatchHistory,
+  finalizeLiveMatch,
+  getSavedLiveMatch,
+  getSavedLiveMatchHistory,
+} from '@/lib/live-match-store'
 import { MATCH_TABS } from '@/lib/match-results'
 import type { LiveMatchSession, LiveMatchSummary } from '@/lib/live-match-shared'
 
@@ -78,8 +83,16 @@ describe('live match sheet persistence', () => {
     }))
     updateAuthenticatedSheetValues.mockImplementation(async (updates: Array<{ range: string; values: string[][] }>) => {
       for (const update of updates) {
-        const rowNumber = Number(update.range.match(/!A(\d+):E\d+$/)?.[1])
-        if (rowNumber > 0) historyRows[rowNumber - 1] = update.values[0]
+        const rowNumber = Number(update.range.match(/!A(\d+):F\d+$/)?.[1])
+        if (rowNumber > 0) {
+          historyRows[rowNumber - 1] = update.values[0]
+          continue
+        }
+        const columnFRow = Number(update.range.match(/!F(\d+)$/)?.[1])
+        if (columnFRow > 0) {
+          historyRows[columnFRow - 1] ??= []
+          historyRows[columnFRow - 1][5] = update.values[0][0]
+        }
       }
     })
     const completed = {
@@ -87,6 +100,9 @@ describe('live match sheet persistence', () => {
       startedAt: '2026-11-21T14:00:00.000Z',
       historyStartedAt: '2026-11-21T14:00:00.000Z',
       completed: true,
+      events: [
+        { id: 'sub-1', kind: 'substitution' as const, minute: 35, playerOut: 1, playerIn: 2 },
+      ],
     }
 
     await archiveLiveMatchHistory(completed, {
@@ -109,12 +125,47 @@ describe('live match sheet persistence', () => {
       'Date',
       'Équipe',
       'Feuille complète',
+      'Changements',
     ])
     expect(JSON.parse(historyRows[1][4])).toMatchObject({
       session: { completed: true, starters: [1] },
       match: { opponent: 'Adversaire' },
     })
+    expect(historyRows[1][5]).toBe('35′ : n° 1 sort, n° 2 entre')
     expect(updateAuthenticatedSheetValues).toHaveBeenCalledTimes(2)
+  })
+
+  it('adds readable substitutions to previously archived match rows', async () => {
+    const archived = {
+      id: '2026-11-14-E1-2-started',
+      archivedAt: '2026-11-14T16:00:00.000Z',
+      match: { opponent: 'Adversaire', competition: 'Amical', homeAway: 'Domicile', kickoffTime: '15:00' },
+      session: {
+        ...session(),
+        completed: true,
+        historyStartedAt: 'started',
+        events: [
+          { id: 'sub-1', kind: 'substitution', minute: 35, playerOut: 1, playerIn: 2 },
+          { id: 'goal-1', kind: 'goal', side: 'for', minute: 40 },
+          { id: 'sub-2', kind: 'substitution', minute: 48, playerOut: 2, playerIn: 1 },
+        ],
+      },
+    }
+    const historyRows = [
+      ['Clé historique', 'Archivé le', 'Date', 'Équipe', 'Feuille complète'],
+      [archived.id, archived.archivedAt, archived.session.date, archived.session.team, JSON.stringify(archived)],
+    ]
+    getAuthenticatedSheetRows.mockResolvedValue({
+      sheetTitle: '⚽ Historique feuilles de match',
+      rows: historyRows,
+    })
+
+    await expect(getSavedLiveMatchHistory()).resolves.toEqual([archived])
+
+    expect(updateAuthenticatedSheetValues).toHaveBeenCalledWith([
+      { range: "'⚽ Historique feuilles de match'!F1", values: [['Changements']] },
+      { range: "'⚽ Historique feuilles de match'!F2", values: [['35′ : n° 1 sort, n° 2 entre\n48′ : n° 2 sort, n° 1 entre']] },
+    ])
   })
 
   it('writes score and player statistics to the verified match block', async () => {

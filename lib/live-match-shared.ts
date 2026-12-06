@@ -164,10 +164,8 @@ export function getLiveMinute(session: LiveMatchSession, now = Date.now()) {
   return periodStartMinutes + periodMinute
 }
 
-export function formatLiveMinute(minute: number, format: LiveMatchFormat = DEFAULT_LIVE_MATCH_FORMAT) {
-  const period = Math.floor((minute - 1) / format.minutesPerPeriod)
-  const periodMinute = minute - period * format.minutesPerPeriod
-  return period === 0 ? `${periodMinute}′` : `${periodMinute}+${period * format.minutesPerPeriod}′`
+export function formatLiveMinute(minute: number, _format: LiveMatchFormat = DEFAULT_LIVE_MATCH_FORMAT) {
+  return `${minute}′`
 }
 
 export function getLivePlayersOnPitch(session: LiveMatchSession) {

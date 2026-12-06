@@ -96,16 +96,16 @@ describe('live match calculations', () => {
     )
   })
 
-  it('starts second-half event minutes at 1+25', () => {
+  it('shows second-half event minutes as cumulative match time', () => {
     const match = session()
     match.phase = 'secondHalf'
     match.elapsedSeconds = 25 * 60
 
     expect(getLiveMinute(match)).toBe(26)
-    expect(formatLiveMinute(getLiveMinute(match))).toBe('1+25′')
+    expect(formatLiveMinute(getLiveMinute(match))).toBe('26′')
     match.elapsedSeconds = 26 * 60
     expect(getLiveMinute(match)).toBe(27)
-    expect(formatLiveMinute(getLiveMinute(match))).toBe('2+25′')
+    expect(formatLiveMinute(getLiveMinute(match))).toBe('27′')
   })
 
   it('supports a three-period format and marks minutes at each period boundary', () => {
@@ -120,14 +120,14 @@ describe('live match calculations', () => {
     match.phase = 'secondHalf'
     match.elapsedSeconds = 20 * 60
     expect(getLiveMinute(match)).toBe(21)
-    expect(formatLiveMinute(getLiveMinute(match), getLiveMatchFormat(match))).toBe('1+20′')
+    expect(formatLiveMinute(getLiveMinute(match), getLiveMatchFormat(match))).toBe('21′')
 
     match.phase = 'secondHalftime'
     match.elapsedSeconds = 40 * 60
     expect(getLiveMinute(match)).toBe(40)
     match.phase = 'thirdPeriod'
     expect(getLiveMinute(match)).toBe(41)
-    expect(formatLiveMinute(getLiveMinute(match), getLiveMatchFormat(match))).toBe('1+40′')
+    expect(formatLiveMinute(getLiveMinute(match), getLiveMatchFormat(match))).toBe('41′')
   })
 
   it('uses the configured duration for two 30-minute periods', () => {
@@ -143,7 +143,7 @@ describe('live match calculations', () => {
     match.elapsedSeconds = 30 * 60
 
     expect(getLiveMinute(match)).toBe(31)
-    expect(formatLiveMinute(getLiveMinute(match), getLiveMatchFormat(match))).toBe('1+30′')
+    expect(formatLiveMinute(getLiveMinute(match), getLiveMatchFormat(match))).toBe('31′')
   })
 
   it('keeps counting into overtime and allows events after regulation', () => {
@@ -154,7 +154,7 @@ describe('live match calculations', () => {
 
     expect(getLiveElapsedSeconds(match, 51 * 60 * 1000 + 1000)).toBe(51 * 60 + 1)
     expect(getLiveMinute(match, 51 * 60 * 1000 + 1000)).toBe(52)
-    expect(formatLiveMinute(getLiveMinute(match, 51 * 60 * 1000 + 1000))).toBe('2+50′')
+    expect(formatLiveMinute(getLiveMinute(match, 51 * 60 * 1000 + 1000))).toBe('52′')
 
     match.runningSince = null
     match.phase = 'finished'

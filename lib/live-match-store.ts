@@ -4,13 +4,20 @@ import {
   getAuthenticatedSheetRows,
   updateAuthenticatedSheetValues,
 } from '@/lib/google-sheets'
-import type { LiveMatchHistoryEntry, LiveMatchSession, LiveMatchSummary } from '@/lib/live-match-shared'
+import {
+  formatLiveMinute,
+  getLiveMatchFormat,
+  type LiveMatchEvent,
+  type LiveMatchHistoryEntry,
+  type LiveMatchSession,
+  type LiveMatchSummary,
+} from '@/lib/live-match-shared'
 import { MATCH_TABS, type MatchSheetEntry } from '@/lib/match-results'
 
 const LIVE_MATCH_TAB = '⚽ Matchs en direct'
 const LIVE_MATCH_HEADERS = ['Clé du match', 'Date', 'Équipe', 'Colonne', 'Données live']
 const LIVE_MATCH_HISTORY_TAB = '⚽ Historique feuilles de match'
-const LIVE_MATCH_HISTORY_HEADERS = ['Clé historique', 'Archivé le', 'Date', 'Équipe', 'Feuille complète']
+const LIVE_MATCH_HISTORY_HEADERS = ['Clé historique', 'Archivé le', 'Date', 'Équipe', 'Feuille complète', 'Changements']
 
 function columnName(columnIndex: number) {
   let value = columnIndex + 1
@@ -25,6 +32,14 @@ function columnName(columnIndex: number) {
 
 function sessionKey(session: Pick<LiveMatchSession, 'date' | 'team' | 'slotColumn'>) {
   return `${dateKey(session.date)}-${session.team}-${session.slotColumn}`
+}
+
+function formatSubstitutionLog(events: LiveMatchEvent[], session: LiveMatchSession) {
+  const substitutions = events.filter((event) => event.kind === 'substitution')
+  if (substitutions.length === 0) return 'Aucun changement'
+  return substitutions.map((event) =>
+    `${formatLiveMinute(event.minute, getLiveMatchFormat(session))} : n° ${event.playerOut} sort, n° ${event.playerIn} entre`,
+  ).join('\n')
 }
 
 async function getLiveRows(options: { cacheForSeconds?: number } = {}) {
@@ -45,12 +60,47 @@ async function getHistoryRows(options: { cacheForSeconds?: number } = {}) {
   const { sheetTitle, rows } = await getAuthenticatedSheetRows(LIVE_MATCH_HISTORY_TAB, options)
   if (rows.length === 0 || !rows[0].some(Boolean)) {
     await updateAuthenticatedSheetValues([{
-      range: `'${sheetTitle.replace(/'/g, "''")}'!A1:E1`,
+      range: `'${sheetTitle.replace(/'/g, "''")}'!A1:F1`,
       values: [LIVE_MATCH_HISTORY_HEADERS],
     }])
     return { sheetTitle, rows: [LIVE_MATCH_HISTORY_HEADERS, ...rows.slice(1)] }
   }
-  return { sheetTitle, rows }
+
+  const escapedTitle = sheetTitle.replace(/'/g, "''")
+  const migratedRows = rows.map((row) => [...row])
+  const updates: Array<{ range: string; values: string[][] }> = []
+  if (migratedRows[0][5] !== LIVE_MATCH_HISTORY_HEADERS[5]) {
+    const header = [...migratedRows[0]]
+    header[5] = LIVE_MATCH_HISTORY_HEADERS[5]
+    migratedRows[0] = header
+    updates.push({
+      range: `'${escapedTitle}'!F1`,
+      values: [[LIVE_MATCH_HISTORY_HEADERS[5]]],
+    })
+  }
+
+  migratedRows.forEach((row, index) => {
+    if (index === 0 || !row[4] || row[5]) return
+    let entry: LiveMatchHistoryEntry
+    try {
+      entry = JSON.parse(row[4]) as LiveMatchHistoryEntry
+    } catch (error) {
+      console.error('Les données archivées d’une feuille de match sont illisibles:', error)
+      throw new Error('Les données archivées d’une feuille de match sont illisibles.')
+    }
+    if (!entry.session || !Array.isArray(entry.session.events)) {
+      throw new Error('Les données archivées d’une feuille de match sont invalides.')
+    }
+    const changes = formatSubstitutionLog(entry.session.events, entry.session)
+    row[5] = changes
+    updates.push({
+      range: `'${escapedTitle}'!F${index + 1}`,
+      values: [[changes]],
+    })
+  })
+
+  if (updates.length > 0) await updateAuthenticatedSheetValues(updates)
+  return { sheetTitle, rows: migratedRows }
 }
 
 export async function archiveLiveMatchHistory(
@@ -70,8 +120,15 @@ export async function archiveLiveMatchHistory(
   const rowIndex = rows.length
   const escapedTitle = sheetTitle.replace(/'/g, "''")
   await updateAuthenticatedSheetValues([{
-    range: `'${escapedTitle}'!A${rowIndex + 1}:E${rowIndex + 1}`,
-    values: [[entry.id, entry.archivedAt, session.date, session.team, JSON.stringify(entry)]],
+    range: `'${escapedTitle}'!A${rowIndex + 1}:F${rowIndex + 1}`,
+    values: [[
+      entry.id,
+      entry.archivedAt,
+      session.date,
+      session.team,
+      JSON.stringify(entry),
+      formatSubstitutionLog(session.events, session),
+    ]],
   }])
 }
 

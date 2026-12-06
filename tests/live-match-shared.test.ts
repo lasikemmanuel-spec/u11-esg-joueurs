@@ -6,9 +6,11 @@ import {
   createLiveMatchSession,
   getLiveElapsedSeconds,
   getLivePlayersAtEvent,
+  getLivePlayersAtMinute,
   getLiveMatchFormat,
   formatLiveMinute,
   getLiveMinute,
+  insertLiveMatchEvent,
   getLivePeriodTargetSeconds,
   swapLiveMatchStarterAndSubstitute,
 } from '@/lib/live-match-shared'
@@ -69,6 +71,58 @@ describe('live match calculations', () => {
     ]
 
     expect([...getLivePlayersAtEvent(match, 'goal')]).toEqual([2, 3, 4, 5, 6, 7, 8, 9])
+  })
+
+  it('uses the players present at the selected minute for a missed substitution', () => {
+    const match = session()
+    match.events = [
+      { id: 'sub-1', kind: 'substitution', minute: 26, playerOut: 1, playerIn: 9 },
+      { id: 'sub-2', kind: 'substitution', minute: 40, playerOut: 9, playerIn: 1 },
+    ]
+
+    expect([...getLivePlayersAtMinute(match, 25)]).toContain(1)
+    expect([...getLivePlayersAtMinute(match, 25)]).not.toContain(9)
+    expect([...getLivePlayersAtMinute(match, 26)]).toContain(9)
+    expect([...getLivePlayersAtMinute(match, 26)]).not.toContain(1)
+    expect([...getLivePlayersAtMinute(match, 41)]).toContain(1)
+  })
+
+  it('inserts a corrected event at its chronological position', () => {
+    const match = session()
+    match.events = [
+      { id: 'late', kind: 'goal', side: 'for', minute: 35 },
+      { id: 'later', kind: 'goal', side: 'against', minute: 48 },
+    ]
+
+    const corrected = insertLiveMatchEvent(match, {
+      id: 'forgotten-sub',
+      kind: 'substitution',
+      minute: 26,
+      playerOut: 1,
+      playerIn: 9,
+    })
+
+    expect(corrected.events.map((event) => event.id)).toEqual(['forgotten-sub', 'late', 'later'])
+    expect(match.events.map((event) => event.id)).toEqual(['late', 'later'])
+  })
+
+  it('recalculates playing time after adding a forgotten second-half substitution', () => {
+    const match = session()
+    match.phase = 'finished'
+    match.elapsedSeconds = 51 * 60
+
+    const corrected = insertLiveMatchEvent(match, {
+      id: 'forgotten-sub',
+      kind: 'substitution',
+      minute: 26,
+      playerOut: 1,
+      playerIn: 9,
+    })
+
+    expect(calculateLiveMatchSummary(corrected).players).toEqual(expect.arrayContaining([
+      { number: 1, minutes: 25, goals: 0, assists: 0 },
+      { number: 9, minutes: 26, goals: 0, assists: 0 },
+    ]))
   })
 
   it('swaps a starter and substitute throughout the lineup and event history', () => {

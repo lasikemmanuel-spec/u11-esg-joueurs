@@ -178,6 +178,28 @@ export function getLivePlayersOnPitch(session: LiveMatchSession) {
   return onPitch
 }
 
+export function getLivePlayersAtMinute(session: LiveMatchSession, minute: number) {
+  const onPitch = new Set(session.starters)
+  for (const event of session.events) {
+    if (event.minute > minute) break
+    if (event.kind !== 'substitution') continue
+    onPitch.delete(event.playerOut)
+    onPitch.add(event.playerIn)
+  }
+  return onPitch
+}
+
+export function insertLiveMatchEvent(
+  session: LiveMatchSession,
+  event: LiveMatchEvent,
+): LiveMatchSession {
+  const events = [...session.events, event]
+    .map((item, index) => ({ item, index }))
+    .sort((left, right) => left.item.minute - right.item.minute || left.index - right.index)
+    .map(({ item }) => item)
+  return { ...session, events }
+}
+
 export function getLivePlayersAtEvent(
   session: Pick<LiveMatchSession, 'starters' | 'events'>,
   eventId: string,

@@ -40,8 +40,10 @@ import {
   getLiveElapsedSeconds,
   getLiveMatchFormat,
   getLiveMinute,
+  getLivePlayersAtMinute,
   getLivePeriodTargetSeconds,
   getLivePlayersOnPitch,
+  insertLiveMatchEvent,
   swapLiveMatchStarterAndSubstitute,
   type LiveMatchEvent,
   type LiveMatchSession,
@@ -431,17 +433,32 @@ export function LiveMatchConsole({
     () => players.filter((player) => onPitch.has(player.number)),
     [onPitch, players],
   )
+  const playersAtEventMinute = useMemo(
+    () => session ? getLivePlayersAtMinute(session, eventMinute) : new Set<number>(),
+    [eventMinute, session],
+  )
   const benchPlayers = useMemo(
     () => players.filter((player) => session &&
       [...session.starters, ...session.substitutes].includes(player.number) &&
-      !onPitch.has(player.number),
+      !playersAtEventMinute.has(player.number),
     ),
-    [onPitch, players, session],
+    [playersAtEventMinute, players, session],
+  )
+  const substitutionPitchPlayers = useMemo(
+    () => players.filter((player) => playersAtEventMinute.has(player.number),
+    ),
+    [playersAtEventMinute, players],
   )
 
   const saveEvent = async (event: LiveMatchEvent) => {
     if (!session) return
-    const nextSession = { ...session, events: [...session.events, event] }
+    const nextSession = insertLiveMatchEvent(session, event)
+    try {
+      calculateLiveMatchSummary(nextSession, now)
+    } catch (eventError) {
+      setError(eventError instanceof Error ? eventError.message : 'Ce changement ne correspond pas à la chronologie du match.')
+      throw eventError
+    }
     await persistSession(nextSession)
     setEventMinuteOverride(null)
   }
@@ -637,6 +654,10 @@ export function LiveMatchConsole({
 
   const addSubstitution = async () => {
     if (!session || !playerOut || !playerIn) return
+    if (!Number.isSafeInteger(eventMinute) || eventMinute < 1 || eventMinute > currentMatchMinute) {
+      setError(`Saisis une minute entre 1 et ${currentMatchMinute}.`)
+      return
+    }
     await saveEvent({
       id: crypto.randomUUID(),
       kind: 'substitution',
@@ -1122,9 +1143,10 @@ export function LiveMatchConsole({
               )}
             </section>
 
-            {session.phase !== 'ready' && session.phase !== 'finished' && (
+            {session.phase !== 'ready' && !session.completed && (
               <>
-                <section className="rounded-2xl border border-white/10 bg-white/[0.05] p-4">
+                {session.phase !== 'finished' && (
+                  <section className="rounded-2xl border border-white/10 bg-white/[0.05] p-4">
                   <div className="mb-3 flex items-center justify-between gap-3">
                     <h3 className="font-black">Ajouter un but</h3>
                     <label className="flex items-center gap-2 text-xs font-bold text-white/70">
@@ -1159,23 +1181,37 @@ export function LiveMatchConsole({
                     <button type="button" disabled={saving} onClick={() => void addGoal('for').catch(() => undefined)} className="min-h-11 rounded-xl bg-emerald-400 px-3 text-sm font-black text-emerald-950 disabled:opacity-50">+ But ESG</button>
                     <button type="button" disabled={saving} onClick={() => void addGoal('against').catch(() => undefined)} className="min-h-11 rounded-xl bg-rose-400/15 px-3 text-sm font-black text-rose-100 disabled:opacity-50">+ But adverse</button>
                   </div>
-                </section>
+                  </section>
+                )}
 
                 <section className="rounded-2xl border border-white/10 bg-white/[0.05] p-4">
                   <div className="mb-3 flex items-center justify-between gap-3">
-                    <h3 className="font-black">Remplacement</h3>
-                    <span className="flex items-center gap-1 text-[10px] font-bold text-white/55"><RotateCcw aria-hidden="true" className="size-3" />Entrées libres</span>
+                    <h3 className="font-black">{session.phase === 'finished' ? 'Ajouter un remplacement oublié' : 'Remplacement'}</h3>
+                    <span className="flex items-center gap-1 text-[10px] font-bold text-white/55"><RotateCcw aria-hidden="true" className="size-3" />{session.phase === 'finished' ? 'Avant validation' : 'Entrées libres'}</span>
                   </div>
                   <label className="mb-3 flex items-center gap-2 text-xs font-bold text-white/70">
                     Minute
-                    <input type="number" min={1} max={currentMatchMinute} value={eventMinute} onChange={(event) => setEventMinuteOverride(event.target.value ? Number(event.target.value) : currentMatchMinute)} className="h-9 w-16 rounded-lg border border-white/15 bg-[#101c41] px-2 text-center text-sm text-white" />
+                    <input
+                      type="number"
+                      min={1}
+                      max={currentMatchMinute}
+                      value={eventMinute}
+                      disabled={saving}
+                      onChange={(event) => {
+                        setEventMinuteOverride(event.target.value ? Number(event.target.value) : currentMatchMinute)
+                        setPlayerOut('')
+                        setPlayerIn('')
+                      }}
+                      className="h-9 w-16 rounded-lg border border-white/15 bg-[#101c41] px-2 text-center text-sm text-white"
+                    />
                   </label>
+                  <p className="mb-3 text-[11px] text-white/55">Les joueurs proposés correspondent à la situation sur le terrain à cette minute.</p>
 
                   {/* Remplacement rapide en 2 clics */}
                   <div className="mb-4 space-y-3 rounded-xl border border-white/10 bg-black/25 p-3">
                     <div>
                       <span className="mb-1.5 flex items-center justify-between text-[11px] font-bold text-white/70">
-                        <span>1. Joueur sortant (terrain)</span>
+                        <span>1. Joueur sortant (terrain à la minute choisie)</span>
                         {playerOut && (
                           <button
                             type="button"
@@ -1187,7 +1223,7 @@ export function LiveMatchConsole({
                         )}
                       </span>
                       <div className="flex flex-wrap gap-1.5">
-                        {activePlayers.map((player) => {
+                        {substitutionPitchPlayers.map((player) => {
                           const isSelected = playerOut === String(player.number)
                           return (
                             <button
@@ -1209,7 +1245,7 @@ export function LiveMatchConsole({
 
                     <div>
                       <span className="mb-1.5 flex items-center justify-between text-[11px] font-bold text-white/70">
-                        <span>2. Joueur entrant (banc)</span>
+                        <span>2. Joueur entrant (banc à la minute choisie)</span>
                         {playerIn && (
                           <button
                             type="button"
@@ -1248,7 +1284,7 @@ export function LiveMatchConsole({
 
                   <button type="button" disabled={saving || !playerOut || !playerIn} onClick={() => void addSubstitution().catch(() => undefined)} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/10 text-sm font-black disabled:opacity-40">
                     <ArrowLeftRight aria-hidden="true" className="size-4" />
-                    Valider le remplacement
+                    {session.phase === 'finished' ? 'Ajouter ce changement' : 'Valider le remplacement'}
                   </button>
                 </section>
               </>

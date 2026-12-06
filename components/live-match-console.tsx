@@ -98,7 +98,7 @@ export function LiveMatchConsole({
   const [selectedFormatId, setSelectedFormatId] = useState('')
   const [offlineNotice, setOfflineNotice] = useState(false)
   const [remoteUpdateNotice, setRemoteUpdateNotice] = useState(false)
-  const [eventMinuteOverride, setEventMinuteOverride] = useState<number | null>(null)
+  const [eventMinuteOverride, setEventMinuteOverride] = useState<string | null>(null)
   const [scorerNumber, setScorerNumber] = useState('')
   const [assistNumber, setAssistNumber] = useState('')
   const [playerOut, setPlayerOut] = useState('')
@@ -424,7 +424,12 @@ export function LiveMatchConsole({
     }
   }, [now, session])
   const summary = summaryState.summary
-  const eventMinute = session ? eventMinuteOverride ?? currentMatchMinute : 1
+  const eventMinute = session
+    ? eventMinuteOverride === null ? currentMatchMinute : Number(eventMinuteOverride)
+    : 1
+  const eventMinuteForLineup = Number.isSafeInteger(eventMinute) && eventMinute >= 1
+    ? eventMinute
+    : currentMatchMinute
   const onPitch = useMemo(
     () => session ? getLivePlayersOnPitch(session) : new Set<number>(),
     [session],
@@ -434,8 +439,8 @@ export function LiveMatchConsole({
     [onPitch, players],
   )
   const playersAtEventMinute = useMemo(
-    () => session ? getLivePlayersAtMinute(session, eventMinute) : new Set<number>(),
-    [eventMinute, session],
+    () => session ? getLivePlayersAtMinute(session, eventMinuteForLineup) : new Set<number>(),
+    [eventMinuteForLineup, session],
   )
   const benchPlayers = useMemo(
     () => players.filter((player) => session &&
@@ -636,7 +641,11 @@ export function LiveMatchConsole({
 
   const addGoal = async (side: 'for' | 'against') => {
     if (!session) return
-    const minute = Number(eventMinute)
+    if (!Number.isSafeInteger(eventMinute) || eventMinute < 1 || eventMinute > currentMatchMinute) {
+      setError(`Saisis une minute entre 1 et ${currentMatchMinute}.`)
+      return
+    }
+    const minute = eventMinute
     const event: LiveMatchEvent = side === 'against'
       ? { id: crypto.randomUUID(), kind: 'goal', side, minute }
       : {
@@ -1155,8 +1164,8 @@ export function LiveMatchConsole({
                         type="number"
                         min={1}
                         max={currentMatchMinute}
-                        value={eventMinute}
-                        onChange={(event) => setEventMinuteOverride(event.target.value ? Number(event.target.value) : getLiveMinute(session, now))}
+                        value={eventMinuteOverride ?? currentMatchMinute}
+                        onChange={(event) => setEventMinuteOverride(event.target.value)}
                         className="h-9 w-16 rounded-lg border border-white/15 bg-[#101c41] px-2 text-center text-sm text-white"
                       />
                     </label>
@@ -1195,10 +1204,10 @@ export function LiveMatchConsole({
                       type="number"
                       min={1}
                       max={currentMatchMinute}
-                      value={eventMinute}
+                      value={eventMinuteOverride ?? currentMatchMinute}
                       disabled={saving}
                       onChange={(event) => {
-                        setEventMinuteOverride(event.target.value ? Number(event.target.value) : currentMatchMinute)
+                        setEventMinuteOverride(event.target.value)
                         setPlayerOut('')
                         setPlayerIn('')
                       }}

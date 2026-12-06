@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { findClosestWeatherHour } from '@/lib/weather-forecast'
+import { findClosestWeatherHour, getWeatherLocationQueries } from '@/lib/weather-forecast'
+
+describe('getWeatherLocationQueries', () => {
+  it('uses the city from a French postal address instead of street words', () => {
+    const queries = getWeatherLocationQueries('51 rue Guy Moquet - 59120 Loos')
+    expect(queries).toContain('Loos')
+    expect(queries).not.toContain('Rue')
+  })
+
+  it('uses a venue city or the city portion of a club name', () => {
+    expect(getWeatherLocationQueries('Stade municipal, Faches-Thumesnil')[0]).toBe('Faches-Thumesnil')
+    expect(getWeatherLocationQueries('Faches Thumesnil FC 2')[0]).toBe('Faches Thumesnil')
+  })
+})
 
 describe('findClosestWeatherHour', () => {
   const hours = [

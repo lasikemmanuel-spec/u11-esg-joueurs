@@ -10,7 +10,7 @@ import {
   CloudSun,
   Sun,
 } from 'lucide-react'
-import { findClosestWeatherHour } from '@/lib/weather-forecast'
+import { findClosestWeatherHour, getWeatherLocationQueries } from '@/lib/weather-forecast'
 
 type WeatherResult = {
   temperature: number
@@ -30,35 +30,6 @@ function daysFromToday(date: string, today: string) {
   const dateTime = Date.parse(`${date}T00:00:00Z`)
   const todayTime = Date.parse(`${today}T00:00:00Z`)
   return Math.round((dateTime - todayTime) / 86_400_000)
-}
-
-function getLocationQueries(location: string) {
-  const ignoredWords = new Set([
-    'as',
-    'es',
-    'us',
-    'fc',
-    'sc',
-    'rc',
-    'ol',
-    'ac',
-    'sa',
-    'football',
-    'club',
-    'sporting',
-    'olympique',
-    'stade',
-    'complexe',
-    'terrain',
-    'sportif',
-    'municipal',
-  ])
-  return [
-    location.trim(),
-    ...location.trim().split(/[\s,]+/).filter((word) =>
-      word.length >= 3 && !ignoredWords.has(word.toLocaleLowerCase('fr-FR')),
-    ),
-  ].slice(0, 5)
 }
 
 export function WeatherIcon({ code, className }: { code: number; className?: string }) {
@@ -101,17 +72,18 @@ function useMatchWeather(
         let longitude = 3.22
         let location = 'Genech'
         const venueName = venue?.trim()
-        const geocodingQuery = venueName && venueName.toLocaleLowerCase('fr-FR') !== 'genech'
-          ? venueName
-          : homeAway === 'Extérieur'
-            ? opponent.trim()
-            : ''
+        const venueQueries = venueName && venueName.toLocaleLowerCase('fr-FR') !== 'genech'
+          ? getWeatherLocationQueries(venueName)
+          : []
+        const opponentQueries = homeAway === 'Extérieur'
+          ? getWeatherLocationQueries(opponent)
+          : []
+        const geocodingQueries = [...new Set([...venueQueries, ...opponentQueries])]
 
-        if (geocodingQuery) {
-          const queries = getLocationQueries(geocodingQuery)
+        if (geocodingQueries.length > 0) {
           let place: { name: string; latitude: number; longitude: number } | undefined
 
-          for (const name of queries) {
+          for (const name of geocodingQueries) {
             const geocodingParams = new URLSearchParams({
               name,
               count: '1',
@@ -132,7 +104,7 @@ function useMatchWeather(
             place = geocodingResult.results?.[0]
             if (place) break
           }
-          if (!place) throw new Error(`Lieu introuvable pour « ${geocodingQuery} ».`)
+          if (!place) throw new Error(`Lieu introuvable pour « ${geocodingQueries[0]} ».`)
           latitude = place.latitude
           longitude = place.longitude
           location = place.name

@@ -582,9 +582,9 @@ export function MatchResultEntry({
                           </span>
                         </button>
                         {(showWeather || canEditMatch || canDeleteMatch || (canManage && isPlayed) || isCancelled || isForfeitWin) && (
-                          <div className={`flex min-w-0 items-center gap-2 pl-7 sm:pl-10 ${showWeather ? 'justify-between' : 'justify-end'}`}>
+                          <div className={`flex min-w-0 flex-wrap items-center gap-2 pl-7 sm:pl-10 ${showWeather ? 'justify-between' : 'justify-end'}`}>
                             {showWeather && (
-                              <span className="min-w-0 flex-1">
+                              <span className="min-w-0 max-w-full basis-full md:basis-auto md:flex-1">
                                 <MatchWeather
                                   date={date}
                                   eventTime={entry.kickoffTime}
@@ -597,7 +597,7 @@ export function MatchResultEntry({
                               </span>
                             )}
                             {(canEditMatch || canDeleteMatch || (canManage && isPlayed) || isCancelled || isForfeitWin) && (
-                              <div className="flex shrink-0 items-center gap-1.5">
+                              <div className="ml-auto flex shrink-0 items-center gap-1.5">
                                 {(isCancelled || isForfeitWin) && (
                                   <button
                                     type="button"

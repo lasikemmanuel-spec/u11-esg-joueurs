@@ -67,6 +67,153 @@ function formatClock(totalSeconds: number) {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
 }
 
+function SubstitutionEntryForm({
+  title,
+  badge,
+  buttonLabel,
+  currentMatchMinute,
+  minuteValue,
+  saving,
+  playerOut,
+  playerIn,
+  pitchPlayers,
+  benchPlayers,
+  onMinuteChange,
+  onPlayerOutChange,
+  onPlayerInChange,
+  onSave,
+}: {
+  title?: string
+  badge?: string
+  buttonLabel: string
+  currentMatchMinute: number
+  minuteValue: string | number
+  saving: boolean
+  playerOut: string
+  playerIn: string
+  pitchPlayers: PublicPlayer[]
+  benchPlayers: PublicPlayer[]
+  onMinuteChange: (minute: string) => void
+  onPlayerOutChange: (number: string) => void
+  onPlayerInChange: (number: string) => void
+  onSave: () => void
+}) {
+  return (
+    <section className="rounded-2xl border border-white/10 bg-white/[0.05] p-4">
+      {(title || badge) && (
+        <div className="mb-3 flex items-center justify-between gap-3">
+          {title && <h3 className="font-black">{title}</h3>}
+          {badge && (
+            <span className="flex items-center gap-1 text-[10px] font-bold text-white/55">
+              <RotateCcw aria-hidden="true" className="size-3" />
+              {badge}
+            </span>
+          )}
+        </div>
+      )}
+      <label className="mb-3 flex items-center gap-2 text-xs font-bold text-white/70">
+        Minute
+        <input
+          type="number"
+          min={1}
+          max={currentMatchMinute}
+          value={minuteValue}
+          disabled={saving}
+          onChange={(event) => onMinuteChange(event.target.value)}
+          className="h-9 w-16 rounded-lg border border-white/15 bg-[#101c41] px-2 text-center text-sm text-white"
+        />
+      </label>
+      <p className="mb-3 text-[11px] text-white/55">Les joueurs proposés correspondent à la situation sur le terrain à cette minute.</p>
+      <div className="mb-4 space-y-3 rounded-xl border border-white/10 bg-black/25 p-3">
+        <div>
+          <span className="mb-1.5 flex items-center justify-between text-[11px] font-bold text-white/70">
+            <span>1. Joueur sortant (terrain à la minute choisie)</span>
+            {playerOut && (
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => onPlayerOutChange('')}
+                className="text-[10px] text-amber-300 underline disabled:opacity-50"
+              >
+                Effacer
+              </button>
+            )}
+          </span>
+          <div className="flex flex-wrap gap-1.5">
+            {pitchPlayers.map((player) => {
+              const isSelected = playerOut === String(player.number)
+              return (
+                <button
+                  key={player.number}
+                  type="button"
+                  disabled={saving}
+                  onClick={() => onPlayerOutChange(isSelected ? '' : String(player.number))}
+                  className={`rounded-lg border px-2.5 py-1 text-xs font-bold transition disabled:opacity-50 ${
+                    isSelected
+                      ? 'border-rose-400 bg-rose-500/30 text-rose-100 ring-2 ring-rose-400'
+                      : 'border-white/10 bg-white/5 text-white/80 hover:bg-white/10'
+                  }`}
+                >
+                  ↓ {player.firstName} {player.lastName[0]}.
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        <div>
+          <span className="mb-1.5 flex items-center justify-between text-[11px] font-bold text-white/70">
+            <span>2. Joueur entrant (banc à la minute choisie)</span>
+            {playerIn && (
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => onPlayerInChange('')}
+                className="text-[10px] text-amber-300 underline disabled:opacity-50"
+              >
+                Effacer
+              </button>
+            )}
+          </span>
+          <div className="flex flex-wrap gap-1.5">
+            {benchPlayers.length === 0 ? (
+              <p className="text-[11px] italic text-white/45">Aucun remplaçant sur le banc</p>
+            ) : (
+              benchPlayers.map((player) => {
+                const isSelected = playerIn === String(player.number)
+                return (
+                  <button
+                    key={player.number}
+                    type="button"
+                    disabled={saving}
+                    onClick={() => onPlayerInChange(isSelected ? '' : String(player.number))}
+                    className={`rounded-lg border px-2.5 py-1 text-xs font-bold transition disabled:opacity-50 ${
+                      isSelected
+                        ? 'border-emerald-400 bg-emerald-500/30 text-emerald-100 ring-2 ring-emerald-400'
+                        : 'border-white/10 bg-white/5 text-white/80 hover:bg-white/10'
+                    }`}
+                  >
+                    ↑ {player.firstName} {player.lastName[0]}.
+                  </button>
+                )
+              })
+            )}
+          </div>
+        </div>
+      </div>
+      <button
+        type="button"
+        disabled={saving || !playerOut || !playerIn}
+        onClick={onSave}
+        className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/10 text-sm font-black disabled:opacity-40"
+      >
+        <ArrowLeftRight aria-hidden="true" className="size-4" />
+        {buttonLabel}
+      </button>
+    </section>
+  )
+}
+
 export function LiveMatchConsole({
   match,
   players,
@@ -104,6 +251,7 @@ export function LiveMatchConsole({
   const [playerOut, setPlayerOut] = useState('')
   const [playerIn, setPlayerIn] = useState('')
   const [showReview, setShowReview] = useState(false)
+  const [forgottenSubstitutionOpen, setForgottenSubstitutionOpen] = useState(false)
   const [editingEventId, setEditingEventId] = useState<string | null>(null)
   const [editingEventMinute, setEditingEventMinute] = useState('')
   const [editingEventScorerNumber, setEditingEventScorerNumber] = useState('')
@@ -220,14 +368,19 @@ export function LiveMatchConsole({
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !saving) onClose()
+      if (event.key !== 'Escape' || saving) return
+      if (forgottenSubstitutionOpen) {
+        setForgottenSubstitutionOpen(false)
+        return
+      }
+      onClose()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => {
       document.body.style.overflow = previousOverflow
       window.removeEventListener('keydown', onKeyDown)
     }
-  }, [onClose, saving])
+  }, [forgottenSubstitutionOpen, onClose, saving])
 
   useEffect(() => {
     let active = true
@@ -662,10 +815,10 @@ export function LiveMatchConsole({
   }
 
   const addSubstitution = async () => {
-    if (!session || !playerOut || !playerIn) return
+    if (!session || !playerOut || !playerIn) return false
     if (!Number.isSafeInteger(eventMinute) || eventMinute < 1 || eventMinute > currentMatchMinute) {
       setError(`Saisis une minute entre 1 et ${currentMatchMinute}.`)
-      return
+      return false
     }
     await saveEvent({
       id: crypto.randomUUID(),
@@ -676,6 +829,7 @@ export function LiveMatchConsole({
     })
     setPlayerOut('')
     setPlayerIn('')
+    return true
   }
 
   const finalize = async () => {
@@ -1193,109 +1347,28 @@ export function LiveMatchConsole({
                   </section>
                 )}
 
-                <section className="rounded-2xl border border-white/10 bg-white/[0.05] p-4">
-                  <div className="mb-3 flex items-center justify-between gap-3">
-                    <h3 className="font-black">{session.phase === 'finished' ? 'Ajouter un remplacement oublié' : 'Remplacement'}</h3>
-                    <span className="flex items-center gap-1 text-[10px] font-bold text-white/55"><RotateCcw aria-hidden="true" className="size-3" />{session.phase === 'finished' ? 'Avant validation' : 'Entrées libres'}</span>
-                  </div>
-                  <label className="mb-3 flex items-center gap-2 text-xs font-bold text-white/70">
-                    Minute
-                    <input
-                      type="number"
-                      min={1}
-                      max={currentMatchMinute}
-                      value={eventMinuteOverride ?? currentMatchMinute}
-                      disabled={saving}
-                      onChange={(event) => {
-                        setEventMinuteOverride(event.target.value)
-                        setPlayerOut('')
-                        setPlayerIn('')
-                      }}
-                      className="h-9 w-16 rounded-lg border border-white/15 bg-[#101c41] px-2 text-center text-sm text-white"
-                    />
-                  </label>
-                  <p className="mb-3 text-[11px] text-white/55">Les joueurs proposés correspondent à la situation sur le terrain à cette minute.</p>
-
-                  {/* Remplacement rapide en 2 clics */}
-                  <div className="mb-4 space-y-3 rounded-xl border border-white/10 bg-black/25 p-3">
-                    <div>
-                      <span className="mb-1.5 flex items-center justify-between text-[11px] font-bold text-white/70">
-                        <span>1. Joueur sortant (terrain à la minute choisie)</span>
-                        {playerOut && (
-                          <button
-                            type="button"
-                            onClick={() => setPlayerOut('')}
-                            className="text-[10px] text-amber-300 underline"
-                          >
-                            Effacer
-                          </button>
-                        )}
-                      </span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {substitutionPitchPlayers.map((player) => {
-                          const isSelected = playerOut === String(player.number)
-                          return (
-                            <button
-                              key={player.number}
-                              type="button"
-                              onClick={() => setPlayerOut(isSelected ? '' : String(player.number))}
-                              className={`rounded-lg border px-2.5 py-1 text-xs font-bold transition ${
-                                isSelected
-                                  ? 'border-rose-400 bg-rose-500/30 text-rose-100 ring-2 ring-rose-400'
-                                  : 'border-white/10 bg-white/5 text-white/80 hover:bg-white/10'
-                              }`}
-                            >
-                              ↓ {player.firstName} {player.lastName[0]}.
-                            </button>
-                          )
-                        })}
-                      </div>
-                    </div>
-
-                    <div>
-                      <span className="mb-1.5 flex items-center justify-between text-[11px] font-bold text-white/70">
-                        <span>2. Joueur entrant (banc à la minute choisie)</span>
-                        {playerIn && (
-                          <button
-                            type="button"
-                            onClick={() => setPlayerIn('')}
-                            className="text-[10px] text-amber-300 underline"
-                          >
-                            Effacer
-                          </button>
-                        )}
-                      </span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {benchPlayers.length === 0 ? (
-                          <p className="text-[11px] italic text-white/45">Aucun remplaçant sur le banc</p>
-                        ) : (
-                          benchPlayers.map((player) => {
-                            const isSelected = playerIn === String(player.number)
-                            return (
-                              <button
-                                key={player.number}
-                                type="button"
-                                onClick={() => setPlayerIn(isSelected ? '' : String(player.number))}
-                                className={`rounded-lg border px-2.5 py-1 text-xs font-bold transition ${
-                                  isSelected
-                                    ? 'border-emerald-400 bg-emerald-500/30 text-emerald-100 ring-2 ring-emerald-400'
-                                    : 'border-white/10 bg-white/5 text-white/80 hover:bg-white/10'
-                                }`}
-                              >
-                                ↑ {player.firstName} {player.lastName[0]}.
-                              </button>
-                            )
-                          })
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  <button type="button" disabled={saving || !playerOut || !playerIn} onClick={() => void addSubstitution().catch(() => undefined)} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/10 text-sm font-black disabled:opacity-40">
-                    <ArrowLeftRight aria-hidden="true" className="size-4" />
-                    {session.phase === 'finished' ? 'Ajouter ce changement' : 'Valider le remplacement'}
-                  </button>
-                </section>
+                {session.phase !== 'finished' && (
+                  <SubstitutionEntryForm
+                    title="Remplacement"
+                    badge="Entrées libres"
+                    buttonLabel="Valider le remplacement"
+                    currentMatchMinute={currentMatchMinute}
+                    minuteValue={eventMinuteOverride ?? currentMatchMinute}
+                    saving={saving}
+                    playerOut={playerOut}
+                    playerIn={playerIn}
+                    pitchPlayers={substitutionPitchPlayers}
+                    benchPlayers={benchPlayers}
+                    onMinuteChange={(minute) => {
+                      setEventMinuteOverride(minute)
+                      setPlayerOut('')
+                      setPlayerIn('')
+                    }}
+                    onPlayerOutChange={setPlayerOut}
+                    onPlayerInChange={setPlayerIn}
+                    onSave={() => void addSubstitution().catch(() => undefined)}
+                  />
+                )}
               </>
             )}
 
@@ -1353,14 +1426,33 @@ export function LiveMatchConsole({
                   <p role="status" className="mt-3 flex items-center gap-2 font-bold text-emerald-300"><Check aria-hidden="true" className="size-4" />Résultat et statistiques enregistrés dans la feuille.</p>
                 ) : (
                   <>
-                    <button type="button" onClick={() => setShowReview((value) => !value)} className="mt-3 min-h-10 text-xs font-bold text-amber-200 underline underline-offset-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextShowReview = !showReview
+                        setShowReview(nextShowReview)
+                        if (!nextShowReview) setForgottenSubstitutionOpen(false)
+                      }}
+                      className="mt-3 min-h-10 text-xs font-bold text-amber-200 underline underline-offset-2"
+                    >
                       {showReview ? 'Masquer la confirmation' : 'Je vérifie le récapitulatif'}
                     </button>
                     {showReview && (
-                      <button type="button" disabled={saving} onClick={() => void finalize().catch(() => undefined)} className="mt-2 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-amber-300 px-4 text-sm font-black text-amber-950 disabled:opacity-50">
-                        <Save aria-hidden="true" className="size-4" />
-                        {saving ? 'Enregistrement…' : 'Valider et remplir la feuille'}
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() => setForgottenSubstitutionOpen(true)}
+                          className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 text-sm font-bold text-white disabled:opacity-50"
+                        >
+                          <ArrowLeftRight aria-hidden="true" className="size-4" />
+                          Ajouter un remplacement oublié
+                        </button>
+                        <button type="button" disabled={saving} onClick={() => void finalize().catch(() => undefined)} className="mt-2 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-amber-300 px-4 text-sm font-black text-amber-950 disabled:opacity-50">
+                          <Save aria-hidden="true" className="size-4" />
+                          {saving ? 'Enregistrement…' : 'Valider et remplir la feuille'}
+                        </button>
+                      </>
                     )}
                     {summaryState.error && (
                       <p role="alert" className="rounded-xl border border-rose-300/30 bg-rose-400/10 px-3 py-2 text-sm text-rose-100">
@@ -1374,9 +1466,69 @@ export function LiveMatchConsole({
           </>
         )}
 
-        {error && <p role="alert" className="rounded-xl border border-rose-300/30 bg-rose-400/10 px-3 py-2 text-sm text-rose-100">{error}</p>}
+        {error && !forgottenSubstitutionOpen && <p role="alert" className="rounded-xl border border-rose-300/30 bg-rose-400/10 px-3 py-2 text-sm text-rose-100">{error}</p>}
         {saving && <p role="status" className="text-center text-xs font-semibold text-white/60">Sauvegarde…</p>}
       </main>
+      {session && showReview && forgottenSubstitutionOpen && session.phase === 'finished' && !session.completed && (
+        <div
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-[#07102a]/85 p-2 backdrop-blur-sm sm:p-5"
+          onClick={(event) => {
+            if (event.target === event.currentTarget && !saving) {
+              setForgottenSubstitutionOpen(false)
+            }
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="forgotten-substitution-title"
+            className="flex max-h-[94dvh] w-full max-w-xl flex-col overflow-hidden rounded-3xl border border-white/15 bg-[#101c41] shadow-2xl"
+          >
+            <header className="flex items-start justify-between gap-4 border-b border-white/10 px-4 py-4 sm:px-6">
+              <div>
+                <h2 id="forgotten-substitution-title" className="text-lg font-black">
+                  Ajouter un remplacement oublié
+                </h2>
+                <p className="mt-1 text-xs text-white/55">Avant de valider la feuille de match</p>
+              </div>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => setForgottenSubstitutionOpen(false)}
+                aria-label="Fermer"
+                className="grid size-10 shrink-0 place-items-center rounded-full border border-white/15 bg-white/10 text-white disabled:opacity-50"
+              >
+                <X aria-hidden="true" className="size-5" />
+              </button>
+            </header>
+            <div className="overflow-y-auto p-4 sm:p-6">
+              <SubstitutionEntryForm
+                buttonLabel="Ajouter ce changement"
+                currentMatchMinute={currentMatchMinute}
+                minuteValue={eventMinuteOverride ?? currentMatchMinute}
+                saving={saving}
+                playerOut={playerOut}
+                playerIn={playerIn}
+                pitchPlayers={substitutionPitchPlayers}
+                benchPlayers={benchPlayers}
+                onMinuteChange={(minute) => {
+                  setEventMinuteOverride(minute)
+                  setPlayerOut('')
+                  setPlayerIn('')
+                }}
+                onPlayerOutChange={setPlayerOut}
+                onPlayerInChange={setPlayerIn}
+                onSave={() => {
+                  void addSubstitution().then((added) => {
+                    if (added) setForgottenSubstitutionOpen(false)
+                  }).catch(() => undefined)
+                }}
+              />
+              {error && <p role="alert" className="mt-3 rounded-xl border border-rose-300/30 bg-rose-400/10 px-3 py-2 text-sm text-rose-100">{error}</p>}
+            </div>
+          </section>
+        </div>
+      )}
     </div>,
     document.body,
   )

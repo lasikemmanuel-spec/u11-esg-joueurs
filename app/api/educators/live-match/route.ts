@@ -238,10 +238,9 @@ export async function GET(request: Request) {
     try {
       const results = await getMatchResults()
       const sessions = await getSavedLiveMatches({ cacheForSeconds: 30 })
-      const today = new Date().toISOString().slice(0, 10)
       const matches = sessions.flatMap((session) => {
         if (!isLiveSession(session)) throw new Error('Les données sauvegardées d’un match en direct sont invalides.')
-        if (session.completed || session.phase === 'ready' || session.date < today) return []
+        if (session.completed || session.phase === 'ready') return []
         validateEventTimeline(session)
         const match = results.entries.find((entry) =>
           entry.team === session.team &&

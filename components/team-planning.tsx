@@ -1337,6 +1337,35 @@ export function TeamPlanning({
                             {isSecretSantaEvent(event) && <span aria-hidden="true" className="planning-christmas-santa mr-1.5 inline-block">🎅</span>}
                             {event.title}
                           </h4>
+                          {event.matchResult && (
+                            <div className="relative z-10 mt-2">
+                              <button
+                                type="button"
+                                aria-expanded={expandedMatchResultIds.has(event.id)}
+                                aria-controls={`planning-match-result-${event.id}`}
+                                onClick={() => setExpandedMatchResultIds((current) => {
+                                  const next = new Set(current)
+                                  if (next.has(event.id)) next.delete(event.id)
+                                  else next.add(event.id)
+                                  return next
+                                })}
+                                className="inline-flex min-h-8 items-center gap-2 rounded-lg border border-[#d4af37]/50 bg-[#d4af37]/15 px-2.5 text-xs font-bold text-[#725200] transition hover:bg-[#d4af37]/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-amber-200"
+                              >
+                                <span>Résultat</span>
+                                <span className="font-black tabular-nums">
+                                  {event.matchResult.goalsFor}–{event.matchResult.goalsAgainst}
+                                </span>
+                              </button>
+                              {expandedMatchResultIds.has(event.id) && (
+                                <p
+                                  id={`planning-match-result-${event.id}`}
+                                  className="mt-1 text-sm font-bold text-foreground"
+                                >
+                                  {event.matchResult.resultLabel}
+                                </p>
+                              )}
+                            </div>
+                          )}
                           <div className="relative z-10 mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
                             {(event.startTime || event.endTime || event.meetingTime) && (
                               <span>

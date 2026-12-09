@@ -8,6 +8,9 @@ export async function POST(request: Request) {
   if (!isSameOriginRequest(request)) {
     return NextResponse.json({ error: 'Requête non autorisée.' }, { status: 403 })
   }
+  if (process.env.VERCEL_ENV !== 'production') {
+    return NextResponse.json({ error: 'La saisie est désactivée dans cet aperçu.' }, { status: 403 })
+  }
 
   let educator
   try {

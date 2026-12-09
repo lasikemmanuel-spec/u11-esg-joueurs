@@ -363,7 +363,13 @@ function getMatchDeletionUpdates(
     )
     for (let rowIndex = dateRowIndex + 6; rowIndex < rows.length; rowIndex += 1) {
       if (!Number.isSafeInteger(Number.parseInt(rows[rowIndex][0] ?? '', 10)) || !cell(rows[rowIndex], 1)) continue
-      updates.push({ range: cellRange(slotColumn, rowIndex), values: [['']] })
+      updates.push(
+        { range: cellRange(slotColumn, rowIndex), values: [['']] },
+        {
+          range: `${cellRange(slotColumn + 1, rowIndex)}:${columnName(slotColumn + 3)}${rowIndex + 1}`,
+          values: [['', '', '']],
+        },
+      )
     }
   }
   return updates
@@ -455,11 +461,7 @@ export async function writeMatchResult(input: MatchResultInput) {
     if (!blockHasData && emptyColumn === null) emptyColumn = column
   }
 
-  let relocatedFromColumn: number | null = null
-  if (targetColumn !== null && emptyColumn !== null && emptyColumn < targetColumn) {
-    relocatedFromColumn = targetColumn
-    targetColumn = emptyColumn
-  } else if (targetColumn === null) {
+  if (targetColumn === null) {
     targetColumn = emptyColumn ?? (2 + Math.ceil(Math.max(0, width - 2) / 4) * 4)
   }
   await ensureAuthenticatedSheetColumnCount(sheetTitle, targetColumn + 1)
@@ -470,6 +472,9 @@ export async function writeMatchResult(input: MatchResultInput) {
   const [year, month, day] = input.date.split('-')
   const displayDate = day + '/' + month + '/' + year
   const hasScore = input.goalsFor !== null && input.goalsAgainst !== null
+  const previousDateKey = input.slotColumn !== undefined
+    ? matchDateKey(cell(rows[dateRowIndex], targetColumn))
+    : ''
 
   const updates = [
     { range: cellRange(targetColumn, headerRowIndex), values: [[input.opponent]] },
@@ -483,16 +488,12 @@ export async function writeMatchResult(input: MatchResultInput) {
     { range: cellRange(targetColumn, goalsForRowIndex), values: [[hasScore ? String(input.goalsFor) : '']] },
     { range: cellRange(targetColumn, goalsAgainstRowIndex), values: [[hasScore ? String(input.goalsAgainst) : '']] },
   ]
-  if (relocatedFromColumn !== null) {
-    updates.push(
-      { range: cellRange(relocatedFromColumn, headerRowIndex), values: [['Adversaire']] },
-      { range: cellRange(relocatedFromColumn, dateRowIndex), values: [['']] },
-      { range: cellRange(relocatedFromColumn, competitionRowIndex), values: [['']] },
-      { range: cellRange(relocatedFromColumn, homeAwayRowIndex), values: [['']] },
-      { range: cellRange(relocatedFromColumn, resultRowIndex), values: [['']] },
-      { range: cellRange(relocatedFromColumn, goalsForRowIndex), values: [['']] },
-      { range: cellRange(relocatedFromColumn, goalsAgainstRowIndex), values: [['']] },
-    )
+  if (previousDateKey && previousDateKey !== dateKey) {
+    updates.push(...await getMatchDetailsDeletionUpdates([{
+      team: input.team,
+      date: previousDateKey,
+      slotColumn: targetColumn,
+    }]))
   }
   await setAuthenticatedSheetDropdownValues(
     sheetTitle,
@@ -535,14 +536,17 @@ export async function deleteMatchDay(date: string) {
   }
   if (matches.length === 0) throw new Error('Aucun match n’existe à cette date.')
 
-  const updates = teamSheets.flatMap(({ team, sheetTitle, rows }) =>
-    getMatchDeletionUpdates(
-      sheetTitle,
-      rows,
-      team,
-      matches.filter((match) => match.team === team),
+  const updates = [
+    ...teamSheets.flatMap(({ team, sheetTitle, rows }) =>
+      getMatchDeletionUpdates(
+        sheetTitle,
+        rows,
+        team,
+        matches.filter((match) => match.team === team),
+      ),
     ),
-  )
+    ...await getMatchDetailsDeletionUpdates(matches),
+  ]
   await updateAuthenticatedSheetValues(updates)
   return { deletedMatches: matches.length }
 }

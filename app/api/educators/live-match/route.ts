@@ -455,8 +455,14 @@ export async function PATCH(request: Request) {
   if (!isSameOriginRequest(request)) {
     return jsonResponse({ error: 'Requête non autorisée.' }, 403)
   }
+  if (process.env.VERCEL_ENV !== 'production') {
+    return jsonResponse({ error: 'La saisie est désactivée dans cet aperçu.' }, 403)
+  }
   const access = await authorize(request)
   if (access.response) return access.response
+  if (Number(request.headers.get('content-length') ?? 0) > 10_000) {
+    return jsonResponse({ error: 'Les données envoyées sont trop volumineuses.' }, 413)
+  }
 
   try {
     const body = await request.json() as unknown
@@ -499,6 +505,7 @@ export async function PATCH(request: Request) {
     const summary = calculateLiveMatchSummary(correctedSession)
     const correctedEntry: LiveMatchHistoryEntry = { ...entry, session: correctedSession }
     await updateLiveMatchHistoryEntry(correctedEntry)
+    revalidateTag('google-sheet', { expire: 0 })
 
     logSecurityEvent({
       event: 'live_match_modified',

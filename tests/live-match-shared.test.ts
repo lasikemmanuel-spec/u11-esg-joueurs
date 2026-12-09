@@ -283,6 +283,14 @@ describe('live match calculations', () => {
 
     s2.events.push({ id: 'g1', kind: 'goal', side: 'for', minute: 4, scorerNumber: 9 })
     expect(areLiveSessionsEqual(s1, s2)).toBe(true)
+
+    s2.starters = [2, 3]
+    expect(areLiveSessionsEqual(s1, s2)).toBe(false)
+    s1.starters = [2, 3]
+    expect(areLiveSessionsEqual(s1, s2)).toBe(true)
+
+    s2.substitutes = [1]
+    expect(areLiveSessionsEqual(s1, s2)).toBe(false)
   })
 
   it('tracks period targets with stoppage time across any match format', () => {

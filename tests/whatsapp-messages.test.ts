@@ -4,6 +4,7 @@ import {
   buildWhatsAppLink,
   DEFAULT_WHATSAPP_GROUPS,
   DEFAULT_WHATSAPP_TEMPLATES,
+  isSafeWhatsAppChatLink,
   replaceMessageVariables,
   type WhatsAppGroup,
   type WhatsAppTemplate,
@@ -42,5 +43,14 @@ describe('whatsapp-messages', () => {
     const link = buildWhatsAppLink('Hello WhatsApp!')
     expect(link).toContain('https://')
     expect(link).toContain('Hello%20WhatsApp!')
+  })
+
+  it('accepts only http/https or empty WhatsApp chat links', () => {
+    expect(isSafeWhatsAppChatLink('')).toBe(true)
+    expect(isSafeWhatsAppChatLink('https://chat.whatsapp.com/ABC123')).toBe(true)
+    expect(isSafeWhatsAppChatLink('http://chat.whatsapp.com/ABC123')).toBe(true)
+    expect(isSafeWhatsAppChatLink('javascript:alert(1)')).toBe(false)
+    expect(isSafeWhatsAppChatLink('data:text/html,<script>alert(1)</script>')).toBe(false)
+    expect(isSafeWhatsAppChatLink('not a url')).toBe(false)
   })
 })

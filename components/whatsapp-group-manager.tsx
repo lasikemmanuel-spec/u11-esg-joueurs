@@ -7,6 +7,7 @@ import {
   DEFAULT_WHATSAPP_TEMPLATES,
   getStoredWhatsAppGroups,
   getStoredWhatsAppTemplates,
+  isSafeWhatsAppChatLink,
   saveStoredWhatsAppGroups,
   saveStoredWhatsAppTemplates,
   loadSharedWhatsAppSettings,
@@ -31,6 +32,8 @@ export function WhatsAppGroupManager({
   const [groupName, setGroupName] = useState('')
   const [groupTeamFilter, setGroupTeamFilter] = useState<'E1' | 'E2' | 'both' | 'none'>('both')
   const [groupChatLink, setGroupChatLink] = useState('')
+  const [groupError, setGroupError] = useState('')
+  const dialogRef = useRef<HTMLDialogElement>(null)
 
   // État création/édition template
   const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null)
@@ -39,6 +42,14 @@ export function WhatsAppGroupManager({
   const templateEditorRef = useRef<HTMLDivElement>(null)
   const [saving, setSaving] = useState(false)
   const [syncNotice, setSyncNotice] = useState('')
+
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (dialog && !dialog.open) dialog.showModal()
+    return () => {
+      if (dialog?.open) dialog.close()
+    }
+  }, [])
 
   useEffect(() => {
     if (!editingTemplateId) return
@@ -68,12 +79,18 @@ export function WhatsAppGroupManager({
 
   const handleSaveGroup = () => {
     if (!groupName.trim()) return
+    const trimmedLink = groupChatLink.trim()
+    if (trimmedLink && !isSafeWhatsAppChatLink(trimmedLink)) {
+      setGroupError('Le lien d’invitation doit commencer par https:// ou http://.')
+      return
+    }
+    setGroupError('')
 
     let next: WhatsAppGroup[]
     if (editingGroupId && editingGroupId !== 'new') {
       next = groups.map((g) =>
         g.id === editingGroupId
-          ? { ...g, name: groupName.trim(), teamFilter: groupTeamFilter, chatLink: groupChatLink.trim() || undefined }
+          ? { ...g, name: groupName.trim(), teamFilter: groupTeamFilter, chatLink: trimmedLink || undefined }
           : g,
       )
     } else {
@@ -81,7 +98,7 @@ export function WhatsAppGroupManager({
         id: `grp-${Date.now()}`,
         name: groupName.trim(),
         teamFilter: groupTeamFilter,
-        chatLink: groupChatLink.trim() || undefined,
+        chatLink: trimmedLink || undefined,
       }
       next = [...groups, newGroup]
     }
@@ -157,8 +174,16 @@ export function WhatsAppGroupManager({
   }
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm animate-in fade-in">
-      <div className="flex max-h-[90dvh] w-full max-w-2xl flex-col rounded-3xl border-2 border-[#e0bd43]/60 bg-[#0f1b3b] text-white shadow-2xl overflow-hidden">
+    <dialog
+      ref={dialogRef}
+      aria-label="Groupes et messages types WhatsApp"
+      onClose={onClose}
+      onClick={(event) => {
+        if (event.target === dialogRef.current) onClose()
+      }}
+      className="m-auto max-h-[90dvh] w-[min(42rem,calc(100vw-1.5rem))] overflow-hidden rounded-3xl border-2 border-[#e0bd43]/60 bg-[#0f1b3b] p-0 text-white shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm"
+    >
+      <div className="flex max-h-[90dvh] w-full flex-col overflow-hidden">
         {/* Header */}
         <header className="flex items-center justify-between border-b border-white/10 bg-gradient-to-r from-[#101b40] to-[#1a2d6b] px-5 py-4">
           <div>
@@ -283,9 +308,17 @@ export function WhatsAppGroupManager({
                       type="url"
                       placeholder="https://chat.whatsapp.com/..."
                       value={groupChatLink}
-                      onChange={(e) => setGroupChatLink(e.target.value)}
+                      onChange={(e) => {
+                        setGroupChatLink(e.target.value)
+                        if (groupError) setGroupError('')
+                      }}
                       className="w-full rounded-xl border border-white/20 bg-[#101c41] px-3 py-2 text-xs text-white outline-none focus:border-amber-300"
                     />
+                    {groupError && (
+                      <p role="alert" className="mt-1 text-[11px] font-bold text-rose-300">
+                        {groupError}
+                      </p>
+                    )}
                     <p className="mt-1 text-[10px] text-white/50">
                       Permet d’accéder directement à la conversation du groupe si configuré.
                     </p>
@@ -329,7 +362,7 @@ export function WhatsAppGroupManager({
                                 : 'Staff'}
                         </span>
                       </div>
-                      {group.chatLink && (
+                      {group.chatLink && isSafeWhatsAppChatLink(group.chatLink) && (
                         <a
                           href={group.chatLink}
                           target="_blank"
@@ -498,6 +531,6 @@ export function WhatsAppGroupManager({
           )}
         </div>
       </div>
-    </div>
+    </dialog>
   )
 }

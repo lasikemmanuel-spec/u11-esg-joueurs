@@ -286,6 +286,18 @@ export function replaceMessageVariables(
   return text
 }
 
+export function isSafeWhatsAppChatLink(value: string): boolean {
+  const trimmed = value.trim()
+  if (!trimmed) return true
+  if (trimmed.length > 500) return false
+  try {
+    const parsed = new URL(trimmed)
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:'
+  } catch {
+    return false
+  }
+}
+
 export function buildWhatsAppLink(text: string, groupLink?: string): string {
   const isDesktop = typeof navigator !== 'undefined' && !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
   const baseUrl = isDesktop ? 'https://web.whatsapp.com/send?text=' : 'https://wa.me/?text='

@@ -98,6 +98,14 @@ export function TrainingAttendanceManager({
 
   const savedSession = useMemo(() => sessions.find((session) => session.date === date), [sessions, date])
   useEffect(() => {
+    setMessage('')
+    setShowSaveCelebration(false)
+    setError('')
+    setShowCancellationForm(false)
+    setCancellationError('')
+  }, [date])
+
+  useEffect(() => {
     const next: Record<number, TrainingAttendanceStatus | ''> = {}
     const offlineEntries = getOfflineAttendance(date)
     const offlineMap = offlineEntries ? Object.fromEntries(offlineEntries.map((e) => [e.number, e.status])) : null
@@ -114,11 +122,6 @@ export function TrainingAttendanceManager({
     setQuickEntryMode(false)
     setQuickStatus(null)
     setPlayerStatusFilter('all')
-    setMessage('')
-    setShowSaveCelebration(false)
-    setError('')
-    setShowCancellationForm(false)
-    setCancellationError('')
   }, [date, savedSession, players])
 
   const counts = useMemo(() => {
@@ -200,6 +203,8 @@ export function TrainingAttendanceManager({
       const result = await response.json() as { error?: string }
       if (!response.ok) throw new Error(result.error ?? 'Impossible d’annuler la séance.')
       setShowCancellationForm(false)
+      setMessage('')
+      setShowSaveCelebration(false)
       removePendingAttendance(date)
       saveOfflineAttendance(date, players.map((player) => ({ number: player.number, status: '' })))
       const emptyStatuses: Record<number, TrainingAttendanceStatus | ''> = Object.fromEntries(

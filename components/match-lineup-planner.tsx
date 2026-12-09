@@ -101,6 +101,13 @@ function isCalledForTeam(convocation: Convocation | undefined, date: string, tea
   )
 }
 
+const LINEUP_UPDATED_EVENT = 'esg:lineup-updated'
+
+function broadcastLineupUpdate(lineup: MatchLineup) {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new CustomEvent<MatchLineup>(LINEUP_UPDATED_EVENT, { detail: lineup }))
+}
+
 export function useMatchLineups(enabled: boolean) {
   const [lineups, setLineups] = useState<MatchLineup[]>([])
   const [loading, setLoading] = useState(true)
@@ -108,6 +115,21 @@ export function useMatchLineups(enabled: boolean) {
   const [savedKey, setSavedKey] = useState('')
   const [error, setError] = useState('')
   const saveQueues = useRef(new Map<string, Promise<void>>())
+
+  useEffect(() => {
+    if (!enabled || typeof window === 'undefined') return
+    const onLineupUpdated = (event: Event) => {
+      const updated = (event as CustomEvent<MatchLineup>).detail
+      if (!isMatchLineup(updated)) return
+      const key = matchKey(updated)
+      setLineups((current) => [
+        ...current.filter((item) => matchKey(item) !== key),
+        updated,
+      ])
+    }
+    window.addEventListener(LINEUP_UPDATED_EVENT, onLineupUpdated)
+    return () => window.removeEventListener(LINEUP_UPDATED_EVENT, onLineupUpdated)
+  }, [enabled])
 
   useEffect(() => {
     if (!enabled) {
@@ -172,6 +194,7 @@ export function useMatchLineups(enabled: boolean) {
           ...current.filter((item) => matchKey(item) !== key),
           localLineup,
         ])
+        broadcastLineupUpdate(localLineup)
         setSavedKey(key)
         return
       }
@@ -203,6 +226,7 @@ export function useMatchLineups(enabled: boolean) {
           ...current.filter((lineup) => matchKey(lineup) !== key),
           result.lineup,
         ])
+        broadcastLineupUpdate(result.lineup)
         setSavedKey(key)
       } catch (saveError) {
         const isNetwork =
@@ -217,6 +241,7 @@ export function useMatchLineups(enabled: boolean) {
             ...current.filter((item) => matchKey(item) !== key),
             localLineup,
           ])
+          broadcastLineupUpdate(localLineup)
           setSavedKey(key)
         } else {
           setError(saveError instanceof Error ? saveError.message : 'Impossible d’enregistrer la feuille de match.')

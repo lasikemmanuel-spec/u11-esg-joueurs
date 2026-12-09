@@ -7,6 +7,7 @@ import {
 import {
   DEFAULT_WHATSAPP_GROUPS,
   DEFAULT_WHATSAPP_TEMPLATES,
+  isSafeWhatsAppChatLink,
   type WhatsAppGroup,
   type WhatsAppTemplate,
 } from '@/lib/whatsapp-messages'
@@ -43,7 +44,7 @@ export function isWhatsAppSettings(value: unknown): value is WhatsAppSettings {
       item.name.trim().length > 0 && item.name.length <= 120 &&
       isTeamFilter(item.teamFilter) &&
       (item.description === undefined || (typeof item.description === 'string' && item.description.length <= 240)) &&
-      (item.chatLink === undefined || (typeof item.chatLink === 'string' && item.chatLink.length <= 500)) &&
+      (item.chatLink === undefined || (typeof item.chatLink === 'string' && isSafeWhatsAppChatLink(item.chatLink))) &&
       (item.isDefault === undefined || typeof item.isDefault === 'boolean')
   })
   const validTemplates = settings.templates.every((template) => {

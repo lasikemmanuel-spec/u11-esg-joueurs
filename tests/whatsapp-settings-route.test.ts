@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/educator-auth', () => ({
   getEducatorSession: vi.fn(),
@@ -52,6 +52,11 @@ function request(method: 'GET' | 'POST', body?: object, sameOrigin = true) {
 describe('/api/educators/whatsapp/settings', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.stubEnv('VERCEL_ENV', 'production')
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
   })
 
   it('denies unauthenticated and reader access', async () => {
@@ -73,6 +78,14 @@ describe('/api/educators/whatsapp/settings', () => {
     const response = await GET(request('GET'))
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual(settings)
+  })
+
+  it('blocks writes outside production', async () => {
+    vi.stubEnv('VERCEL_ENV', 'preview')
+    vi.mocked(getEducatorSession).mockResolvedValue(educator)
+    const response = await POST(request('POST', settings))
+    expect(response.status).toBe(403)
+    expect(saveWhatsAppSettings).not.toHaveBeenCalled()
   })
 
   it('rejects cross-origin writes', async () => {

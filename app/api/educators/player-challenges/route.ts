@@ -28,7 +28,7 @@ export async function GET(request: Request) {
   if (!Number.isSafeInteger(number) || number < 0) return response({ error: 'Joueur invalide.' }, 400)
   try {
     const sessions = await getPlayerJugglingSessions(number)
-    return response({ sessions, canManage: hasEducatorAccess(educator), enabled: true })
+    return response({ sessions, canManage: hasEducatorAccess(educator), enabled: process.env.VERCEL_ENV === 'production' })
   } catch (error) {
     console.error('Erreur de lecture du défi joueur:', error)
     return response({ error: 'Impossible de charger le suivi du défi.' }, 503)
@@ -37,10 +37,12 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   if (!isSameOriginRequest(request)) return response({ error: 'Requête non autorisée.' }, 403)
+  if (process.env.VERCEL_ENV !== 'production') return response({ error: 'La saisie est désactivée dans cet aperçu.' }, 403)
   let educator
   try { educator = await getEducatorSession(request) } catch { return response({ error: 'Connexion indisponible.' }, 503) }
   if (!educator) return response({ error: 'Connexion éducateur requise.' }, 401)
   if (!hasEducatorAccess(educator)) return response({ error: 'Accès réservé aux éducateurs.' }, 403)
+  if (Number(request.headers.get('content-length') ?? 0) > 10_000) return response({ error: 'Données trop volumineuses.' }, 413)
   let input: unknown
   try { input = await request.json() } catch { return response({ error: 'Données invalides.' }, 400) }
   if (!isRecord(input) || typeof input.playerNumber !== 'number' || !Number.isSafeInteger(input.playerNumber) || typeof input.date !== 'string' || typeof input.target !== 'number' || !Number.isSafeInteger(input.target) || input.target < 1 || input.target > 1000 || !Array.isArray(input.attempts) || input.attempts.length < 1 || input.attempts.length > 3 || !input.attempts.every((attempt) => typeof attempt === 'number' && Number.isSafeInteger(attempt) && attempt >= 0 && attempt <= 1000) || !isJugglingStyle(input.jugglingStyle) || typeof input.note !== 'string' || input.note.length > 180) {

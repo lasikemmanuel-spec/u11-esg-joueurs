@@ -31,10 +31,10 @@ vi.mock('@/lib/security-logger', () => ({
 }))
 vi.mock('next/cache', () => ({ revalidateTag: vi.fn() }))
 
-import { getEducatorSession } from '@/lib/educator-auth'
+import { isSameOriginRequest, getEducatorSession } from '@/lib/educator-auth'
 import { getMatchResults, type TeamMatchResults } from '@/lib/match-results'
 import { getSavedLiveMatches } from '@/lib/live-match-store'
-import { GET } from '@/app/api/educators/live-match/route'
+import { GET, PATCH } from '@/app/api/educators/live-match/route'
 
 describe('GET /api/educators/live-match?active=1', () => {
   beforeEach(() => {
@@ -87,5 +87,18 @@ describe('GET /api/educators/live-match?active=1', () => {
     expect((await response.json()).matches).toEqual([
       { match: { ...match, date: '2026-12-05' }, phase: 'finished' },
     ])
+  })
+
+  it('blocks PATCH duration updates outside production', async () => {
+    vi.stubEnv('VERCEL_ENV', 'preview')
+    vi.mocked(isSameOriginRequest).mockReturnValue(true)
+
+    const response = await PATCH(new Request('https://club.example/api/educators/live-match', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ id: 'match-1', durationMinutes: 50 }),
+    }))
+
+    expect(response.status).toBe(403)
   })
 })

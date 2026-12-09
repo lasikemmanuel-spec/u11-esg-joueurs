@@ -395,6 +395,8 @@ export function areLiveSessionsEqual(
     left.runningSince !== right.runningSince ||
     left.elapsedSeconds !== right.elapsedSeconds ||
     JSON.stringify(left.periodEndSeconds ?? []) !== JSON.stringify(right.periodEndSeconds ?? []) ||
+    JSON.stringify(left.starters) !== JSON.stringify(right.starters) ||
+    JSON.stringify(left.substitutes) !== JSON.stringify(right.substitutes) ||
     left.events.length !== right.events.length
   ) {
     return false

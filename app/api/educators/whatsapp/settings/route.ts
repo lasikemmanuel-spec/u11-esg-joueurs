@@ -39,6 +39,9 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   if (!isSameOriginRequest(request)) return jsonResponse({ error: 'Requête non autorisée.' }, 403)
+  if (process.env.VERCEL_ENV !== 'production') {
+    return jsonResponse({ error: 'La saisie est désactivée dans cet aperçu.' }, 403)
+  }
   const denied = await authorize(request)
   if (denied) return denied
   if (Number(request.headers.get('content-length') ?? 0) > 20_000) {

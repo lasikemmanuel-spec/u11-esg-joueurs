@@ -264,6 +264,7 @@ export function LiveMatchConsole({
   const audioContextRef = useRef<AudioContext | null>(null)
   const lastAlertKeyRef = useRef<string>('')
   const lastLocalMutationAt = useRef(0)
+  const localReadyFormatRef = useRef(false)
 
   const unlockAudio = useCallback(() => {
     if (typeof window === 'undefined') return
@@ -504,13 +505,17 @@ export function LiveMatchConsole({
 
         const remote = result.session
         setSession((current) => {
-          if (!current || areLiveSessionsEqual(current, remote)) return current
+          if (!current) return current
+          const nextRemote = current.phase === 'ready' && remote.phase === 'ready' && localReadyFormatRef.current
+            ? { ...remote, format: current.format }
+            : remote
+          if (areLiveSessionsEqual(current, nextRemote)) return current
 
           // Si le direct a changé sur le serveur (action d'un autre éducateur)
-          saveOfflineLiveMatch(remote)
+          saveOfflineLiveMatch(nextRemote)
           setRemoteUpdateNotice(true)
           setTimeout(() => setRemoteUpdateNotice(false), 3000)
-          return remote
+          return nextRemote
         })
       } catch {
         // Erreur réseau de polling ignorée pour ne pas perturber l'expérience
@@ -636,7 +641,14 @@ export function LiveMatchConsole({
 
   const removeEvent = async (eventId: string) => {
     if (!session) return
-    await persistSession({ ...session, events: session.events.filter((event) => event.id !== eventId) })
+    const nextSession = { ...session, events: session.events.filter((event) => event.id !== eventId) }
+    try {
+      calculateLiveMatchSummary(nextSession, now)
+    } catch (eventError) {
+      setError(eventError instanceof Error ? eventError.message : 'Cette suppression rend la chronologie du match invalide.')
+      return
+    }
+    await persistSession(nextSession)
   }
 
   const saveEventMinute = async (eventId: string) => {
@@ -666,7 +678,14 @@ export function LiveMatchConsole({
         }
       })
       .sort((left, right) => left.minute - right.minute)
-    await persistSession({ ...session, events })
+    const nextSession = { ...session, events }
+    try {
+      calculateLiveMatchSummary(nextSession, now)
+    } catch (eventError) {
+      setError(eventError instanceof Error ? eventError.message : 'Cette modification rend la chronologie du match invalide.')
+      return
+    }
+    await persistSession(nextSession)
     setEditingEventId(null)
     setEditingEventMinute('')
     setEditingEventScorerNumber('')
@@ -676,6 +695,7 @@ export function LiveMatchConsole({
   const startOrResume = async () => {
     if (!session) return
     unlockAudio()
+    localReadyFormatRef.current = false
     const phase = session.phase === 'ready'
       ? 'firstHalf'
       : session.phase === 'halftime'
@@ -752,6 +772,7 @@ export function LiveMatchConsole({
       format: getLiveMatchFormat(session),
     })
     await persistSession(resetSession, 'reset')
+    localReadyFormatRef.current = false
     setEventMinuteOverride(null)
     setScorerNumber('')
     setAssistNumber('')
@@ -855,6 +876,7 @@ export function LiveMatchConsole({
     if (!session) return
     const format = liveMatchSettings.formats.find((item) => item.id === formatId)
     if (!format) return
+    localReadyFormatRef.current = true
     setSelectedFormatId(format.id)
     setSession({
       ...session,

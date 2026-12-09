@@ -146,10 +146,12 @@ describe('match deletion', () => {
     expect(updates).toContainEqual({ range: "'⚽ Feuille de Match Equipe 1'!C2", values: [['Adversaire']] })
     expect(updates).toContainEqual({ range: "'⚽ Feuille de Match Equipe 1'!C3", values: [['']] })
     expect(updates).toContainEqual({ range: "'⚽ Feuille de Match Equipe 1'!C9", values: [['']] })
+    expect(updates).toContainEqual({ range: "'⚽ Feuille de Match Equipe 1'!D9:F9", values: [['', '', '']] })
     expect(updates).toContainEqual({ range: "'⚽ Feuille de Match Equipe 1'!C10", values: [['']] })
+    expect(updates).toContainEqual({ range: "'⚽ Feuille de Match Equipe 1'!D10:F10", values: [['', '', '']] })
   })
 
-  it('deletes all matches in a day from both teams without clearing other dates', async () => {
+  it('deletes all matches in a day from both teams and clears their saved details without clearing other dates', async () => {
     getAuthenticatedSheetRows
       .mockResolvedValueOnce({
         sheetTitle: MATCH_TABS.E1,
@@ -165,6 +167,14 @@ describe('match deletion', () => {
           { column: 6, date: '21/11/2026', opponent: 'Club D' },
         ]),
       })
+      .mockResolvedValueOnce({
+        sheetTitle: '⚽ Détails rendez-vous',
+        rows: [
+          ['Clé', 'Équipe', 'Date', 'Heure match', 'Heure rendez-vous', 'Adresse'],
+          ['E1|2026-11-14|2', 'E1', '2026-11-14', '10:00', '', 'Stade'],
+          ['E2|2026-11-21|6', 'E2', '2026-11-21', '14:00', '', 'Autre stade'],
+        ],
+      })
 
     await expect(deleteMatchDay('2026-11-14')).resolves.toEqual({ deletedMatches: 3 })
 
@@ -175,6 +185,8 @@ describe('match deletion', () => {
     expect(updates).toContainEqual({ range: "'⚽ Feuille de Match Equipe 1'!C3", values: [['']] })
     expect(updates).toContainEqual({ range: "'⚽ Feuille de Match Equipe 1'!G3", values: [['']] })
     expect(updates).toContainEqual({ range: "'⚽ Feuille de Match Equipe 2'!C3", values: [['']] })
+    expect(updates).toContainEqual({ range: "'⚽ Détails rendez-vous'!A2:F2", values: [['', '', '', '', '', '']] })
+    expect(updates.some((update) => update.range === "'⚽ Détails rendez-vous'!A3:F3")).toBe(false)
     expect(updates.some((update) => update.range === "'⚽ Feuille de Match Equipe 2'!G3")).toBe(false)
   })
 
@@ -234,5 +246,32 @@ describe('match deletion', () => {
     expect(updates).toContainEqual({ range: "'⚽ Feuille de Match Equipe 1'!C7", values: [['']] })
     expect(updates).toContainEqual({ range: "'⚽ Feuille de Match Equipe 1'!C8", values: [['']] })
     expect(updates).toContainEqual({ range: "'⚽ Détails rendez-vous'!A2:F2", values: [['', '', '', '', '', '']] })
+  })
+
+  it('keeps an existing fixture in its stable slotColumn even when an earlier slot is empty', async () => {
+    const rows = sheetRows([{ column: 6, date: '14/11/2026', opponent: 'Club B' }])
+    rows[8][7] = '25'
+    getAuthenticatedSheetRows.mockResolvedValueOnce({
+      sheetTitle: MATCH_TABS.E1,
+      rows,
+    })
+
+    const saved = await writeMatchResult({
+      team: 'E1',
+      slotColumn: 6,
+      date: '2026-11-14',
+      opponent: 'Club B Modifié',
+      competition: 'Championnat',
+      homeAway: 'Domicile',
+      kickoffTime: '',
+      resultLabel: '',
+      goalsFor: null,
+      goalsAgainst: null,
+    })
+
+    expect(saved.slotColumn).toBe(6)
+    const updates = updateAuthenticatedSheetValues.mock.calls[0][0]
+    expect(updates).toContainEqual({ range: "'⚽ Feuille de Match Equipe 1'!G2", values: [['Club B Modifié']] })
+    expect(updates.some((update: { range: string }) => update.range.startsWith("'⚽ Feuille de Match Equipe 1'!C"))).toBe(false)
   })
 })

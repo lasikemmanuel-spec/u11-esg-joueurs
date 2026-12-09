@@ -178,9 +178,8 @@ export function MatchResultEntry({
   }, [monthEntries])
 
   useEffect(() => {
-    if (!focusMatch) return
+    if (!status || !focusMatch) return
     const date = dateInputValue(focusMatch.date)
-    const matchKey = `${focusMatch.team}-${focusMatch.slotColumn}`
     if (
       !date ||
       month !== date.slice(0, 7) ||
@@ -194,7 +193,7 @@ export function MatchResultEntry({
       target?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     })
     return () => window.cancelAnimationFrame(frame)
-  }, [dayEntries, expandedDayDate, focusMatch, month])
+  }, [dayEntries, expandedDayDate, focusMatch, month, status])
   useEffect(() => {
     if (!focusCallups) return
     const date = dateInputValue(focusCallups.date)

@@ -1,4 +1,4 @@
-import type { MatchResult } from '@/lib/match-results'
+import type { MatchResult, MatchSheetEntry } from '@/lib/match-results'
 import { isForfeitMatchResultLabel } from '@/lib/match-result-options'
 
 export type TeamMatchStat = {
@@ -153,6 +153,25 @@ export function countMatchesByCompetitionAndVenue(results: MatchResult[]): Match
   }
 
   return counts
+}
+
+export function countPlayersWhoPlayedByTeam(entries: MatchSheetEntry[]) {
+  const playersByTeam = {
+    E1: new Set<number>(),
+    E2: new Set<number>(),
+  }
+
+  for (const entry of entries) {
+    if (entry.resultLabel?.toLocaleLowerCase('fr-FR').includes('annul')) continue
+    for (const playerNumber of entry.playedPlayerNumbers ?? []) {
+      playersByTeam[entry.team].add(playerNumber)
+    }
+  }
+
+  return {
+    E1: playersByTeam.E1.size,
+    E2: playersByTeam.E2.size,
+  }
 }
 
 export function filterMatchesByCompetition(

@@ -1,6 +1,67 @@
 import { describe, expect, it } from 'vitest'
-import { calculateTeamDynamics, countMatchesByCompetitionAndVenue, filterMatchesByCompetition } from '@/lib/team-dynamics'
-import type { MatchResult } from '@/lib/match-results'
+import { calculateTeamDynamics, countMatchesByCompetitionAndVenue, countPlayersWhoPlayedByTeam, filterMatchesByCompetition } from '@/lib/team-dynamics'
+import type { MatchResult, MatchSheetEntry } from '@/lib/match-results'
+
+describe('countPlayersWhoPlayedByTeam', () => {
+  it('counts unique players with recorded playing minutes by team', () => {
+    const entries: MatchSheetEntry[] = [
+      {
+        team: 'E1',
+        slotColumn: 2,
+        date: '2026-09-12',
+        opponent: 'Club A',
+        competition: 'Championnat',
+        homeAway: 'Domicile',
+        kickoffTime: '14:00',
+        resultLabel: '',
+        goalsFor: 2,
+        goalsAgainst: 1,
+        playedPlayerNumbers: [3, 7, 9],
+      },
+      {
+        team: 'E1',
+        slotColumn: 6,
+        date: '2026-09-19',
+        opponent: 'Club B',
+        competition: 'Championnat',
+        homeAway: 'Extérieur',
+        kickoffTime: '14:00',
+        resultLabel: '',
+        goalsFor: 1,
+        goalsAgainst: 1,
+        playedPlayerNumbers: [7, 12],
+      },
+      {
+        team: 'E2',
+        slotColumn: 10,
+        date: '2026-09-19',
+        opponent: 'Club C',
+        competition: 'Championnat',
+        homeAway: 'Domicile',
+        kickoffTime: '15:00',
+        resultLabel: '',
+        goalsFor: 3,
+        goalsAgainst: 0,
+        playedPlayerNumbers: [3, 12, 15],
+      },
+      {
+        team: 'E2',
+        slotColumn: 14,
+        date: '2026-09-26',
+        opponent: 'Club D',
+        competition: 'Championnat',
+        homeAway: 'Domicile',
+        kickoffTime: '14:30',
+        resultLabel: 'Annulé',
+        goalsFor: null,
+        goalsAgainst: null,
+        playedPlayerNumbers: [20],
+      },
+    ]
+
+    expect(countPlayersWhoPlayedByTeam(entries)).toEqual({ E1: 4, E2: 3 })
+  })
+})
 
 describe('calculateTeamDynamics', () => {
   it('handles empty results without error', () => {

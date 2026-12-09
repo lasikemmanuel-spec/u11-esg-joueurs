@@ -1,5 +1,5 @@
 import { ireStatus, type StatsData } from '@/lib/stats-shared'
-import { countMatchesByCompetitionAndVenue } from '@/lib/team-dynamics'
+import { countMatchesByCompetitionAndVenue, countPlayersWhoPlayedByTeam } from '@/lib/team-dynamics'
 import type { TeamMatchResults } from '@/lib/match-results'
 import { Activity, CalendarCheck2, Goal, Handshake, House, Plane, Timer, Users } from 'lucide-react'
 
@@ -8,6 +8,7 @@ const sum = (values: (number | null)[]) => values.reduce<number>((acc, v) => acc
 export function TeamStatsSummary({ stats, matchResults }: { stats: StatsData; matchResults: TeamMatchResults }) {
   const { players } = stats
   const matchCounts = countMatchesByCompetitionAndVenue([...matchResults.E1, ...matchResults.E2])
+  const playersWhoPlayed = countPlayersWhoPlayedByTeam(matchResults.entries)
   const called = players.filter((p) => p.callUpRate !== null)
   const avgCallUp = called.length ? Math.round(sum(called.map((p) => p.callUpRate)) / called.length) : null
   const counts = { fair: 0, under: 0, over: 0, none: 0 }
@@ -100,6 +101,26 @@ export function TeamStatsSummary({ stats, matchResults }: { stats: StatsData; ma
             </div>
           ))}
         </dl>
+
+        <div className="rounded-2xl border border-border/70 bg-muted/30 p-3 sm:p-4">
+          <h3 className="mb-2.5 text-xs font-extrabold text-foreground">Joueurs ayant joué au moins 1 fois</h3>
+          <dl className="grid grid-cols-2 gap-2">
+            <div className="flex min-h-[72px] flex-col justify-between rounded-xl border border-sky-500/20 bg-card p-3">
+              <dt className="flex items-center gap-1.5 text-[11px] font-semibold leading-tight text-muted-foreground">
+                <Users aria-hidden="true" className="size-3.5 shrink-0 text-sky-600 dark:text-sky-300" />
+                Équipe 1
+              </dt>
+              <dd className="font-mono text-xl font-black tabular-nums text-foreground">{playersWhoPlayed.E1.toLocaleString('fr-FR')}</dd>
+            </div>
+            <div className="flex min-h-[72px] flex-col justify-between rounded-xl border border-amber-500/20 bg-card p-3">
+              <dt className="flex items-center gap-1.5 text-[11px] font-semibold leading-tight text-muted-foreground">
+                <Users aria-hidden="true" className="size-3.5 shrink-0 text-amber-600 dark:text-amber-300" />
+                Équipe 2
+              </dt>
+              <dd className="font-mono text-xl font-black tabular-nums text-foreground">{playersWhoPlayed.E2.toLocaleString('fr-FR')}</dd>
+            </div>
+          </dl>
+        </div>
 
         <div className="rounded-2xl border border-border/70 bg-muted/30 p-3 sm:p-4">
           <h3 className="mb-2.5 text-xs font-extrabold text-foreground">Matchs disputés</h3>

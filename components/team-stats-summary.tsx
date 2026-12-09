@@ -10,8 +10,6 @@ import { Activity, CalendarCheck2, Download, Goal, Handshake, House, Plane, Time
 const sum = (values: (number | null)[]) => values.reduce<number>((acc, v) => acc + (v ?? 0), 0)
 
 export async function exportTeamStatsPdf(stats: StatsData, matchResults: TeamMatchResults) {
-  const { jsPDF } = await import('jspdf')
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
   const { players } = stats
   const matchCounts = countMatchesByCompetitionAndVenue([...matchResults.E1, ...matchResults.E2])
   const playersWhoPlayed = countPlayersWhoPlayedByTeam(matchResults.entries)
@@ -36,90 +34,82 @@ export async function exportTeamStatsPdf(stats: StatsData, matchResults: TeamMat
     { label: 'Sans données', count: counts.none },
   ]
 
-  let y = 18
-  const addTitle = (text: string, size = 12) => {
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(size)
-    doc.text(text, 14, y)
-    y += size > 14 ? 8 : 7
-  }
-  const addText = (text: string) => {
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(10)
-    const lines = doc.splitTextToSize(text, 182)
-    doc.text(lines, 14, y)
-    y += lines.length * 5 + 2
-  }
-
-  doc.setFillColor(23, 37, 84)
-  doc.rect(0, 0, 210, 32, 'F')
-  doc.setTextColor(244, 206, 72)
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(10)
-  doc.text('ES GENECH · U11', 14, 12)
-  doc.setTextColor(255, 255, 255)
-  doc.setFontSize(20)
-  doc.text('Bilan statistique collectif', 14, 23)
-  doc.setTextColor(23, 37, 84)
-
-  y = 42
-  addTitle('Vue d’ensemble', 15)
-  addText(`Effectif : ${players.length} joueurs`)
-  addText(`Présence aux entraînements : ${stats.teamTrainingRate !== null ? `${stats.teamTrainingRate}%` : '—'}`)
-  addText(`Taux moyen de convocation : ${avgCallUp !== null ? `${avgCallUp}%` : '—'}`)
-  addText(`Buts : ${sum(players.map((player) => player.goals)).toLocaleString('fr-FR')}`)
-  addText(`Passes décisives : ${sum(players.map((player) => player.assists)).toLocaleString('fr-FR')}`)
-  addText(`Minutes jouées : ${sum(players.map((player) => player.minutes)).toLocaleString('fr-FR')}`)
-
-  y += 2
-  addTitle('Joueurs ayant joué au moins une fois', 15)
-  addText(`Équipe 1 : ${playersWhoPlayed.E1} joueur${playersWhoPlayed.E1 === 1 ? '' : 's'}`)
-  addText(`Équipe 2 : ${playersWhoPlayed.E2} joueur${playersWhoPlayed.E2 === 1 ? '' : 's'}`)
-  addText(`Équipe 1 + Équipe 2 : ${bothTeamNumbers.length} joueur${bothTeamNumbers.length === 1 ? '' : 's'}`)
-
-  y += 2
-  addTitle('Matchs disputés', 15)
-  for (const item of matchCountItems) addText(`${item.label} : ${item.value}`)
-
-  y += 2
-  addTitle('Équilibre des convocations', 15)
-  for (const item of balance) addText(`${item.label} : ${item.count}`)
-
-  y += 3
-  addTitle('Statistiques individuelles', 15)
   const sortedPlayers = [...players].sort((a, b) =>
     (b.goals ?? 0) - (a.goals ?? 0) ||
     (b.minutes ?? 0) - (a.minutes ?? 0) ||
     a.name.localeCompare(b.name, 'fr-FR'),
   )
 
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(8)
-  doc.text('Joueur', 14, y)
-  doc.text('Conv.', 112, y)
-  doc.text('Min.', 132, y)
-  doc.text('Buts', 152, y)
-  doc.text('Passes', 172, y)
-  y += 5
-  doc.setDrawColor(212, 175, 55)
-  doc.line(14, y - 2, 196, y - 2)
+  const escapeHtml = (value: string) =>
+    value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+  const printWindow = window.open('', '_blank', 'noopener,noreferrer')
+  if (!printWindow) return
 
-  for (const player of sortedPlayers) {
-    if (y > 280) {
-      doc.addPage()
-      y = 18
-    }
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(8)
-    doc.text(doc.splitTextToSize(player.name, 94)[0] ?? '', 14, y)
-    doc.text(player.matchesCalled !== null ? `${player.matchesCalled}` : '—', 112, y)
-    doc.text(player.minutes !== null ? `${player.minutes}` : '—', 132, y)
-    doc.text(player.goals !== null ? `${player.goals}` : '—', 152, y)
-    doc.text(player.assists !== null ? `${player.assists}` : '—', 172, y)
-    y += 6
-  }
+  const playerRows = sortedPlayers.map((player) => `
+    <tr>
+      <td>${escapeHtml(player.name)}</td>
+      <td>${player.matchesCalled ?? '—'}</td>
+      <td>${player.minutes ?? '—'}</td>
+      <td>${player.goals ?? '—'}</td>
+      <td>${player.assists ?? '—'}</td>
+    </tr>
+  `).join('')
 
-  doc.save('bilan-statistiques-es-genech-u11.pdf')
+  printWindow.document.write(`
+    <!doctype html>
+    <html lang="fr">
+      <head>
+        <meta charset="utf-8" />
+        <title>Bilan statistique ES Genech U11</title>
+        <style>
+          @page { size: A4; margin: 12mm; }
+          body { font-family: Arial, sans-serif; color: #172554; margin: 0; }
+          header { background: #172554; color: white; margin: -12mm -12mm 8mm; padding: 10mm 12mm 8mm; }
+          header p { margin: 0 0 2mm; color: #f4ce48; font-size: 10pt; font-weight: bold; letter-spacing: 1px; }
+          h1 { margin: 0; font-size: 22pt; }
+          h2 { border-bottom: 2px solid #d4af37; padding-bottom: 2mm; margin: 7mm 0 3mm; font-size: 15pt; }
+          .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 3mm; }
+          .card { border: 1px solid #cbd5e1; border-radius: 3mm; padding: 3mm; }
+          .card strong { display: block; margin-top: 1mm; font-size: 18pt; }
+          ul { margin: 0; padding-left: 5mm; }
+          li { margin: 1.5mm 0; }
+          table { width: 100%; border-collapse: collapse; margin-top: 2mm; font-size: 9pt; }
+          th, td { border-bottom: 1px solid #cbd5e1; padding: 2mm 1.5mm; text-align: right; }
+          th:first-child, td:first-child { text-align: left; }
+          th { background: #eef2ff; }
+        </style>
+      </head>
+      <body>
+        <header><p>ES GENECH · U11</p><h1>Bilan statistique collectif</h1></header>
+        <h2>Vue d’ensemble</h2>
+        <div class="grid">
+          <div class="card">Effectif<strong>${players.length}</strong></div>
+          <div class="card">Présence entraînement<strong>${stats.teamTrainingRate !== null ? `${stats.teamTrainingRate}%` : '—'}</strong></div>
+          <div class="card">Taux de convocation<strong>${avgCallUp !== null ? `${avgCallUp}%` : '—'}</strong></div>
+          <div class="card">Buts<strong>${sum(players.map((player) => player.goals)).toLocaleString('fr-FR')}</strong></div>
+          <div class="card">Passes décisives<strong>${sum(players.map((player) => player.assists)).toLocaleString('fr-FR')}</strong></div>
+          <div class="card">Minutes jouées<strong>${sum(players.map((player) => player.minutes)).toLocaleString('fr-FR')}</strong></div>
+        </div>
+        <h2>Joueurs ayant joué au moins une fois</h2>
+        <ul>
+          <li>Équipe 1 : <strong>${playersWhoPlayed.E1}</strong></li>
+          <li>Équipe 2 : <strong>${playersWhoPlayed.E2}</strong></li>
+          <li>Équipe 1 + Équipe 2 : <strong>${bothTeamNumbers.length}</strong></li>
+        </ul>
+        <h2>Matchs disputés</h2>
+        <ul>${matchCountItems.map((item) => `<li>${escapeHtml(item.label)} : <strong>${item.value}</strong></li>`).join('')}</ul>
+        <h2>Équilibre des convocations</h2>
+        <ul>${balance.map((item) => `<li>${escapeHtml(item.label)} : <strong>${item.count}</strong></li>`).join('')}</ul>
+        <h2>Statistiques individuelles</h2>
+        <table>
+          <thead><tr><th>Joueur</th><th>Conv.</th><th>Min.</th><th>Buts</th><th>Passes</th></tr></thead>
+          <tbody>${playerRows}</tbody>
+        </table>
+        <script>window.onload = () => window.print();</script>
+      </body>
+    </html>
+  `)
+  printWindow.document.close()
 }
 
 export function TeamStatsSummary({ stats, matchResults }: { stats: StatsData; matchResults: TeamMatchResults }) {

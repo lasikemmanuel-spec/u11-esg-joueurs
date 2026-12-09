@@ -133,50 +133,50 @@ export function TeamStatsSummary({ stats, matchResults }: { stats: StatsData; ma
 
         <div className="rounded-2xl border border-border/70 bg-muted/30 p-3 sm:p-4">
           <h3 className="mb-2.5 text-xs font-extrabold text-foreground">Joueurs ayant joué au moins 1 fois</h3>
-          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            <div className="flex min-h-[72px] flex-col justify-between rounded-xl border border-sky-500/20 bg-card p-3">
-              <dt className="flex items-center gap-1.5 text-[11px] font-semibold leading-tight text-muted-foreground">
+          <dl className="grid grid-cols-3 gap-1.5 sm:gap-2">
+            <div className="flex min-h-[68px] flex-col justify-between rounded-xl border border-sky-500/20 bg-card p-2 sm:min-h-[72px] sm:p-3">
+              <dt className="flex min-h-8 items-start gap-1 text-[9px] font-semibold leading-tight text-muted-foreground sm:min-h-0 sm:items-center sm:text-[11px]">
                 <Users aria-hidden="true" className="size-3.5 shrink-0 text-sky-600 dark:text-sky-300" />
-                Équipe 1
+                <span>Équipe 1</span>
               </dt>
               <dd>
                 <button
                   type="button"
                   onClick={() => setOpenTeam('E1')}
                   aria-label={`Voir les ${playersWhoPlayed.E1} joueurs ayant joué en équipe 1`}
-                  className="rounded-lg font-mono text-xl font-black tabular-nums text-foreground underline decoration-transparent underline-offset-4 transition hover:text-sky-700 hover:decoration-sky-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37] dark:hover:text-sky-300"
+                  className="rounded-lg font-mono text-lg font-black tabular-nums text-foreground underline decoration-transparent underline-offset-4 transition hover:text-sky-700 hover:decoration-sky-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37] dark:text-xl dark:hover:text-sky-300"
                 >
                   {playersWhoPlayed.E1.toLocaleString('fr-FR')}
                 </button>
               </dd>
             </div>
-            <div className="flex min-h-[72px] flex-col justify-between rounded-xl border border-amber-500/20 bg-card p-3">
-              <dt className="flex items-center gap-1.5 text-[11px] font-semibold leading-tight text-muted-foreground">
+            <div className="flex min-h-[68px] flex-col justify-between rounded-xl border border-amber-500/20 bg-card p-2 sm:min-h-[72px] sm:p-3">
+              <dt className="flex min-h-8 items-start gap-1 text-[9px] font-semibold leading-tight text-muted-foreground sm:min-h-0 sm:items-center sm:text-[11px]">
                 <Users aria-hidden="true" className="size-3.5 shrink-0 text-amber-600 dark:text-amber-300" />
-                Équipe 2
+                <span>Équipe 2</span>
               </dt>
               <dd>
                 <button
                   type="button"
                   onClick={() => setOpenTeam('E2')}
                   aria-label={`Voir les ${playersWhoPlayed.E2} joueurs ayant joué en équipe 2`}
-                  className="rounded-lg font-mono text-xl font-black tabular-nums text-foreground underline decoration-transparent underline-offset-4 transition hover:text-amber-700 hover:decoration-amber-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37] dark:hover:text-amber-300"
+                  className="rounded-lg font-mono text-lg font-black tabular-nums text-foreground underline decoration-transparent underline-offset-4 transition hover:text-amber-700 hover:decoration-amber-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37] dark:text-xl dark:hover:text-amber-300"
                 >
                   {playersWhoPlayed.E2.toLocaleString('fr-FR')}
                 </button>
               </dd>
             </div>
-            <div className="col-span-2 flex min-h-[72px] flex-col justify-between rounded-xl border border-violet-500/20 bg-card p-3 sm:col-span-1">
-              <dt className="flex items-center gap-1.5 text-[11px] font-semibold leading-tight text-muted-foreground">
+            <div className="flex min-h-[68px] flex-col justify-between rounded-xl border border-violet-500/20 bg-card p-2 sm:min-h-[72px] sm:p-3">
+              <dt className="flex min-h-8 items-start gap-1 text-[9px] font-semibold leading-tight text-muted-foreground sm:min-h-0 sm:items-center sm:text-[11px]">
                 <Users aria-hidden="true" className="size-3.5 shrink-0 text-violet-600 dark:text-violet-300" />
-                Équipe 1 + Équipe 2
+                <span>Les 2 équipes</span>
               </dt>
               <dd>
                 <button
                   type="button"
                   onClick={() => setOpenTeam('both')}
                   aria-label={`Voir les ${playerNumbersBothTeams.length} joueurs ayant joué dans les deux équipes`}
-                  className="rounded-lg font-mono text-xl font-black tabular-nums text-foreground underline decoration-transparent underline-offset-4 transition hover:text-violet-700 hover:decoration-violet-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37] dark:hover:text-violet-300"
+                  className="rounded-lg font-mono text-lg font-black tabular-nums text-foreground underline decoration-transparent underline-offset-4 transition hover:text-violet-700 hover:decoration-violet-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37] dark:text-xl dark:hover:text-violet-300"
                 >
                   {playerNumbersBothTeams.length.toLocaleString('fr-FR')}
                 </button>

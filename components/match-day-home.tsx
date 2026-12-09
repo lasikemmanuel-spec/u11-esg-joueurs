@@ -60,10 +60,6 @@ function ConvocationOverlay({
     .map((player, index) => ({ player, index }))
     .sort((a, b) => callupPositionRank(a.player.position) - callupPositionRank(b.player.position) || a.index - b.index)
 
-  if (players.length === 0) {
-    return null
-  }
-
   return (
     <>
       <button
@@ -397,8 +393,8 @@ export function MatchDayHome({
                             )}
                         </div>
                       </button>
-                      <div className="mt-2">
-                        {canStartDirect && savedLineup ? (
+                      {canStartDirect && savedLineup && (
+                        <div className="mt-2">
                           <button
                             type="button"
                             disabled={matchLineups.pendingKeys.has(lineupSaveKey)}
@@ -416,22 +412,8 @@ export function MatchDayHome({
                             <Radio aria-hidden="true" className="size-4" />
                             <span>Direct</span>
                           </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => onOpenCallups(plannedDate)}
-                            className={[
-                              'inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-xl border px-2 text-[11px] font-black transition',
-                              match.team === 'E1'
-                                ? 'border-sky-200/30 bg-white/10 text-white hover:bg-white/15'
-                                : 'border-[#172554]/25 bg-white/45 text-[#172554] hover:bg-white/70',
-                            ].join(' ')}
-                          >
-                            <UsersRound aria-hidden="true" className="size-3.5" />
-                            Convoqués
-                          </button>
-                        )}
-                      </div>
+                        </div>
+                      )}
                       <ConvocationOverlay
                         teamName={`ES Genech ${match.team === 'E1' ? '1' : '2'}`}
                         players={calledPlayers}

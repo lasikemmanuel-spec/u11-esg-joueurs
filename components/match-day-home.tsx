@@ -40,6 +40,7 @@ function ConvocationOverlay({
   hasCallups,
   canEdit,
   onEdit,
+  onOpenMatchSheet,
 }: {
   teamName: string
   players: {
@@ -53,6 +54,7 @@ function ConvocationOverlay({
   hasCallups: boolean
   canEdit: boolean
   onEdit: () => void
+  onOpenMatchSheet: () => void
 }) {
   const [open, setOpen] = useState(false)
   const [showLicenseNumbers, setShowLicenseNumbers] = useState(false)
@@ -90,17 +92,30 @@ function ConvocationOverlay({
               <button type="button" onClick={() => setOpen(false)} aria-label="Fermer" className="grid size-10 shrink-0 place-items-center rounded-full border border-white/15 bg-white/10 text-xl">×</button>
             </header>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-4">
-              {hasCallups && players.length > 0 && canShowLicenseNumbers && (
-                <label className="mb-2 inline-flex min-h-8 cursor-pointer items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3 text-[10px] font-semibold text-white/75 transition hover:bg-white/10">
-                  <input
-                    type="checkbox"
-                    checked={showLicenseNumbers}
-                    onChange={(event) => setShowLicenseNumbers(event.target.checked)}
-                    className="size-3.5 accent-[#d4af37]"
-                  />
-                  Afficher les n° de licence
-                </label>
-              )}
+              <div className="mb-2 flex flex-wrap items-center gap-2">
+                {hasCallups && players.length > 0 && canShowLicenseNumbers && (
+                  <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3 text-[10px] font-semibold text-white/75 transition hover:bg-white/10">
+                    <input
+                      type="checkbox"
+                      checked={showLicenseNumbers}
+                      onChange={(event) => setShowLicenseNumbers(event.target.checked)}
+                      className="size-3.5 accent-[#d4af37]"
+                    />
+                    Afficher les n° de licence
+                  </label>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false)
+                    onOpenMatchSheet()
+                  }}
+                  className="inline-flex min-h-10 items-center gap-2 rounded-full border border-amber-200/35 bg-amber-300 px-3 text-[10px] font-black text-[#172554] transition hover:bg-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200"
+                >
+                  <Trophy aria-hidden="true" className="size-4" />
+                  Feuille de match
+                </button>
+              </div>
               {!hasCallups ? (
                 <div className="rounded-2xl border border-dashed border-white/25 bg-white/5 p-6 text-center">
                   <span className="text-3xl" aria-hidden="true">⚽</span>
@@ -421,6 +436,7 @@ export function MatchDayHome({
                         hasCallups={hasCallups}
                         canEdit={canEditCallups}
                         onEdit={() => onOpenCallups(plannedDate)}
+                        onOpenMatchSheet={() => onSelectMatch(match)}
                       />
                     </div>
                   )

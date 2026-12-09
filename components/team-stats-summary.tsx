@@ -206,21 +206,19 @@ export function TeamStatsSummary({ stats, matchResults }: { stats: StatsData; ma
               <h2 id="team-stats-title" className="truncate text-lg font-black sm:text-xl">Bilan collectif</h2>
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void exportPdf()}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-amber-300/50 bg-amber-300 px-2.5 text-[10px] font-black text-[#172554] shadow-sm transition hover:bg-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:px-3 sm:text-xs"
-            >
-              <Download aria-hidden="true" className="size-3.5" />
-              PDF
-            </button>
-            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1.5 text-xs font-bold text-white/85">
-              <Users aria-hidden="true" className="size-3.5 text-amber-300" />
-              {players.length} joueurs
-            </span>
-          </div>
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1.5 text-xs font-bold text-white/85">
+            <Users aria-hidden="true" className="size-3.5 text-amber-300" />
+            {players.length} joueurs
+          </span>
         </div>
+        <button
+          type="button"
+          onClick={() => void exportPdf()}
+          className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-amber-300/50 bg-amber-300 px-4 text-sm font-black text-[#172554] shadow-lg transition hover:bg-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+        >
+          <Download aria-hidden="true" className="size-4" />
+          Télécharger le bilan PDF
+        </button>
       </header>
 
       <div className="flex flex-col gap-4 p-3.5 sm:gap-5 sm:p-5">

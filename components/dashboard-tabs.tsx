@@ -612,11 +612,6 @@ export function DashboardTabs({
                 setActiveMatchTeam(entry.team)
                 setMatchCalendarLoaded(true)
               }}
-              onOpenCallups={(date) => {
-                setCallupFocus({ date, requestId: Date.now() })
-                setMatchCalendarLoaded(true)
-                document.getElementById('match-calendar')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-              }}
             />
             <div id="match-calendar" ref={matchCalendarRef} className="scroll-mt-4">
               {matchCalendarLoaded ? (

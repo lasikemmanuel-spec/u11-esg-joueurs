@@ -5,7 +5,6 @@ import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
 import { createPortal } from 'react-dom'
 import {
-  ArrowRight,
   Clock3,
   MapPin,
   Radio,
@@ -38,8 +37,6 @@ function ConvocationOverlay({
   players,
   canShowLicenseNumbers,
   hasCallups,
-  canEdit,
-  onEdit,
   onOpenMatchSheet,
 }: {
   teamName: string
@@ -52,8 +49,6 @@ function ConvocationOverlay({
   }[]
   canShowLicenseNumbers: boolean
   hasCallups: boolean
-  canEdit: boolean
-  onEdit: () => void
   onOpenMatchSheet: () => void
 }) {
   const [open, setOpen] = useState(false)
@@ -150,13 +145,6 @@ function ConvocationOverlay({
                 </ul>
               )}
             </div>
-            {canEdit && (
-              <footer className="shrink-0 border-t border-white/10 p-3 sm:p-4">
-                <button type="button" onClick={() => { setOpen(false); onEdit() }} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-300 to-yellow-200 px-4 text-sm font-black text-[#172554] shadow-lg transition hover:brightness-105">
-                  <UsersRound aria-hidden="true" className="size-4" /> {hasCallups ? 'Modifier la convocation' : 'Préparer la convocation'} <ArrowRight aria-hidden="true" className="size-4" />
-                </button>
-              </footer>
-            )}
           </section>
         </div>,
         document.body,
@@ -185,7 +173,6 @@ export function MatchDayHome({
   convocationDates,
   canManageMatches,
   onSelectMatch,
-  onOpenCallups,
 }: {
   entries: MatchSheetEntry[]
   convocations: Convocation[]
@@ -194,7 +181,6 @@ export function MatchDayHome({
   convocationDates: string[]
   canManageMatches: boolean
   onSelectMatch: (entry: MatchSheetEntry) => void
-  onOpenCallups: (date: string) => void
 }) {
   const router = useRouter()
   const [licenseNumbers, setLicenseNumbers] = useState<Record<number, string>>({})
@@ -251,9 +237,6 @@ export function MatchDayHome({
       .sort()
       .at(-1) ?? null,
     [entries, today],
-  )
-  const canEditCallups = Boolean(
-    canManageMatches && plannedDate && new Date(`${plannedDate}T12:00:00`).getDay() === 6,
   )
   const daysUntilPlannedMatch = plannedDate ? daysFromToday(plannedDate, today) : null
   const hasCallups = plannedDate !== null && convocationDates.some(
@@ -434,8 +417,6 @@ export function MatchDayHome({
                         players={calledPlayers}
                         canShowLicenseNumbers={canManageMatches && rosterPlayers.length > 0}
                         hasCallups={hasCallups}
-                        canEdit={canEditCallups}
-                        onEdit={() => onOpenCallups(plannedDate)}
                         onOpenMatchSheet={() => onSelectMatch(match)}
                       />
                     </div>

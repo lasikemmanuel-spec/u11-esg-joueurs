@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
-import { Save, UsersRound, X } from 'lucide-react'
+import { Save, Trophy, UsersRound, X } from 'lucide-react'
 import { ClubCrest } from '@/components/club-crest'
 import { CallupPlayerDialog } from '@/components/callup-player-dialog'
 import { CallupPlayerList, type CallupSelection } from '@/components/callup-player-list'
@@ -74,6 +74,7 @@ export function CallupScheduleEntry({
   matchEntries,
   matchesPlayed,
   onClose,
+  onOpenMatchSheet,
 }: {
   players: PublicPlayer[]
   playerStats: PlayerStats[]
@@ -86,6 +87,7 @@ export function CallupScheduleEntry({
   matchEntries: MatchSheetEntry[]
   matchesPlayed: number
   onClose: () => void
+  onOpenMatchSheet: (match: MatchSheetEntry) => void
 }) {
   const router = useRouter()
   const callupTitleRef = useRef<HTMLElement>(null)
@@ -166,6 +168,14 @@ export function CallupScheduleEntry({
         entry.goalsFor !== null && entry.goalsAgainst !== null)
       : [],
     [lastCompletedMatchDate, matchEntries],
+  )
+  const matchesForSelectedDate = useMemo(
+    () => matchEntries
+      .filter((match) => dateKey(match.date) === date)
+      .filter((match, index, matches) => matches.findIndex((item) =>
+        item.team === match.team && item.slotColumn === match.slotColumn,
+      ) === index),
+    [date, matchEntries],
   )
 
   useEffect(() => {
@@ -270,6 +280,21 @@ export function CallupScheduleEntry({
         <div className="min-w-0 flex-1">
           <h2 id="callup-entry-title" className="font-bold">Convocations du samedi</h2>
           <p className="mt-0.5 text-[10px] font-medium text-white/70">Présences d’entraînement : M = mardi · V = vendredi · une séance annulée est signalée par un nuage.</p>
+          {matchesForSelectedDate.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {matchesForSelectedDate.map((match) => (
+                <button
+                  key={`${match.team}-${match.slotColumn}`}
+                  type="button"
+                  onClick={() => onOpenMatchSheet(match)}
+                  className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-amber-200/50 bg-amber-300 px-2.5 text-[10px] font-black text-[#172554] transition hover:bg-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                >
+                  <Trophy aria-hidden="true" className="size-3.5" />
+                  Feuille {matchesForSelectedDate.length > 1 ? `E${match.team === 'E1' ? '1' : '2'}` : 'de match'}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         <button
           type="button"

@@ -275,6 +275,7 @@ export function MatchLineupEntry({
   pendingKeys,
   savedKey,
   saveLineup,
+  openRequest,
 }: {
   match: MatchSheetEntry
   matchEntries: MatchSheetEntry[]
@@ -291,6 +292,7 @@ export function MatchLineupEntry({
     starters: number[],
     substitutes: number[],
   ) => Promise<void>
+  openRequest?: { key: string; requestId: number } | null
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
@@ -356,6 +358,10 @@ export function MatchLineupEntry({
       triggerRef.current?.focus()
     }
   }, [dialogOpen])
+
+  useEffect(() => {
+    if (openRequest?.key === key) setDialogOpen(true)
+  }, [openRequest, key])
 
   const updateRole = (playerNumber: number, role: LineupRole | null) => {
     const nextAssignments = { ...localAssignmentsRef.current }

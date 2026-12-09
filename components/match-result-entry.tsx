@@ -106,6 +106,7 @@ export function MatchResultEntry({
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [cancelledSheet, setCancelledSheet] = useState<MatchSheetEntry | null>(null)
+  const [matchSheetOpenRequest, setMatchSheetOpenRequest] = useState<{ key: string; requestId: number } | null>(null)
 
   useEffect(() => {
     if (!focusMatch) return
@@ -778,6 +779,7 @@ export function MatchResultEntry({
                                   pendingKeys={matchLineups.pendingKeys}
                                   savedKey={matchLineups.savedKey}
                                   saveLineup={matchLineups.saveLineup}
+                                  openRequest={matchSheetOpenRequest}
                                 />
                               )}
                             </div>
@@ -803,6 +805,21 @@ export function MatchResultEntry({
                     matchEntries={entries}
                     matchesPlayed={matchesPlayed}
                     onClose={() => setOpenCallupDate('')}
+                    onOpenMatchSheet={(match) => {
+                      const isoDate = dateInputValue(match.date)
+                      if (!isoDate) return
+                      setOpenCallupDate('')
+                      setExpandedDayDate(isoDate)
+                      setExpandedMatchKeys((current) => {
+                        const next = new Set(current)
+                        next.add(`${match.team}-${match.slotColumn}`)
+                        return next
+                      })
+                      setMatchSheetOpenRequest({
+                        key: `${isoDate}-${match.team}-${match.slotColumn}`,
+                        requestId: Date.now(),
+                      })
+                    }}
                   />
                 </div>
               )}

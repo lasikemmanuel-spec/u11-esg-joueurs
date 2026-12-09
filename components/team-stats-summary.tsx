@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom'
 import { ireStatus, type StatsData } from '@/lib/stats-shared'
 import { countMatchesByCompetitionAndVenue, countPlayersWhoPlayedByTeam, getPlayerNumbersWhoPlayedBothTeams, getPlayerNumbersWhoPlayedByTeam } from '@/lib/team-dynamics'
 import type { TeamMatchResults } from '@/lib/match-results'
-import { Activity, CalendarCheck2, Goal, Handshake, House, Plane, Timer, Users, X } from 'lucide-react'
+import { Activity, CalendarCheck2, Download, Goal, Handshake, House, Plane, Timer, Users, X } from 'lucide-react'
 
 const sum = (values: (number | null)[]) => values.reduce<number>((acc, v) => acc + (v ?? 0), 0)
 
@@ -89,6 +89,106 @@ export function TeamStatsSummary({ stats, matchResults }: { stats: StatsData; ma
     { key: 'friendly-away', label: 'Amical · extérieur', value: matchCounts.friendly.away, icon: Plane },
   ]
 
+  const exportPdf = async () => {
+    const { jsPDF } = await import('jspdf')
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
+    let y = 18
+
+    const addTitle = (text: string, size = 12) => {
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(size)
+      doc.text(text, 14, y)
+      y += size > 14 ? 8 : 7
+    }
+
+    const addText = (text: string, indent = 14, size = 10) => {
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(size)
+      const lines = doc.splitTextToSize(text, 182 - (indent - 14))
+      doc.text(lines, indent, y)
+      y += lines.length * 5 + 2
+    }
+
+    doc.setFillColor(23, 37, 84)
+    doc.rect(0, 0, 210, 32, 'F')
+    doc.setTextColor(244, 206, 72)
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(10)
+    doc.text('ES GENECH · U11', 14, 12)
+    doc.setTextColor(255, 255, 255)
+    doc.setFontSize(20)
+    doc.text('Bilan statistique collectif', 14, 23)
+    doc.setTextColor(23, 37, 84)
+
+    y = 42
+    addTitle('Vue d’ensemble', 15)
+    addText(`Effectif : ${players.length} joueurs`)
+    addText(`Présence aux entraînements : ${stats.teamTrainingRate !== null ? `${stats.teamTrainingRate}%` : '—'}`)
+    addText(`Taux moyen de convocation : ${avgCallUp !== null ? `${avgCallUp}%` : '—'}`)
+    addText(`Buts : ${sum(players.map((p) => p.goals)).toLocaleString('fr-FR')}`)
+    addText(`Passes décisives : ${sum(players.map((p) => p.assists)).toLocaleString('fr-FR')}`)
+    addText(`Minutes jouées : ${sum(players.map((p) => p.minutes)).toLocaleString('fr-FR')}`)
+
+    y += 2
+    addTitle('Joueurs ayant joué au moins une fois', 15)
+    addText(`Équipe 1 : ${playersWhoPlayed.E1} joueur${playersWhoPlayed.E1 === 1 ? '' : 's'}`)
+    addText(`Équipe 2 : ${playersWhoPlayed.E2} joueur${playersWhoPlayed.E2 === 1 ? '' : 's'}`)
+    addText(`Équipe 1 + Équipe 2 : ${playerNumbersBothTeams.length} joueur${playerNumbersBothTeams.length === 1 ? '' : 's'}`)
+
+    y += 2
+    addTitle('Matchs disputés', 15)
+    for (const item of matchCountItems) {
+      addText(`${item.label} : ${item.value}`)
+    }
+
+    y += 2
+    addTitle('Équilibre des convocations', 15)
+    for (const item of balance) {
+      addText(`${item.label} : ${item.count}`)
+    }
+
+    if (y > 245) {
+      doc.addPage()
+      y = 18
+    }
+    y += 3
+    addTitle('Statistiques individuelles', 15)
+
+    const sortedPlayers = [...players].sort((a, b) =>
+      (b.goals ?? 0) - (a.goals ?? 0) ||
+      (b.minutes ?? 0) - (a.minutes ?? 0) ||
+      a.name.localeCompare(b.name, 'fr-FR'),
+    )
+
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(8)
+    doc.text('Joueur', 14, y)
+    doc.text('Conv.', 112, y)
+    doc.text('Min.', 132, y)
+    doc.text('Buts', 152, y)
+    doc.text('Passes', 172, y)
+    y += 5
+    doc.setDrawColor(212, 175, 55)
+    doc.line(14, y - 2, 196, y - 2)
+
+    for (const player of sortedPlayers) {
+      if (y > 280) {
+        doc.addPage()
+        y = 18
+      }
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(8)
+      doc.text(doc.splitTextToSize(player.name, 94)[0] ?? '', 14, y)
+      doc.text(player.matchesCalled !== null ? `${player.matchesCalled}` : '—', 112, y)
+      doc.text(player.minutes !== null ? `${player.minutes}` : '—', 132, y)
+      doc.text(player.goals !== null ? `${player.goals}` : '—', 152, y)
+      doc.text(player.assists !== null ? `${player.assists}` : '—', 172, y)
+      y += 6
+    }
+
+    doc.save('bilan-statistiques-es-genech-u11.pdf')
+  }
+
   return (
     <section
       aria-labelledby="team-stats-title"
@@ -106,10 +206,20 @@ export function TeamStatsSummary({ stats, matchResults }: { stats: StatsData; ma
               <h2 id="team-stats-title" className="truncate text-lg font-black sm:text-xl">Bilan collectif</h2>
             </div>
           </div>
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1.5 text-xs font-bold text-white/85">
-            <Users aria-hidden="true" className="size-3.5 text-amber-300" />
-            {players.length} joueurs
-          </span>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void exportPdf()}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-amber-300/50 bg-amber-300 px-2.5 text-[10px] font-black text-[#172554] shadow-sm transition hover:bg-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:px-3 sm:text-xs"
+            >
+              <Download aria-hidden="true" className="size-3.5" />
+              PDF
+            </button>
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1.5 text-xs font-bold text-white/85">
+              <Users aria-hidden="true" className="size-3.5 text-amber-300" />
+              {players.length} joueurs
+            </span>
+          </div>
         </div>
       </header>
 

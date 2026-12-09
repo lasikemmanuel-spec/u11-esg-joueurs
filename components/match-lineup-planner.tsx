@@ -276,6 +276,7 @@ export function MatchLineupEntry({
   savedKey,
   saveLineup,
   openRequest,
+  hideTrigger = false,
 }: {
   match: MatchSheetEntry
   matchEntries: MatchSheetEntry[]
@@ -293,6 +294,7 @@ export function MatchLineupEntry({
     substitutes: number[],
   ) => Promise<void>
   openRequest?: { key: string; requestId: number } | null
+  hideTrigger?: boolean
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
@@ -380,31 +382,33 @@ export function MatchLineupEntry({
 
   return (
     <>
-    <button
-      ref={triggerRef}
-      id={`match-sheet-${dateKey(match.date)}-${match.team}-${match.slotColumn}`}
-      type="button"
-      onClick={() => setDialogOpen(true)}
-      aria-haspopup="dialog"
-      className={`group mt-2 flex min-h-[4.5rem] w-full items-center justify-between gap-3 rounded-2xl border px-3 py-2.5 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${match.team === 'E1' ? 'border-[#172554]/15 border-l-4 border-l-[#172554] bg-white text-[#172554]' : 'border-amber-400/40 border-l-4 border-l-amber-400 bg-amber-50 text-amber-950'}`}
-    >
-      <span className="flex min-w-0 items-center gap-3">
-        <ClubCrest className="size-10 shrink-0 ring-2 ring-[#d4af37]/80" />
-        <span className="min-w-0">
-          <span className="block text-sm font-black">Feuille de match</span>
-          <span className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-black ${match.team === 'E1' ? 'bg-[#172554] text-white dark:bg-amber-300 dark:text-[#172554]' : 'bg-amber-400 text-blue-950'}`}>
-              ES Genech {match.team === 'E1' ? '1' : '2'}
+    {!hideTrigger && (
+      <button
+        ref={triggerRef}
+        id={`match-sheet-${dateKey(match.date)}-${match.team}-${match.slotColumn}`}
+        type="button"
+        onClick={() => setDialogOpen(true)}
+        aria-haspopup="dialog"
+        className={`group mt-2 flex min-h-[4.5rem] w-full items-center justify-between gap-3 rounded-2xl border px-3 py-2.5 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${match.team === 'E1' ? 'border-[#172554]/15 border-l-4 border-l-[#172554] bg-white text-[#172554]' : 'border-amber-400/40 border-l-4 border-l-amber-400 bg-amber-50 text-amber-950'}`}
+      >
+        <span className="flex min-w-0 items-center gap-3">
+          <ClubCrest className="size-10 shrink-0 ring-2 ring-[#d4af37]/80" />
+          <span className="min-w-0">
+            <span className="block text-sm font-black">Feuille de match</span>
+            <span className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+              <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-black ${match.team === 'E1' ? 'bg-[#172554] text-white dark:bg-amber-300 dark:text-[#172554]' : 'bg-amber-400 text-blue-950'}`}>
+                ES Genech {match.team === 'E1' ? '1' : '2'}
+              </span>
+              <span className="text-xs font-semibold opacity-80">{match.opponent || 'Adversaire à préciser'}</span>
             </span>
-            <span className="text-xs font-semibold opacity-80">{match.opponent || 'Adversaire à préciser'}</span>
-          </span>
-          <span className="mt-1 block text-xs font-bold opacity-80">
-            {calledPlayers.length} convoqué{calledPlayers.length === 1 ? '' : 's'}
+            <span className="mt-1 block text-xs font-bold opacity-80">
+              {calledPlayers.length} convoqué{calledPlayers.length === 1 ? '' : 's'}
+            </span>
           </span>
         </span>
-      </span>
-      <ChevronRight aria-hidden="true" className="size-5 shrink-0 opacity-60 transition group-hover:translate-x-0.5 group-hover:opacity-100" />
-    </button>
+        <ChevronRight aria-hidden="true" className="size-5 shrink-0 opacity-60 transition group-hover:translate-x-0.5 group-hover:opacity-100" />
+      </button>
+    )}
 
     {dialogOpen && createPortal(
     <div

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
-import { CalendarDays, Check, ChevronDown, Clock3, Map as GoogleMapIcon, MapPin, Navigation, Pencil, Plus, Search, Sparkles, Trash2, UsersRound, X } from 'lucide-react'
+import { CalendarDays, Check, ChevronDown, Clock3, Map as GoogleMapIcon, MapPin, Navigation, Pencil, Plus, Search, Shirt, Sparkles, Trash2, UsersRound, X } from 'lucide-react'
 import { CallupScheduleEntry } from '@/components/callup-schedule-entry'
 import { MatchLineupEntry, useMatchLineups } from '@/components/match-lineup-planner'
 import { MatchFamilyMessage } from '@/components/match-family-message'
@@ -697,9 +697,24 @@ export function MatchResultEntry({
                       {isMatchExpanded && (
                         <div id={matchPanelId}>
                           <div className="space-y-3 border-b border-[#172554]/10 bg-gradient-to-b from-white/80 to-[#eef2ff]/70 px-3 py-3 sm:px-4">
-                            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[#172554]/65">
-                              Infos pratiques
-                            </p>
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[#172554]/65">
+                                Infos pratiques
+                              </p>
+                              {canManage && (
+                                <button
+                                  type="button"
+                                  onClick={() => setMatchSheetOpenRequest({
+                                    key: `${date}-${entry.team}-${entry.slotColumn}`,
+                                    requestId: Date.now(),
+                                  })}
+                                  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#172554]/15 bg-white px-2.5 text-[11px] font-black text-[#172554] shadow-sm transition hover:bg-[#eef2ff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]"
+                                >
+                                  <Shirt aria-hidden="true" className="size-4" />
+                                  Composition
+                                </button>
+                              )}
+                            </div>
                             <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
                               {entry.meetingTime && (
                                 <span className="inline-flex min-h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-[#d4af37]/60 bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-950 sm:w-auto">
@@ -780,6 +795,7 @@ export function MatchResultEntry({
                                   savedKey={matchLineups.savedKey}
                                   saveLineup={matchLineups.saveLineup}
                                   openRequest={matchSheetOpenRequest}
+                                  hideTrigger
                                 />
                               )}
                             </div>

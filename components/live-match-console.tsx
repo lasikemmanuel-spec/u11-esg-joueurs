@@ -83,6 +83,7 @@ function SubstitutionEntryForm({
   onPlayerOutChange,
   onPlayerInChange,
   onSave,
+  openRequest,
 }: {
   title?: string
   badge?: string
@@ -98,6 +99,7 @@ function SubstitutionEntryForm({
   onPlayerOutChange: (number: string) => void
   onPlayerInChange: (number: string) => void
   onSave: () => void | Promise<void>
+  openRequest?: number
 }) {
   const [open, setOpen] = useState(false)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
@@ -117,6 +119,10 @@ function SubstitutionEntryForm({
       document.body.style.overflow = previousOverflow
     }
   }, [open])
+
+  useEffect(() => {
+    if (openRequest) setOpen(true)
+  }, [openRequest])
 
   return (
     <>
@@ -305,6 +311,7 @@ export function LiveMatchConsole({
   const [playerIn, setPlayerIn] = useState('')
   const [showReview, setShowReview] = useState(false)
   const [forgottenSubstitutionOpen, setForgottenSubstitutionOpen] = useState(false)
+  const [mobileSubstitutionRequest, setMobileSubstitutionRequest] = useState(0)
   const [editingEventId, setEditingEventId] = useState<string | null>(null)
   const [editingEventMinute, setEditingEventMinute] = useState('')
   const [editingEventScorerNumber, setEditingEventScorerNumber] = useState('')
@@ -1024,7 +1031,7 @@ export function LiveMatchConsole({
         </button>
       </header>
 
-      <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-4 pb-10">
+      <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-4 pb-28 sm:pb-10">
         {loading ? (
           <p role="status" className="rounded-2xl bg-white/5 p-6 text-center text-sm text-white/70">Chargement du match…</p>
         ) : !session ? (
@@ -1396,7 +1403,7 @@ export function LiveMatchConsole({
             {session.phase !== 'ready' && !session.completed && (
               <>
                 {session.phase !== 'finished' && (
-                  <section className="rounded-2xl border border-white/10 bg-white/[0.05] p-4">
+                  <section className="hidden rounded-2xl border border-white/10 bg-white/[0.05] p-4 sm:block">
                   <div className="mb-3 flex items-center justify-between gap-3">
                     <h3 className="font-black">Ajouter un but</h3>
                     <label className="flex items-center gap-2 text-xs font-bold text-white/70">
@@ -1447,26 +1454,29 @@ export function LiveMatchConsole({
                 )}
 
                 {session.phase !== 'finished' && (
-                  <SubstitutionEntryForm
-                    title="Remplacement"
-                    badge="Entrées libres"
-                    buttonLabel="Valider le remplacement"
-                    currentMatchMinute={currentMatchMinute}
-                    minuteValue={eventMinuteOverride ?? currentMatchMinute}
-                    saving={saving}
-                    playerOut={playerOut}
-                    playerIn={playerIn}
-                    pitchPlayers={substitutionPitchPlayers}
-                    benchPlayers={benchPlayers}
-                    onMinuteChange={(minute) => {
-                      setEventMinuteOverride(minute)
-                      setPlayerOut('')
-                      setPlayerIn('')
-                    }}
-                    onPlayerOutChange={setPlayerOut}
-                    onPlayerInChange={setPlayerIn}
-                    onSave={() => void addSubstitution().catch(() => undefined)}
-                  />
+                  <div className="hidden sm:block">
+                    <SubstitutionEntryForm
+                      title="Remplacement"
+                      badge="Entrées libres"
+                      buttonLabel="Valider le remplacement"
+                      currentMatchMinute={currentMatchMinute}
+                      minuteValue={eventMinuteOverride ?? currentMatchMinute}
+                      saving={saving}
+                      playerOut={playerOut}
+                      playerIn={playerIn}
+                      pitchPlayers={substitutionPitchPlayers}
+                      benchPlayers={benchPlayers}
+                      onMinuteChange={(minute) => {
+                        setEventMinuteOverride(minute)
+                        setPlayerOut('')
+                        setPlayerIn('')
+                      }}
+                      onPlayerOutChange={setPlayerOut}
+                      onPlayerInChange={setPlayerIn}
+                      onSave={() => void addSubstitution().catch(() => undefined)}
+                      openRequest={mobileSubstitutionRequest}
+                    />
+                  </div>
                 )}
               </>
             )}
@@ -1568,6 +1578,41 @@ export function LiveMatchConsole({
         {error && !forgottenSubstitutionOpen && <p role="alert" className="rounded-xl border border-rose-300/30 bg-rose-400/10 px-3 py-2 text-sm text-rose-100">{error}</p>}
         {saving && <p role="status" className="text-center text-xs font-semibold text-white/60">Sauvegarde…</p>}
       </main>
+      {session && session.phase !== 'ready' && !session.completed && (
+        <div className="fixed inset-x-0 bottom-0 z-[95] border-t border-white/10 bg-[#101c41]/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-xl sm:hidden">
+          <div className="mx-auto grid max-w-lg grid-cols-3 gap-2">
+            {session.phase !== 'finished' && (
+              <>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void addGoal('for').catch(() => undefined)}
+                  className="min-h-14 rounded-2xl bg-emerald-400 px-2 text-sm font-black text-emerald-950 shadow-lg disabled:opacity-50"
+                >
+                  + But ESG
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void addGoal('against').catch(() => undefined)}
+                  className="min-h-14 rounded-2xl border border-rose-300/40 bg-rose-500/20 px-2 text-sm font-black text-rose-100 disabled:opacity-50"
+                >
+                  + Adverse
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => setMobileSubstitutionRequest(Date.now())}
+                  className="inline-flex min-h-14 items-center justify-center gap-1.5 rounded-2xl border border-amber-300/40 bg-amber-400/15 px-2 text-sm font-black text-amber-100 disabled:opacity-50"
+                >
+                  <ArrowLeftRight aria-hidden="true" className="size-4" />
+                  Changement
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
       {session && showReview && forgottenSubstitutionOpen && session.phase === 'finished' && !session.completed && (
         <div
           className="fixed inset-0 z-[120] flex items-center justify-center bg-[#07102a]/85 p-2 backdrop-blur-sm sm:p-5"

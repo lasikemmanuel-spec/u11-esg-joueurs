@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calculateTeamDynamics, countMatchesByCompetitionAndVenue, countPlayersWhoPlayedByTeam, filterMatchesByCompetition } from '@/lib/team-dynamics'
+import { calculateTeamDynamics, countMatchesByCompetitionAndVenue, countPlayersWhoPlayedByTeam, filterMatchesByCompetition, getPlayerNumbersWhoPlayedByTeam } from '@/lib/team-dynamics'
 import type { MatchResult, MatchSheetEntry } from '@/lib/match-results'
 
 describe('countPlayersWhoPlayedByTeam', () => {
@@ -60,6 +60,7 @@ describe('countPlayersWhoPlayedByTeam', () => {
     ]
 
     expect(countPlayersWhoPlayedByTeam(entries)).toEqual({ E1: 4, E2: 3 })
+    expect(getPlayerNumbersWhoPlayedByTeam(entries)).toEqual({ E1: [3, 7, 9, 12], E2: [3, 12, 15] })
   })
 })
 

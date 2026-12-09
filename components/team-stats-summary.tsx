@@ -1,7 +1,11 @@
+'use client'
+
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { ireStatus, type StatsData } from '@/lib/stats-shared'
-import { countMatchesByCompetitionAndVenue, countPlayersWhoPlayedByTeam } from '@/lib/team-dynamics'
+import { countMatchesByCompetitionAndVenue, countPlayersWhoPlayedByTeam, getPlayerNumbersWhoPlayedByTeam } from '@/lib/team-dynamics'
 import type { TeamMatchResults } from '@/lib/match-results'
-import { Activity, CalendarCheck2, Goal, Handshake, House, Plane, Timer, Users } from 'lucide-react'
+import { Activity, CalendarCheck2, Goal, Handshake, House, Plane, Timer, Users, X } from 'lucide-react'
 
 const sum = (values: (number | null)[]) => values.reduce<number>((acc, v) => acc + (v ?? 0), 0)
 
@@ -9,6 +13,25 @@ export function TeamStatsSummary({ stats, matchResults }: { stats: StatsData; ma
   const { players } = stats
   const matchCounts = countMatchesByCompetitionAndVenue([...matchResults.E1, ...matchResults.E2])
   const playersWhoPlayed = countPlayersWhoPlayedByTeam(matchResults.entries)
+  const playerNumbersByTeam = getPlayerNumbersWhoPlayedByTeam(matchResults.entries)
+  const [openTeam, setOpenTeam] = useState<'E1' | 'E2' | null>(null)
+  const closeButtonRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (!openTeam) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpenTeam(null)
+    }
+    const frame = window.requestAnimationFrame(() => closeButtonRef.current?.focus())
+    window.addEventListener('keydown', closeOnEscape)
+    return () => {
+      window.cancelAnimationFrame(frame)
+      window.removeEventListener('keydown', closeOnEscape)
+      document.body.style.overflow = previousOverflow
+    }
+  }, [openTeam])
   const called = players.filter((p) => p.callUpRate !== null)
   const avgCallUp = called.length ? Math.round(sum(called.map((p) => p.callUpRate)) / called.length) : null
   const counts = { fair: 0, under: 0, over: 0, none: 0 }
@@ -110,14 +133,32 @@ export function TeamStatsSummary({ stats, matchResults }: { stats: StatsData; ma
                 <Users aria-hidden="true" className="size-3.5 shrink-0 text-sky-600 dark:text-sky-300" />
                 Équipe 1
               </dt>
-              <dd className="font-mono text-xl font-black tabular-nums text-foreground">{playersWhoPlayed.E1.toLocaleString('fr-FR')}</dd>
+              <dd>
+                <button
+                  type="button"
+                  onClick={() => setOpenTeam('E1')}
+                  aria-label={`Voir les ${playersWhoPlayed.E1} joueurs ayant joué en équipe 1`}
+                  className="rounded-lg font-mono text-xl font-black tabular-nums text-foreground underline decoration-transparent underline-offset-4 transition hover:text-sky-700 hover:decoration-sky-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37] dark:hover:text-sky-300"
+                >
+                  {playersWhoPlayed.E1.toLocaleString('fr-FR')}
+                </button>
+              </dd>
             </div>
             <div className="flex min-h-[72px] flex-col justify-between rounded-xl border border-amber-500/20 bg-card p-3">
               <dt className="flex items-center gap-1.5 text-[11px] font-semibold leading-tight text-muted-foreground">
                 <Users aria-hidden="true" className="size-3.5 shrink-0 text-amber-600 dark:text-amber-300" />
                 Équipe 2
               </dt>
-              <dd className="font-mono text-xl font-black tabular-nums text-foreground">{playersWhoPlayed.E2.toLocaleString('fr-FR')}</dd>
+              <dd>
+                <button
+                  type="button"
+                  onClick={() => setOpenTeam('E2')}
+                  aria-label={`Voir les ${playersWhoPlayed.E2} joueurs ayant joué en équipe 2`}
+                  className="rounded-lg font-mono text-xl font-black tabular-nums text-foreground underline decoration-transparent underline-offset-4 transition hover:text-amber-700 hover:decoration-amber-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37] dark:hover:text-amber-300"
+                >
+                  {playersWhoPlayed.E2.toLocaleString('fr-FR')}
+                </button>
+              </dd>
             </div>
           </dl>
         </div>
@@ -166,6 +207,62 @@ export function TeamStatsSummary({ stats, matchResults }: { stats: StatsData; ma
           </ul>
         </div>
       </div>
+      {openTeam && typeof document !== 'undefined' && createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Joueurs ayant joué en équipe ${openTeam === 'E1' ? '1' : '2'}`}
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setOpenTeam(null)
+          }}
+          className="fixed inset-0 z-[150] flex items-end justify-center bg-[#07102a]/80 p-2 backdrop-blur-sm sm:items-center sm:p-5"
+        >
+          <section className="flex max-h-[88dvh] w-full max-w-md flex-col overflow-hidden rounded-3xl border-2 border-[#d4af37]/70 bg-card shadow-2xl">
+            <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[#d4af37]/50 bg-gradient-to-r from-[#172554] via-[#1e3a8a] to-[#172554] px-4 py-3 text-white sm:px-5 sm:py-4">
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-300">ES Genech · U11</p>
+                <h3 className="mt-1 text-lg font-black">Joueurs équipe {openTeam === 'E1' ? '1' : '2'}</h3>
+                <p className="mt-1 text-xs font-semibold text-white/65">
+                  {playerNumbersByTeam[openTeam].length} joueur{playerNumbersByTeam[openTeam].length === 1 ? '' : 's'}
+                </p>
+              </div>
+              <button
+                ref={closeButtonRef}
+                type="button"
+                onClick={() => setOpenTeam(null)}
+                aria-label="Fermer la liste"
+                className="grid size-11 shrink-0 place-items-center rounded-full border border-white/20 bg-white/10 text-white transition hover:bg-white/20"
+              >
+                <X aria-hidden="true" className="size-5" />
+              </button>
+            </header>
+            <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+              {playerNumbersByTeam[openTeam].length === 0 ? (
+                <p className="rounded-xl border border-border bg-muted/40 p-5 text-center text-sm font-semibold text-muted-foreground">
+                  Aucun joueur enregistré dans cette équipe.
+                </p>
+              ) : (
+                <ul className="grid gap-2 sm:grid-cols-2">
+                  {playerNumbersByTeam[openTeam].map((number) => {
+                    const player = players.find((item) => item.number === number)
+                    return (
+                      <li key={number} className="flex min-h-12 items-center gap-2.5 rounded-xl border border-border/70 bg-muted/30 px-3 py-2">
+                        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[#172554] text-xs font-black tabular-nums text-amber-300">
+                          {number}
+                        </span>
+                        <span className="min-w-0 text-sm font-black leading-tight text-foreground">
+                          {player?.name ?? `Joueur n°${number}`}
+                        </span>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </div>
+          </section>
+        </div>,
+        document.body,
+      )}
     </section>
   )
 }

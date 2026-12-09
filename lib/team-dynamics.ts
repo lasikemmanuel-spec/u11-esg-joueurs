@@ -174,6 +174,25 @@ export function countPlayersWhoPlayedByTeam(entries: MatchSheetEntry[]) {
   }
 }
 
+export function getPlayerNumbersWhoPlayedByTeam(entries: MatchSheetEntry[]) {
+  const playersByTeam = {
+    E1: new Set<number>(),
+    E2: new Set<number>(),
+  }
+
+  for (const entry of entries) {
+    if (entry.resultLabel?.toLocaleLowerCase('fr-FR').includes('annul')) continue
+    for (const playerNumber of entry.playedPlayerNumbers ?? []) {
+      playersByTeam[entry.team].add(playerNumber)
+    }
+  }
+
+  return {
+    E1: [...playersByTeam.E1].sort((a, b) => a - b),
+    E2: [...playersByTeam.E2].sort((a, b) => a - b),
+  }
+}
+
 export function filterMatchesByCompetition(
   results: MatchResult[],
   competitionFilter: TeamCompetitionFilter,

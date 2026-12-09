@@ -723,6 +723,14 @@ export function MatchResultEntry({
                                   <span className="font-black tabular-nums">{entry.meetingTime}</span>
                                 </span>
                               )}
+                              {canManage && (
+                                <MatchFamilyMessage
+                                  match={entry}
+                                  date={date}
+                                  calledPlayerNames={calledPlayerNames}
+                                  className="col-span-2 w-full sm:w-auto"
+                                />
+                              )}
                               {entry.venueAddress?.trim() && (() => {
                                 const address = entry.venueAddress.trim()
                                 const query = encodeURIComponent(address).replace(/%20/g, '+')
@@ -767,14 +775,6 @@ export function MatchResultEntry({
                                   </div>
                                 )
                               })()}
-                              {canManage && (
-                                <MatchFamilyMessage
-                                  match={entry}
-                                  date={date}
-                                  calledPlayerNames={calledPlayerNames}
-                                  className={`${entry.meetingTime ? 'col-start-2' : 'col-start-1'} sm:col-start-auto`}
-                                />
-                              )}
                             </div>
                           </div>
                           {canManage && (

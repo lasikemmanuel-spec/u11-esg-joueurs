@@ -9,6 +9,119 @@ import { Activity, CalendarCheck2, Download, Goal, Handshake, House, Plane, Time
 
 const sum = (values: (number | null)[]) => values.reduce<number>((acc, v) => acc + (v ?? 0), 0)
 
+export async function exportTeamStatsPdf(stats: StatsData, matchResults: TeamMatchResults) {
+  const { jsPDF } = await import('jspdf')
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
+  const { players } = stats
+  const matchCounts = countMatchesByCompetitionAndVenue([...matchResults.E1, ...matchResults.E2])
+  const playersWhoPlayed = countPlayersWhoPlayedByTeam(matchResults.entries)
+  const bothTeamNumbers = getPlayerNumbersWhoPlayedBothTeams(matchResults.entries)
+  const called = players.filter((player) => player.callUpRate !== null)
+  const avgCallUp = called.length
+    ? Math.round(sum(called.map((player) => player.callUpRate)) / called.length)
+    : null
+  const counts = { fair: 0, under: 0, over: 0, none: 0 }
+  for (const player of players) counts[ireStatus(player)]++
+
+  const matchCountItems = [
+    { label: 'Championnat · domicile', value: matchCounts.championship.home },
+    { label: 'Championnat · extérieur', value: matchCounts.championship.away },
+    { label: 'Amical · domicile', value: matchCounts.friendly.home },
+    { label: 'Amical · extérieur', value: matchCounts.friendly.away },
+  ]
+  const balance = [
+    { label: 'Équilibré', count: counts.fair },
+    { label: 'Moins convoqué', count: counts.under },
+    { label: 'Plus convoqué', count: counts.over },
+    { label: 'Sans données', count: counts.none },
+  ]
+
+  let y = 18
+  const addTitle = (text: string, size = 12) => {
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(size)
+    doc.text(text, 14, y)
+    y += size > 14 ? 8 : 7
+  }
+  const addText = (text: string) => {
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(10)
+    const lines = doc.splitTextToSize(text, 182)
+    doc.text(lines, 14, y)
+    y += lines.length * 5 + 2
+  }
+
+  doc.setFillColor(23, 37, 84)
+  doc.rect(0, 0, 210, 32, 'F')
+  doc.setTextColor(244, 206, 72)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(10)
+  doc.text('ES GENECH · U11', 14, 12)
+  doc.setTextColor(255, 255, 255)
+  doc.setFontSize(20)
+  doc.text('Bilan statistique collectif', 14, 23)
+  doc.setTextColor(23, 37, 84)
+
+  y = 42
+  addTitle('Vue d’ensemble', 15)
+  addText(`Effectif : ${players.length} joueurs`)
+  addText(`Présence aux entraînements : ${stats.teamTrainingRate !== null ? `${stats.teamTrainingRate}%` : '—'}`)
+  addText(`Taux moyen de convocation : ${avgCallUp !== null ? `${avgCallUp}%` : '—'}`)
+  addText(`Buts : ${sum(players.map((player) => player.goals)).toLocaleString('fr-FR')}`)
+  addText(`Passes décisives : ${sum(players.map((player) => player.assists)).toLocaleString('fr-FR')}`)
+  addText(`Minutes jouées : ${sum(players.map((player) => player.minutes)).toLocaleString('fr-FR')}`)
+
+  y += 2
+  addTitle('Joueurs ayant joué au moins une fois', 15)
+  addText(`Équipe 1 : ${playersWhoPlayed.E1} joueur${playersWhoPlayed.E1 === 1 ? '' : 's'}`)
+  addText(`Équipe 2 : ${playersWhoPlayed.E2} joueur${playersWhoPlayed.E2 === 1 ? '' : 's'}`)
+  addText(`Équipe 1 + Équipe 2 : ${bothTeamNumbers.length} joueur${bothTeamNumbers.length === 1 ? '' : 's'}`)
+
+  y += 2
+  addTitle('Matchs disputés', 15)
+  for (const item of matchCountItems) addText(`${item.label} : ${item.value}`)
+
+  y += 2
+  addTitle('Équilibre des convocations', 15)
+  for (const item of balance) addText(`${item.label} : ${item.count}`)
+
+  y += 3
+  addTitle('Statistiques individuelles', 15)
+  const sortedPlayers = [...players].sort((a, b) =>
+    (b.goals ?? 0) - (a.goals ?? 0) ||
+    (b.minutes ?? 0) - (a.minutes ?? 0) ||
+    a.name.localeCompare(b.name, 'fr-FR'),
+  )
+
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(8)
+  doc.text('Joueur', 14, y)
+  doc.text('Conv.', 112, y)
+  doc.text('Min.', 132, y)
+  doc.text('Buts', 152, y)
+  doc.text('Passes', 172, y)
+  y += 5
+  doc.setDrawColor(212, 175, 55)
+  doc.line(14, y - 2, 196, y - 2)
+
+  for (const player of sortedPlayers) {
+    if (y > 280) {
+      doc.addPage()
+      y = 18
+    }
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(8)
+    doc.text(doc.splitTextToSize(player.name, 94)[0] ?? '', 14, y)
+    doc.text(player.matchesCalled !== null ? `${player.matchesCalled}` : '—', 112, y)
+    doc.text(player.minutes !== null ? `${player.minutes}` : '—', 132, y)
+    doc.text(player.goals !== null ? `${player.goals}` : '—', 152, y)
+    doc.text(player.assists !== null ? `${player.assists}` : '—', 172, y)
+    y += 6
+  }
+
+  doc.save('bilan-statistiques-es-genech-u11.pdf')
+}
+
 export function TeamStatsSummary({ stats, matchResults }: { stats: StatsData; matchResults: TeamMatchResults }) {
   const { players } = stats
   const matchCounts = countMatchesByCompetitionAndVenue([...matchResults.E1, ...matchResults.E2])
@@ -89,105 +202,6 @@ export function TeamStatsSummary({ stats, matchResults }: { stats: StatsData; ma
     { key: 'friendly-away', label: 'Amical · extérieur', value: matchCounts.friendly.away, icon: Plane },
   ]
 
-  const exportPdf = async () => {
-    const { jsPDF } = await import('jspdf')
-    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
-    let y = 18
-
-    const addTitle = (text: string, size = 12) => {
-      doc.setFont('helvetica', 'bold')
-      doc.setFontSize(size)
-      doc.text(text, 14, y)
-      y += size > 14 ? 8 : 7
-    }
-
-    const addText = (text: string, indent = 14, size = 10) => {
-      doc.setFont('helvetica', 'normal')
-      doc.setFontSize(size)
-      const lines = doc.splitTextToSize(text, 182 - (indent - 14))
-      doc.text(lines, indent, y)
-      y += lines.length * 5 + 2
-    }
-
-    doc.setFillColor(23, 37, 84)
-    doc.rect(0, 0, 210, 32, 'F')
-    doc.setTextColor(244, 206, 72)
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(10)
-    doc.text('ES GENECH · U11', 14, 12)
-    doc.setTextColor(255, 255, 255)
-    doc.setFontSize(20)
-    doc.text('Bilan statistique collectif', 14, 23)
-    doc.setTextColor(23, 37, 84)
-
-    y = 42
-    addTitle('Vue d’ensemble', 15)
-    addText(`Effectif : ${players.length} joueurs`)
-    addText(`Présence aux entraînements : ${stats.teamTrainingRate !== null ? `${stats.teamTrainingRate}%` : '—'}`)
-    addText(`Taux moyen de convocation : ${avgCallUp !== null ? `${avgCallUp}%` : '—'}`)
-    addText(`Buts : ${sum(players.map((p) => p.goals)).toLocaleString('fr-FR')}`)
-    addText(`Passes décisives : ${sum(players.map((p) => p.assists)).toLocaleString('fr-FR')}`)
-    addText(`Minutes jouées : ${sum(players.map((p) => p.minutes)).toLocaleString('fr-FR')}`)
-
-    y += 2
-    addTitle('Joueurs ayant joué au moins une fois', 15)
-    addText(`Équipe 1 : ${playersWhoPlayed.E1} joueur${playersWhoPlayed.E1 === 1 ? '' : 's'}`)
-    addText(`Équipe 2 : ${playersWhoPlayed.E2} joueur${playersWhoPlayed.E2 === 1 ? '' : 's'}`)
-    addText(`Équipe 1 + Équipe 2 : ${playerNumbersBothTeams.length} joueur${playerNumbersBothTeams.length === 1 ? '' : 's'}`)
-
-    y += 2
-    addTitle('Matchs disputés', 15)
-    for (const item of matchCountItems) {
-      addText(`${item.label} : ${item.value}`)
-    }
-
-    y += 2
-    addTitle('Équilibre des convocations', 15)
-    for (const item of balance) {
-      addText(`${item.label} : ${item.count}`)
-    }
-
-    if (y > 245) {
-      doc.addPage()
-      y = 18
-    }
-    y += 3
-    addTitle('Statistiques individuelles', 15)
-
-    const sortedPlayers = [...players].sort((a, b) =>
-      (b.goals ?? 0) - (a.goals ?? 0) ||
-      (b.minutes ?? 0) - (a.minutes ?? 0) ||
-      a.name.localeCompare(b.name, 'fr-FR'),
-    )
-
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(8)
-    doc.text('Joueur', 14, y)
-    doc.text('Conv.', 112, y)
-    doc.text('Min.', 132, y)
-    doc.text('Buts', 152, y)
-    doc.text('Passes', 172, y)
-    y += 5
-    doc.setDrawColor(212, 175, 55)
-    doc.line(14, y - 2, 196, y - 2)
-
-    for (const player of sortedPlayers) {
-      if (y > 280) {
-        doc.addPage()
-        y = 18
-      }
-      doc.setFont('helvetica', 'normal')
-      doc.setFontSize(8)
-      doc.text(doc.splitTextToSize(player.name, 94)[0] ?? '', 14, y)
-      doc.text(player.matchesCalled !== null ? `${player.matchesCalled}` : '—', 112, y)
-      doc.text(player.minutes !== null ? `${player.minutes}` : '—', 132, y)
-      doc.text(player.goals !== null ? `${player.goals}` : '—', 152, y)
-      doc.text(player.assists !== null ? `${player.assists}` : '—', 172, y)
-      y += 6
-    }
-
-    doc.save('bilan-statistiques-es-genech-u11.pdf')
-  }
 
   return (
     <section
@@ -213,7 +227,7 @@ export function TeamStatsSummary({ stats, matchResults }: { stats: StatsData; ma
         </div>
         <button
           type="button"
-          onClick={() => void exportPdf()}
+          onClick={() => void exportTeamStatsPdf(stats, matchResults)}
           className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-amber-300/50 bg-amber-300 px-4 text-sm font-black text-[#172554] shadow-lg transition hover:bg-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
         >
           <Download aria-hidden="true" className="size-4" />

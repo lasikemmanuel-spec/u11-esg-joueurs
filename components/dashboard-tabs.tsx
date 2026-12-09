@@ -3,12 +3,12 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
-import { BarChart3, CalendarDays, CalendarRange, ChevronLeft, Ellipsis, LogOut, MessageCircle, Radio, Shirt, UsersRound, X, type LucideIcon } from 'lucide-react'
+import { BarChart3, CalendarDays, CalendarRange, ChevronLeft, Download, Ellipsis, LogOut, MessageCircle, Radio, Shirt, UsersRound, X, type LucideIcon } from 'lucide-react'
 import { ClubCrest } from '@/components/club-crest'
 import { EducatorAvatar } from '@/components/educator-avatar'
 import { EducatorProfilePhotoEditor } from '@/components/educator-profile-photo-editor'
 import { RefreshSheetButton } from '@/components/refresh-sheet-button'
-import { TeamStatsSummary } from '@/components/team-stats-summary'
+import { exportTeamStatsPdf, TeamStatsSummary } from '@/components/team-stats-summary'
 import { ThemeToggle } from '@/components/theme-toggle'
 import type { Convocation } from '@/lib/convocations'
 import type { MatchDayPlayer, PublicPlayer } from '@/lib/players'
@@ -571,6 +571,16 @@ export function DashboardTabs({
                 </button>
               ))}
             </nav>
+            {statsSection === 'players' && (
+              <button
+                type="button"
+                onClick={() => void exportTeamStatsPdf({ players, teamTrainingRate }, matchResults)}
+                className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-amber-400/70 bg-gradient-to-r from-amber-300 to-yellow-300 px-4 text-sm font-black text-[#172554] shadow-md transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#172554]"
+              >
+                <Download aria-hidden="true" className="size-5" />
+                Télécharger le bilan PDF
+              </button>
+            )}
             {statsSection === 'players' && (
               <div className="flex flex-col gap-4">
                 <TeamStatsSummary stats={{ players, teamTrainingRate }} matchResults={matchResults} />

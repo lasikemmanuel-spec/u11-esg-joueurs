@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import { ClubCrest } from '@/components/club-crest'
 import { MatchWeather } from '@/components/match-weather'
-import { useMatchLineups } from '@/components/match-lineup-planner'
+import { MatchLineupEntry, useMatchLineups } from '@/components/match-lineup-planner'
 import type { Convocation } from '@/lib/convocations'
 import type { MatchSheetEntry } from '@/lib/match-results'
 import type { MatchDayPlayer, PublicPlayer } from '@/lib/players'
@@ -188,6 +188,7 @@ export function MatchDayHome({
     match: MatchSheetEntry
     lineup: MatchLineup
   } | null>(null)
+  const [lineupOpenRequest, setLineupOpenRequest] = useState<{ key: string; requestId: number } | null>(null)
   useEffect(() => {
     if (!canManageMatches) {
       setLicenseNumbers({})
@@ -417,8 +418,28 @@ export function MatchDayHome({
                         players={calledPlayers}
                         canShowLicenseNumbers={canManageMatches && rosterPlayers.length > 0}
                         hasCallups={hasCallups}
-                        onOpenMatchSheet={() => onSelectMatch(match)}
+                        onOpenMatchSheet={() => setLineupOpenRequest({
+                          key: `${plannedDate}-${match.team}-${match.slotColumn}`,
+                          requestId: Date.now(),
+                        })}
                       />
+                      {canManageMatches && (
+                        <MatchLineupEntry
+                          match={{ ...match, date: plannedDate }}
+                          matchEntries={entries}
+                          players={players}
+                          playerStats={[]}
+                          matchesPlayed={0}
+                          trainingAttendance={[]}
+                          convocations={convocations}
+                          lineups={matchLineups.lineups}
+                          pendingKeys={matchLineups.pendingKeys}
+                          savedKey={matchLineups.savedKey}
+                          saveLineup={matchLineups.saveLineup}
+                          openRequest={lineupOpenRequest}
+                          hideTrigger
+                        />
+                      )}
                     </div>
                   )
                 })}

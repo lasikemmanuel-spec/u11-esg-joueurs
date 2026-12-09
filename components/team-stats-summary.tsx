@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ireStatus, type StatsData } from '@/lib/stats-shared'
-import { countMatchesByCompetitionAndVenue, countPlayersWhoPlayedByTeam, getPlayerNumbersWhoPlayedByTeam } from '@/lib/team-dynamics'
+import { countMatchesByCompetitionAndVenue, countPlayersWhoPlayedByTeam, getPlayerNumbersWhoPlayedBothTeams, getPlayerNumbersWhoPlayedByTeam } from '@/lib/team-dynamics'
 import type { TeamMatchResults } from '@/lib/match-results'
 import { Activity, CalendarCheck2, Goal, Handshake, House, Plane, Timer, Users, X } from 'lucide-react'
 
@@ -14,8 +14,14 @@ export function TeamStatsSummary({ stats, matchResults }: { stats: StatsData; ma
   const matchCounts = countMatchesByCompetitionAndVenue([...matchResults.E1, ...matchResults.E2])
   const playersWhoPlayed = countPlayersWhoPlayedByTeam(matchResults.entries)
   const playerNumbersByTeam = getPlayerNumbersWhoPlayedByTeam(matchResults.entries)
-  const [openTeam, setOpenTeam] = useState<'E1' | 'E2' | null>(null)
+  const playerNumbersBothTeams = getPlayerNumbersWhoPlayedBothTeams(matchResults.entries)
+  const [openTeam, setOpenTeam] = useState<'E1' | 'E2' | 'both' | null>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
+  const openTeamNumbers = openTeam === 'both'
+    ? playerNumbersBothTeams
+    : openTeam
+      ? playerNumbersByTeam[openTeam]
+      : []
 
   useEffect(() => {
     if (!openTeam) return
@@ -127,7 +133,7 @@ export function TeamStatsSummary({ stats, matchResults }: { stats: StatsData; ma
 
         <div className="rounded-2xl border border-border/70 bg-muted/30 p-3 sm:p-4">
           <h3 className="mb-2.5 text-xs font-extrabold text-foreground">Joueurs ayant joué au moins 1 fois</h3>
-          <dl className="grid grid-cols-2 gap-2">
+          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             <div className="flex min-h-[72px] flex-col justify-between rounded-xl border border-sky-500/20 bg-card p-3">
               <dt className="flex items-center gap-1.5 text-[11px] font-semibold leading-tight text-muted-foreground">
                 <Users aria-hidden="true" className="size-3.5 shrink-0 text-sky-600 dark:text-sky-300" />
@@ -157,6 +163,22 @@ export function TeamStatsSummary({ stats, matchResults }: { stats: StatsData; ma
                   className="rounded-lg font-mono text-xl font-black tabular-nums text-foreground underline decoration-transparent underline-offset-4 transition hover:text-amber-700 hover:decoration-amber-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37] dark:hover:text-amber-300"
                 >
                   {playersWhoPlayed.E2.toLocaleString('fr-FR')}
+                </button>
+              </dd>
+            </div>
+            <div className="col-span-2 flex min-h-[72px] flex-col justify-between rounded-xl border border-violet-500/20 bg-card p-3 sm:col-span-1">
+              <dt className="flex items-center gap-1.5 text-[11px] font-semibold leading-tight text-muted-foreground">
+                <Users aria-hidden="true" className="size-3.5 shrink-0 text-violet-600 dark:text-violet-300" />
+                Équipe 1 + Équipe 2
+              </dt>
+              <dd>
+                <button
+                  type="button"
+                  onClick={() => setOpenTeam('both')}
+                  aria-label={`Voir les ${playerNumbersBothTeams.length} joueurs ayant joué dans les deux équipes`}
+                  className="rounded-lg font-mono text-xl font-black tabular-nums text-foreground underline decoration-transparent underline-offset-4 transition hover:text-violet-700 hover:decoration-violet-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37] dark:hover:text-violet-300"
+                >
+                  {playerNumbersBothTeams.length.toLocaleString('fr-FR')}
                 </button>
               </dd>
             </div>
@@ -211,7 +233,9 @@ export function TeamStatsSummary({ stats, matchResults }: { stats: StatsData; ma
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={`Joueurs ayant joué en équipe ${openTeam === 'E1' ? '1' : '2'}`}
+          aria-label={openTeam === 'both'
+            ? 'Joueurs ayant joué dans les deux équipes'
+            : `Joueurs ayant joué en équipe ${openTeam === 'E1' ? '1' : '2'}`}
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) setOpenTeam(null)
           }}
@@ -221,9 +245,13 @@ export function TeamStatsSummary({ stats, matchResults }: { stats: StatsData; ma
             <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[#d4af37]/50 bg-gradient-to-r from-[#172554] via-[#1e3a8a] to-[#172554] px-4 py-3 text-white sm:px-5 sm:py-4">
               <div>
                 <p className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-300">ES Genech · U11</p>
-                <h3 className="mt-1 text-lg font-black">Joueurs équipe {openTeam === 'E1' ? '1' : '2'}</h3>
+                <h3 className="mt-1 text-lg font-black">
+                  {openTeam === 'both'
+                    ? 'Joueurs des 2 équipes'
+                    : `Joueurs équipe ${openTeam === 'E1' ? '1' : '2'}`}
+                </h3>
                 <p className="mt-1 text-xs font-semibold text-white/65">
-                  {playerNumbersByTeam[openTeam].length} joueur{playerNumbersByTeam[openTeam].length === 1 ? '' : 's'}
+                  {openTeamNumbers.length} joueur{openTeamNumbers.length === 1 ? '' : 's'}
                 </p>
               </div>
               <button
@@ -237,13 +265,13 @@ export function TeamStatsSummary({ stats, matchResults }: { stats: StatsData; ma
               </button>
             </header>
             <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
-              {playerNumbersByTeam[openTeam].length === 0 ? (
+              {openTeamNumbers.length === 0 ? (
                 <p className="rounded-xl border border-border bg-muted/40 p-5 text-center text-sm font-semibold text-muted-foreground">
                   Aucun joueur enregistré dans cette équipe.
                 </p>
               ) : (
                 <ul className="grid gap-2 sm:grid-cols-2">
-                  {playerNumbersByTeam[openTeam].map((number) => {
+                  {openTeamNumbers.map((number) => {
                     const player = players.find((item) => item.number === number)
                     return (
                       <li key={number} className="flex min-h-12 items-center gap-2.5 rounded-xl border border-border/70 bg-muted/30 px-3 py-2">

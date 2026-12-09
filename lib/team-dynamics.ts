@@ -193,6 +193,12 @@ export function getPlayerNumbersWhoPlayedByTeam(entries: MatchSheetEntry[]) {
   }
 }
 
+export function getPlayerNumbersWhoPlayedBothTeams(entries: MatchSheetEntry[]) {
+  const playersByTeam = getPlayerNumbersWhoPlayedByTeam(entries)
+  const e2Players = new Set(playersByTeam.E2)
+  return playersByTeam.E1.filter((number) => e2Players.has(number))
+}
+
 export function filterMatchesByCompetition(
   results: MatchResult[],
   competitionFilter: TeamCompetitionFilter,

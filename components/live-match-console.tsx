@@ -312,6 +312,7 @@ export function LiveMatchConsole({
   const [showReview, setShowReview] = useState(false)
   const [forgottenSubstitutionOpen, setForgottenSubstitutionOpen] = useState(false)
   const [mobileSubstitutionRequest, setMobileSubstitutionRequest] = useState(0)
+  const [mobileGoalOpen, setMobileGoalOpen] = useState(false)
   const [editingEventId, setEditingEventId] = useState<string | null>(null)
   const [editingEventMinute, setEditingEventMinute] = useState('')
   const [editingEventScorerNumber, setEditingEventScorerNumber] = useState('')
@@ -886,10 +887,10 @@ export function LiveMatchConsole({
   }, [session, triggerPeriodAlert])
 
   const addGoal = async (side: 'for' | 'against') => {
-    if (!session) return
+    if (!session) return false
     if (!Number.isSafeInteger(eventMinute) || eventMinute < 1 || eventMinute > currentMatchMinute) {
       setError(`Saisis une minute entre 1 et ${currentMatchMinute}.`)
-      return
+      return false
     }
     const minute = eventMinute
     const event: LiveMatchEvent = side === 'against'
@@ -905,6 +906,7 @@ export function LiveMatchConsole({
     await saveEvent(event)
     setScorerNumber('')
     setAssistNumber('')
+    return true
   }
 
   const addSubstitution = async () => {
@@ -1580,14 +1582,14 @@ export function LiveMatchConsole({
       </main>
       {session && session.phase !== 'ready' && !session.completed && (
         <div className="fixed inset-x-0 bottom-0 z-[95] border-t border-white/10 bg-[#101c41]/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-xl sm:hidden">
-          <div className="mx-auto grid max-w-lg grid-cols-3 gap-2">
+          <div className="mx-auto grid max-w-md grid-cols-3 gap-1.5">
             {session.phase !== 'finished' && (
               <>
                 <button
                   type="button"
                   disabled={saving}
-                  onClick={() => void addGoal('for').catch(() => undefined)}
-                  className="min-h-14 rounded-2xl bg-emerald-400 px-2 text-sm font-black text-emerald-950 shadow-lg disabled:opacity-50"
+                  onClick={() => setMobileGoalOpen(true)}
+                  className="min-h-11 rounded-xl bg-emerald-400 px-1.5 text-xs font-black text-emerald-950 shadow-lg disabled:opacity-50"
                 >
                   + But ESG
                 </button>
@@ -1595,7 +1597,7 @@ export function LiveMatchConsole({
                   type="button"
                   disabled={saving}
                   onClick={() => void addGoal('against').catch(() => undefined)}
-                  className="min-h-14 rounded-2xl border border-rose-300/40 bg-rose-500/20 px-2 text-sm font-black text-rose-100 disabled:opacity-50"
+                  className="min-h-11 rounded-xl border border-rose-300/40 bg-rose-500/20 px-1.5 text-xs font-black text-rose-100 disabled:opacity-50"
                 >
                   + Adverse
                 </button>
@@ -1603,7 +1605,7 @@ export function LiveMatchConsole({
                   type="button"
                   disabled={saving}
                   onClick={() => setMobileSubstitutionRequest(Date.now())}
-                  className="inline-flex min-h-14 items-center justify-center gap-1.5 rounded-2xl border border-amber-300/40 bg-amber-400/15 px-2 text-sm font-black text-amber-100 disabled:opacity-50"
+                  className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl border border-amber-300/40 bg-amber-400/15 px-1.5 text-xs font-black text-amber-100 disabled:opacity-50"
                 >
                   <ArrowLeftRight aria-hidden="true" className="size-4" />
                   Changement
@@ -1612,6 +1614,94 @@ export function LiveMatchConsole({
             )}
           </div>
         </div>
+      )}
+      {mobileGoalOpen && session && typeof document !== 'undefined' && createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Ajouter un but ESG"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !saving) setMobileGoalOpen(false)
+          }}
+          className="fixed inset-0 z-[150] flex items-end justify-center bg-[#07102a]/80 p-2 backdrop-blur-sm sm:hidden"
+        >
+          <section className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-3xl border-2 border-white/15 bg-[#101c41] text-white shadow-2xl">
+            <header className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-[#14234e] px-4 py-3">
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-[0.18em] text-emerald-300">But ESG</p>
+                <h3 className="mt-1 text-xl font-black">Ajouter un but</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileGoalOpen(false)}
+                disabled={saving}
+                aria-label="Fermer"
+                className="grid size-11 shrink-0 place-items-center rounded-full border border-white/20 bg-white/10 text-white transition hover:bg-white/20 disabled:opacity-50"
+              >
+                <X aria-hidden="true" className="size-5" />
+              </button>
+            </header>
+
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+              <label className="flex items-center gap-3 text-sm font-black text-white/80">
+                Minute
+                <input
+                  type="number"
+                  min={1}
+                  max={currentMatchMinute}
+                  value={eventMinuteOverride ?? currentMatchMinute}
+                  onChange={(event) => setEventMinuteOverride(event.target.value)}
+                  disabled={saving}
+                  className="h-12 w-20 rounded-xl border border-white/15 bg-[#09142f] px-3 text-center text-base font-black text-white"
+                />
+              </label>
+
+              <LivePlayerPickerField
+                label="Buteur ESG"
+                dialogTitle="Choisir le buteur"
+                dialogSubtitle={`${activePlayerOptions.length} joueur${activePlayerOptions.length > 1 ? 's' : ''} sur le terrain`}
+                emptyLabel="Choisir le buteur"
+                emptyOptionLabel="Buteur inconnu"
+                value={scorerNumber}
+                options={activePlayerOptions}
+                disabled={saving}
+                onChange={(nextScorer) => {
+                  setScorerNumber(nextScorer)
+                  if (nextScorer && nextScorer === assistNumber) setAssistNumber('')
+                }}
+              />
+              <LivePlayerPickerField
+                label="Passeur décisif"
+                dialogTitle="Choisir le passeur"
+                dialogSubtitle={`${assistPlayerOptions.length} joueur${assistPlayerOptions.length > 1 ? 's' : ''} disponible${assistPlayerOptions.length > 1 ? 's' : ''}`}
+                emptyLabel="Sans passe décisive"
+                value={assistNumber}
+                options={assistPlayerOptions}
+                disabled={saving}
+                onChange={setAssistNumber}
+              />
+            </div>
+
+            <footer className="shrink-0 border-t border-white/10 bg-[#14234e] p-3">
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => {
+                  void addGoal('for')
+                    .then((added) => {
+                      if (added) setMobileGoalOpen(false)
+                    })
+                    .catch((saveError) => setError(saveError instanceof Error ? saveError.message : 'Impossible d’enregistrer le but.'))
+                }}
+                className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-400 px-4 text-base font-black text-emerald-950 shadow-lg disabled:opacity-50"
+              >
+                <Save aria-hidden="true" className="size-5" />
+                Enregistrer le but
+              </button>
+            </footer>
+          </section>
+        </div>,
+        document.body,
       )}
       {session && showReview && forgottenSubstitutionOpen && session.phase === 'finished' && !session.completed && (
         <div

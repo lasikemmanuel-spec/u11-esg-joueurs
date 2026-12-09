@@ -87,7 +87,7 @@ export function LivePlayerPickerField({
 
       {isDialogOpen && typeof document !== 'undefined' && createPortal(
         <div
-          className="fixed inset-0 z-[140] flex items-center justify-center bg-[#07102a]/80 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[170] flex items-center justify-center bg-[#07102a]/80 p-4 backdrop-blur-sm"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) setOpen(false)
           }}

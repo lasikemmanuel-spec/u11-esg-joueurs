@@ -12,6 +12,34 @@ import type { TrainingAttendanceEntry, TrainingAttendanceSession } from '@/lib/t
 export type { TrainingAttendanceEntry, TrainingAttendanceSession } from '@/lib/training-attendance-shared'
 
 const TAB = '📅 Présences Entraînement'
+const FRENCH_MONTHS = [
+  'janvier',
+  'février',
+  'mars',
+  'avril',
+  'mai',
+  'juin',
+  'juillet',
+  'août',
+  'septembre',
+  'octobre',
+  'novembre',
+  'décembre',
+] as const
+
+function normalizeHeader(value: string) {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLocaleLowerCase('fr-FR')
+    .trim()
+}
+
+function monthIndexForHeader(value: string) {
+  const normalizedHeader = normalizeHeader(value)
+  const index = FRENCH_MONTHS.findIndex((month) => normalizeHeader(month) === normalizedHeader)
+  return index < 0 ? undefined : index
+}
 
 function sessionDate(value: string) {
   const date = value.match(/\((\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\)/)
@@ -92,13 +120,36 @@ function columnName(columnIndex: number) {
 }
 
 function numberedSession(header: string) {
-  const normalizedHeader = header
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLocaleLowerCase('fr-FR')
-    .trim()
+  const normalizedHeader = normalizeHeader(header)
   const match = normalizedHeader.match(/^seance\s+(\d+)(?:\s*\(|$)/)
   return match ? Number(match[1]) : undefined
+}
+
+function findMonthColumns(rows: string[][], headerRowIndex: number, date: string) {
+  const monthIndex = Number(date.slice(5, 7)) - 1
+  const targetMonth = FRENCH_MONTHS[monthIndex]
+  if (!targetMonth) throw new Error(`Date de séance invalide : ${date}.`)
+
+  let monthHeaderRowIndex = -1
+  let highestMonthCount = 0
+  for (let rowIndex = 0; rowIndex < headerRowIndex; rowIndex += 1) {
+    const monthCount = rows[rowIndex].filter((value) => monthIndexForHeader(value) !== undefined).length
+    if (monthCount >= highestMonthCount && monthCount > 0) {
+      monthHeaderRowIndex = rowIndex
+      highestMonthCount = monthCount
+    }
+  }
+  if (monthHeaderRowIndex < 0) return null
+
+  const columns: number[] = []
+  let currentMonth: number | undefined
+  rows[monthHeaderRowIndex].forEach((value, column) => {
+    const month = monthIndexForHeader(value)
+    if (month !== undefined) currentMonth = month
+    else if (value.trim()) currentMonth = undefined
+    if (currentMonth === monthIndex) columns.push(column)
+  })
+  return { month: targetMonth, columns }
 }
 
 function sessionNumberForColumn(headers: string[], column: number) {
@@ -127,16 +178,14 @@ function findEmptyNumberedSessionColumn(
   headerRowIndex: number,
   playerRows: Map<number, number>,
   datedColumns: Set<number>,
+  allowedColumns: Set<number> | null,
 ) {
   const playerRowIndexes = [...playerRows.values()]
   return rows[headerRowIndex].findIndex((header, column) => {
-    const normalizedHeader = header
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLocaleLowerCase('fr-FR')
-      .trim()
+    const normalizedHeader = normalizeHeader(header)
     return /^seance\s+\d+$/.test(normalizedHeader) &&
       !datedColumns.has(column) &&
+      (!allowedColumns || allowedColumns.has(column)) &&
       playerRowIndexes.every((rowIndex) => !(rows[rowIndex][column] ?? '').trim())
   })
 }
@@ -171,19 +220,35 @@ export async function saveTrainingAttendance(
   })
 
   const existingColumn = dateColumns.get(date)
+  const monthColumns = findMonthColumns(rows, headerRowIndex, date)
+  const allowedMonthColumns = monthColumns ? new Set(monthColumns.columns) : null
   const emptySessionColumn = findEmptyNumberedSessionColumn(
     rows,
     headerRowIndex,
     playerRows,
     new Set(dateColumns.values()),
+    allowedMonthColumns,
   )
-  const moveExistingColumn = existingColumn !== undefined &&
-    emptySessionColumn >= 0 &&
-    emptySessionColumn < existingColumn
-
   let targetColumn: number
-  if (existingColumn !== undefined && !moveExistingColumn) {
-    targetColumn = existingColumn
+  let moveExistingColumn = false
+  if (monthColumns) {
+    const existingColumnIsInMonth = existingColumn !== undefined &&
+      allowedMonthColumns?.has(existingColumn)
+    if (existingColumnIsInMonth && (emptySessionColumn < 0 || emptySessionColumn >= existingColumn)) {
+      targetColumn = existingColumn
+    } else if (emptySessionColumn >= 0) {
+      targetColumn = emptySessionColumn
+      moveExistingColumn = existingColumn !== undefined
+    } else {
+      throw new Error(`Aucune colonne de séance disponible pour ${monthColumns.month} dans l’onglet « ${TAB} ».`)
+    }
+  } else if (existingColumn !== undefined) {
+    if (emptySessionColumn >= 0 && emptySessionColumn < existingColumn) {
+      targetColumn = emptySessionColumn
+      moveExistingColumn = true
+    } else {
+      targetColumn = existingColumn
+    }
   } else if (emptySessionColumn >= 0) {
     targetColumn = emptySessionColumn
   } else {

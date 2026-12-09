@@ -65,6 +65,44 @@ describe('saveTrainingAttendance', () => {
     ])
   })
 
+  it('saves a December session in the December columns even when November has an empty column', async () => {
+    getAuthenticatedSheetRows.mockResolvedValue({
+      sheetTitle: '📅 Présences Entraînement',
+      rows: [
+        ['', '', '', '', '', '', ''],
+        ['', '', 'NOVEMBRE', '', 'DÉCEMBRE', '', 'TOTAL ANNÉE'],
+        ['', 'Numéro', 'Séance 1 (20/11/2026)', 'Séance 2', 'Séance 1', 'Séance 2', ''],
+        ['', '7', 'P', '', '', '', ''],
+        ['', '8', 'P', '', '', '', ''],
+      ],
+    })
+
+    await saveTrainingAttendance('2026-12-04', [{ number: 7, status: 'P' }])
+
+    expect(updateAuthenticatedSheetValues).toHaveBeenCalledWith([
+      { range: "'📅 Présences Entraînement'!E3", values: [['Séance 1 (04/12/2026)']] },
+      { range: "'📅 Présences Entraînement'!E4", values: [['P']] },
+    ])
+  })
+
+  it('does not save a December session in another month when December has no free session column', async () => {
+    getAuthenticatedSheetRows.mockResolvedValue({
+      sheetTitle: '📅 Présences Entraînement',
+      rows: [
+        ['', '', '', '', '', ''],
+        ['', '', 'NOVEMBRE', '', 'DÉCEMBRE', 'TOTAL ANNÉE'],
+        ['', 'Numéro', 'Séance 1 (20/11/2026)', 'Séance 2', 'TOT', ''],
+        ['', '7', 'P', '', '', ''],
+        ['', '8', 'P', '', '', ''],
+      ],
+    })
+
+    await expect(
+      saveTrainingAttendance('2026-12-04', [{ number: 7, status: 'P' }]),
+    ).rejects.toThrow('Aucune colonne de séance disponible pour décembre')
+    expect(updateAuthenticatedSheetValues).not.toHaveBeenCalled()
+  })
+
   it('updates the existing column when the date is already present', async () => {
     const rows = attendanceRows()
     rows[1][4] = 'Séance (20/11/2026)'
@@ -79,6 +117,32 @@ describe('saveTrainingAttendance', () => {
       { range: "'📅 Présences Entraînement'!E2", values: [['Séance 5 (20/11/2026)']] },
       { range: "'📅 Présences Entraînement'!E3", values: [['AJ']] },
     ])
+  })
+
+  it('moves an already-saved session into its matching month columns', async () => {
+    getAuthenticatedSheetRows.mockResolvedValue({
+      sheetTitle: '📅 Présences Entraînement',
+      rows: [
+        ['', '', '', '', '', '', ''],
+        ['', '', 'NOVEMBRE', '', 'DÉCEMBRE', '', 'TOTAL ANNÉE'],
+        ['', 'Numéro', 'Séance 1 (20/11/2026)', 'Séance 2 (04/12/2026)', 'Séance 1', 'Séance 2', ''],
+        ['', '7', 'P', 'AJ', '', '', ''],
+        ['', '8', 'P', 'P', '', '', ''],
+      ],
+    })
+
+    await saveTrainingAttendance('2026-12-04', [{ number: 7, status: 'P' }])
+
+    const updates = updateAuthenticatedSheetValues.mock.calls[0][0]
+    expect(updates).toContainEqual({
+      range: "'📅 Présences Entraînement'!E3",
+      values: [['Séance 1 (04/12/2026)']],
+    })
+    expect(updates).toContainEqual({ range: "'📅 Présences Entraînement'!E4", values: [['P']] })
+    expect(updates).toContainEqual({ range: "'📅 Présences Entraînement'!E5", values: [['P']] })
+    expect(updates).toContainEqual({ range: "'📅 Présences Entraînement'!D3", values: [['']] })
+    expect(updates).toContainEqual({ range: "'📅 Présences Entraînement'!D4", values: [['']] })
+    expect(updates).toContainEqual({ range: "'📅 Présences Entraînement'!D5", values: [['']] })
   })
 
   it('moves an already-saved date back into the first empty numbered session column', async () => {

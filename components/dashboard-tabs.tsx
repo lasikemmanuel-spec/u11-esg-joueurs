@@ -573,7 +573,7 @@ export function DashboardTabs({
             </nav>
             {statsSection === 'players' && (
               <div className="flex flex-col gap-4">
-                <TeamStatsSummary stats={{ players, teamTrainingRate }} matchResults={matchResults} />
+                <TeamStatsSummary stats={{ players, teamTrainingRate }} matchResults={matchResults} trainingAttendance={trainingAttendance} />
                 <PlayerStats players={players} />
               </div>
             )}

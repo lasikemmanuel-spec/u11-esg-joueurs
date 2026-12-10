@@ -11,7 +11,7 @@ const sum = (values: (number | null)[]) => values.reduce<number>((acc, v) => acc
 
 export async function exportTeamStatsPdf(stats: StatsData, matchResults: TeamMatchResults) {
   const { jsPDF } = await import('jspdf')
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
   const { players } = stats
   const matchCounts = countMatchesByCompetitionAndVenue([...matchResults.E1, ...matchResults.E2])
   const playersWhoPlayed = countPlayersWhoPlayedByTeam(matchResults.entries)
@@ -53,16 +53,14 @@ export async function exportTeamStatsPdf(stats: StatsData, matchResults: TeamMat
     logoData = null
   }
 
-  const setColor = (rgb: readonly [number, number, number]) => doc.setDrawColor(...rgb)
-
   const addFooter = (pageNumber: number) => {
     doc.setFillColor(...GOLD)
-    doc.rect(0, 287, 210, 10, 'F')
+    doc.rect(0, 200, 297, 10, 'F')
     doc.setTextColor(...BLUE)
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(8)
-    doc.text('ES GENECH · U11', 14, 293)
-    doc.text(`Saison 2026-2027  ·  ${pageNumber}/9`, 196, 293, { align: 'right' })
+    doc.text('ES GENECH · U11', 38, 206)
+    doc.text(`Saison 2026-2027  ·  ${pageNumber}/9`, 286, 206, { align: 'right' })
   }
 
   const addLogo = (x: number, y: number, size: number) => {
@@ -71,20 +69,20 @@ export async function exportTeamStatsPdf(stats: StatsData, matchResults: TeamMat
 
   const addHeader = (title: string, subtitle: string, pageNumber: number) => {
     doc.setFillColor(...GOLD)
-    doc.rect(0, 0, 38, 297, 'F')
+    doc.rect(0, 0, 30, 210, 'F')
     doc.setFillColor(...BLUE)
-    doc.rect(38, 0, 172, 34, 'F')
-    addLogo(5, 8, 28)
+    doc.rect(30, 0, 267, 30, 'F')
+    addLogo(4, 7, 22)
     doc.setTextColor(...GOLD_LIGHT)
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(9)
-    doc.text('ES GENECH', 19, 42, { align: 'center', angle: 90 })
+    doc.text('ES GENECH', 15, 170, { align: 'center', angle: 90 })
     doc.setTextColor(255, 255, 255)
     doc.setFontSize(18)
-    doc.text(title, 48, 16)
+    doc.text(title, 40, 14)
     doc.setTextColor(...GOLD_LIGHT)
     doc.setFontSize(9)
-    doc.text(subtitle, 48, 24)
+    doc.text(subtitle, 40, 22)
     doc.setTextColor(...BLUE)
     addFooter(pageNumber)
   }
@@ -106,10 +104,10 @@ export async function exportTeamStatsPdf(stats: StatsData, matchResults: TeamMat
     doc.setTextColor(...BLUE)
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(13)
-    doc.text(title, 48, y)
+    doc.text(title, 38, y)
     doc.setDrawColor(...GOLD)
     doc.setLineWidth(1)
-    doc.line(48, y + 3, 196, y + 3)
+    doc.line(38, y + 3, 286, y + 3)
   }
 
   const playerName = (number: number) => {
@@ -131,198 +129,167 @@ export async function exportTeamStatsPdf(stats: StatsData, matchResults: TeamMat
 
   // Page 1 — cover
   doc.setFillColor(...GOLD)
-  doc.rect(0, 0, 105, 297, 'F')
+  doc.rect(0, 0, 148.5, 210, 'F')
   doc.setFillColor(...BLUE)
-  doc.rect(105, 0, 105, 297, 'F')
-  addLogo(18, 78, 68)
+  doc.rect(148.5, 0, 148.5, 210, 'F')
+  addLogo(40, 65, 68)
   doc.setTextColor(...GOLD_LIGHT)
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(30)
-  doc.text('Bilan', 118, 105)
-  doc.text('Statistique', 118, 122)
-  doc.text('U11', 118, 139)
+  doc.text('Bilan', 164, 75)
+  doc.text('Statistique', 164, 92)
+  doc.text('U11', 164, 109)
   doc.setFontSize(12)
-  doc.text('SAISON 2026-2027', 118, 153)
+  doc.text('SAISON 2026-2027', 164, 123)
 
   // Page 2 — overview
   doc.addPage()
   addHeader('Bilan collectif', 'Vue d’ensemble', 2)
-  addSectionTitle('Statistiques générales', 45)
-  addCard(48, 52, 44, 34, 'Présence entraînement', stats.teamTrainingRate !== null ? `${stats.teamTrainingRate}%` : '—', [56, 189, 248])
-  addCard(98, 52, 44, 34, 'Taux convocation', avgCallUp !== null ? `${avgCallUp}%` : '—', [139, 92, 246])
-  addCard(148, 52, 44, 34, 'Effectif', `${players.length}`, GOLD)
-  addCard(48, 92, 44, 34, 'Buts', sum(players.map((player) => player.goals)).toLocaleString('fr-FR'), GOLD)
-  addCard(98, 92, 44, 34, 'Passes décisives', sum(players.map((player) => player.assists)).toLocaleString('fr-FR'), [16, 185, 129])
-  addCard(148, 92, 44, 34, 'Minutes', sum(players.map((player) => player.minutes)).toLocaleString('fr-FR'), [244, 63, 94])
-  addSectionTitle('Joueurs ayant joué', 142)
-  addCard(48, 149, 44, 34, 'Équipe 1', `${playersWhoPlayed.E1}`, [56, 189, 248])
-  addCard(98, 149, 44, 34, 'Équipe 2', `${playersWhoPlayed.E2}`, [249, 115, 22])
-  addCard(148, 149, 44, 34, 'Les 2 équipes', `${bothTeamNumbers.length}`, [139, 92, 246])
-  addSectionTitle('Matchs disputés', 199)
-  addCard(48, 206, 44, 30, 'Championnat domicile', `${matchCounts.championship.home}`)
-  addCard(98, 206, 44, 30, 'Championnat extérieur', `${matchCounts.championship.away}`)
-  addCard(148, 206, 44, 30, 'Amicaux', `${matchCounts.friendly.home + matchCounts.friendly.away}`)
+  addSectionTitle('Statistiques générales', 38)
+  addCard(38, 45, 76, 31, 'Présence entraînement', stats.teamTrainingRate !== null ? `${stats.teamTrainingRate}%` : '—', [56, 189, 248])
+  addCard(120, 45, 76, 31, 'Taux convocation', avgCallUp !== null ? `${avgCallUp}%` : '—', [139, 92, 246])
+  addCard(202, 45, 76, 31, 'Effectif', `${players.length}`, GOLD)
+  addCard(38, 82, 76, 31, 'Buts', sum(players.map((player) => player.goals)).toLocaleString('fr-FR'), GOLD)
+  addCard(120, 82, 76, 31, 'Passes décisives', sum(players.map((player) => player.assists)).toLocaleString('fr-FR'), [16, 185, 129])
+  addCard(202, 82, 76, 31, 'Minutes', sum(players.map((player) => player.minutes)).toLocaleString('fr-FR'), [244, 63, 94])
+  addSectionTitle('Joueurs ayant joué', 124)
+  addCard(38, 131, 76, 31, 'Équipe 1', `${playersWhoPlayed.E1}`, [56, 189, 248])
+  addCard(120, 131, 76, 31, 'Équipe 2', `${playersWhoPlayed.E2}`, [249, 115, 22])
+  addCard(202, 131, 76, 31, 'Les 2 équipes', `${bothTeamNumbers.length}`, [139, 92, 246])
 
-  // Page 3 — E1
+  // Page 3 — team results
   doc.addPage()
-  addHeader('Équipe 1', 'Résultats et dynamique', 3)
+  addHeader('Résultats des équipes', 'Équipe 1 & Équipe 2', 3)
   const e1 = teamResults('E1')
-  addSectionTitle('Bilan Équipe 1', 45)
-  addCard(48, 52, 44, 34, 'Matchs', `${e1.matches.length}`)
-  addCard(98, 52, 44, 34, 'Victoires', `${e1.wins}`, [16, 185, 129])
-  addCard(148, 52, 44, 34, 'Buts marqués', `${e1.goalsFor}`, GOLD)
-  addCard(48, 92, 44, 34, 'Nuls', `${e1.draws}`)
-  addCard(98, 92, 44, 34, 'Défaites', `${e1.losses}`, [244, 63, 94])
-  addCard(148, 92, 44, 34, 'Buts encaissés', `${e1.goalsAgainst}`)
-  addSectionTitle('Derniers résultats', 142)
-  let matchY = 150
-  for (const match of [...e1.matches].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 10)) {
-    doc.setFillColor(248, 250, 252)
-    doc.roundedRect(48, matchY, 144, 10, 2, 2, 'F')
-    doc.setTextColor(...INK)
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(8)
-    doc.text(match.date, 52, matchY + 6)
-    doc.text(match.opponent ?? 'Adversaire', 78, matchY + 6)
-    doc.setTextColor(match.outcome === 'win' ? 22 : match.outcome === 'loss' ? 244 : 23, match.outcome === 'win' ? 163 : match.outcome === 'loss' ? 63 : 37, match.outcome === 'win' ? 74 : match.outcome === 'loss' ? 94 : 84)
-    doc.text(`${match.goalsFor} - ${match.goalsAgainst}`, 188, matchY + 6, { align: 'right' })
-    matchY += 12
-  }
-  if (e1.matches.length === 0) {
-    doc.setTextColor(100, 116, 139)
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(10)
-    doc.text('Aucun résultat enregistré.', 48, 155)
-  }
-
-  // Page 4 — E2
-  doc.addPage()
-  addHeader('Équipe 2', 'Résultats et dynamique', 4)
   const e2 = teamResults('E2')
-  addSectionTitle('Bilan Équipe 2', 45)
-  addCard(48, 52, 44, 34, 'Matchs', `${e2.matches.length}`)
-  addCard(98, 52, 44, 34, 'Victoires', `${e2.wins}`, [16, 185, 129])
-  addCard(148, 52, 44, 34, 'Buts marqués', `${e2.goalsFor}`, GOLD)
-  addCard(48, 92, 44, 34, 'Nuls', `${e2.draws}`)
-  addCard(98, 92, 44, 34, 'Défaites', `${e2.losses}`, [244, 63, 94])
-  addCard(148, 92, 44, 34, 'Buts encaissés', `${e2.goalsAgainst}`)
-  addSectionTitle('Derniers résultats', 142)
-  matchY = 150
-  for (const match of [...e2.matches].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 10)) {
+  addSectionTitle('Équipe 1', 38)
+  addCard(38, 45, 44, 30, 'Matchs', `${e1.matches.length}`)
+  addCard(88, 45, 44, 30, 'Victoires', `${e1.wins}`, [16, 185, 129])
+  addCard(138, 45, 44, 30, 'Buts', `${e1.goalsFor}`, GOLD)
+  addCard(188, 45, 44, 30, 'Défaites', `${e1.losses}`, [244, 63, 94])
+  addSectionTitle('Équipe 2', 92)
+  addCard(38, 99, 44, 30, 'Matchs', `${e2.matches.length}`)
+  addCard(88, 99, 44, 30, 'Victoires', `${e2.wins}`, [16, 185, 129])
+  addCard(138, 99, 44, 30, 'Buts', `${e2.goalsFor}`, GOLD)
+  addCard(188, 99, 44, 30, 'Défaites', `${e2.losses}`, [244, 63, 94])
+
+  // Page 4 — match history
+  doc.addPage()
+  addHeader('Derniers matchs', 'Résultats enregistrés', 4)
+  addSectionTitle('Équipe 1', 38)
+  let resultY = 45
+  for (const match of [...e1.matches].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5)) {
     doc.setFillColor(248, 250, 252)
-    doc.roundedRect(48, matchY, 144, 10, 2, 2, 'F')
+    doc.roundedRect(38, resultY, 118, 14, 3, 3, 'F')
     doc.setTextColor(...INK)
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(8)
-    doc.text(match.date, 52, matchY + 6)
-    doc.text(match.opponent ?? 'Adversaire', 78, matchY + 6)
-    doc.setTextColor(match.outcome === 'win' ? 22 : match.outcome === 'loss' ? 244 : 23, match.outcome === 'win' ? 163 : match.outcome === 'loss' ? 63 : 37, match.outcome === 'win' ? 74 : match.outcome === 'loss' ? 94 : 84)
-    doc.text(`${match.goalsFor} - ${match.goalsAgainst}`, 188, matchY + 6, { align: 'right' })
-    matchY += 12
+    doc.text(`${match.date} · ${match.opponent ?? 'Adversaire'}`, 42, resultY + 9)
+    doc.text(`${match.goalsFor} - ${match.goalsAgainst}`, 151, resultY + 9, { align: 'right' })
+    resultY += 17
   }
-  if (e2.matches.length === 0) {
-    doc.setTextColor(100, 116, 139)
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(10)
-    doc.text('Aucun résultat enregistré.', 48, 155)
+  addSectionTitle('Équipe 2', 132)
+  resultY = 139
+  for (const match of [...e2.matches].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3)) {
+    doc.setFillColor(248, 250, 252)
+    doc.roundedRect(38, resultY, 118, 14, 3, 3, 'F')
+    doc.setTextColor(...INK)
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(8)
+    doc.text(`${match.date} · ${match.opponent ?? 'Adversaire'}`, 42, resultY + 9)
+    doc.text(`${match.goalsFor} - ${match.goalsAgainst}`, 151, resultY + 9, { align: 'right' })
+    resultY += 17
   }
 
   // Page 5 — participation
   doc.addPage()
   addHeader('Participation', 'Joueurs ayant joué', 5)
-  addSectionTitle('Répartition des joueurs', 45)
-  addCard(48, 52, 44, 34, 'Équipe 1', `${playersWhoPlayed.E1}`, [56, 189, 248])
-  addCard(98, 52, 44, 34, 'Équipe 2', `${playersWhoPlayed.E2}`, [249, 115, 22])
-  addCard(148, 52, 44, 34, 'Les 2 équipes', `${bothTeamNumbers.length}`, [139, 92, 246])
-  addSectionTitle('Effectif unique', 102)
+  addSectionTitle('Effectif unique', 38)
   const allPlayed = [...new Set([...playerNumbersByTeam.E1, ...playerNumbersByTeam.E2])].sort((a, b) => a - b)
-  const columns = [48, 98, 148]
-  allPlayed.forEach((number, index) => {
-    const column = index % 3
-    const row = Math.floor(index / 3)
-    const yPosition = 110 + row * 10
-    if (yPosition > 270) return
+  allPlayed.slice(0, 36).forEach((number, index) => {
+    const column = index % 4
+    const row = Math.floor(index / 4)
+    const x = 38 + column * 62
+    const y = 45 + row * 10
     doc.setFillColor(248, 250, 252)
-    doc.roundedRect(columns[column], yPosition, 44, 8, 2, 2, 'F')
+    doc.roundedRect(x, y, 56, 8, 2, 2, 'F')
     doc.setTextColor(...INK)
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(7)
-    doc.text(playerName(number), columns[column] + 3, yPosition + 5)
+    doc.text(playerName(number), x + 3, y + 5)
   })
 
-  // Page 6 — offensive ranking
+  // Page 6 — top goals
   doc.addPage()
-  addHeader('Classement offensif', 'Buteurs et passeurs', 6)
-  addSectionTitle('Top buteurs', 45)
-  const topScorers = [...players].sort((a, b) => (b.goals ?? 0) - (a.goals ?? 0) || a.name.localeCompare(b.name, 'fr-FR')).slice(0, 12)
+  addHeader('Classement offensif', 'Buteurs', 6)
+  addSectionTitle('Top buteurs', 38)
+  const topScorers = [...players].sort((a, b) => (b.goals ?? 0) - (a.goals ?? 0) || a.name.localeCompare(b.name, 'fr-FR')).slice(0, 14)
   topScorers.forEach((player, index) => {
-    const yPosition = 54 + index * 17
+    const y = 45 + index * 10
     doc.setFillColor(index < 3 ? 255 : 248, index < 3 ? 248 : 250, index < 3 ? 225 : 252)
-    doc.roundedRect(48, yPosition, 144, 14, 3, 3, 'F')
-    doc.setTextColor(...GOLD)
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(11)
-    doc.text(`${index + 1}`, 53, yPosition + 9)
+    doc.roundedRect(38, y, 248, 8, 2, 2, 'F')
     doc.setTextColor(...INK)
-    doc.setFontSize(10)
-    doc.text(player.name, 64, yPosition + 9)
-    doc.text(`${player.goals ?? 0} but${(player.goals ?? 0) === 1 ? '' : 's'}`, 188, yPosition + 9, { align: 'right' })
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(8)
+    doc.text(`${index + 1}. ${player.name}`, 42, y + 5)
+    doc.text(`${player.goals ?? 0} but${(player.goals ?? 0) === 1 ? '' : 's'}`, 282, y + 5, { align: 'right' })
   })
 
-  // Page 7 — minutes and team role
+  // Page 7 — minutes
   doc.addPage()
   addHeader('Temps de jeu', 'Classement des minutes', 7)
-  addSectionTitle('Joueurs les plus utilisés', 45)
+  addSectionTitle('Joueurs les plus utilisés', 38)
   const topMinutes = [...players].sort((a, b) => (b.minutes ?? 0) - (a.minutes ?? 0) || a.name.localeCompare(b.name, 'fr-FR')).slice(0, 14)
   topMinutes.forEach((player, index) => {
-    const yPosition = 54 + index * 15
+    const y = 45 + index * 10
     doc.setFillColor(248, 250, 252)
-    doc.roundedRect(48, yPosition, 144, 12, 3, 3, 'F')
+    doc.roundedRect(38, y, 248, 8, 2, 2, 'F')
     doc.setTextColor(...INK)
     doc.setFont('helvetica', 'bold')
-    doc.setFontSize(9)
-    doc.text(`${index + 1}. ${player.name}`, 52, yPosition + 8)
+    doc.setFontSize(8)
+    doc.text(`${index + 1}. ${player.name}`, 42, y + 5)
     doc.setTextColor(...BLUE_LIGHT)
-    doc.text(`${player.minutes ?? 0} min`, 188, yPosition + 8, { align: 'right' })
+    doc.text(`${player.minutes ?? 0} min`, 282, y + 5, { align: 'right' })
   })
 
   // Page 8 — convocations
   doc.addPage()
   addHeader('Convocations', 'Équilibre et participation', 8)
-  addSectionTitle('Equilibre des convocations', 45)
+  addSectionTitle('Équilibre des convocations', 38)
   balance.forEach((item, index) => {
-    const yPosition = 54 + index * 28
-    addCard(48, yPosition, 144, 22, item.label, `${item.count}`, index === 0 ? [16, 185, 129] : index === 1 ? [245, 158, 11] : index === 2 ? [244, 63, 94] : [148, 163, 184])
+    const x = 38 + (index % 2) * 124
+    const y = 45 + Math.floor(index / 2) * 42
+    addCard(x, y, 118, 34, item.label, `${item.count}`)
   })
-  addSectionTitle('Indicateurs collectifs', 172)
-  addCard(48, 180, 44, 34, 'Taux convocation', avgCallUp !== null ? `${avgCallUp}%` : '—', [139, 92, 246])
-  addCard(98, 180, 44, 34, 'Effectif', `${players.length}`, GOLD)
-  addCard(148, 180, 44, 34, 'Minutes', `${sum(players.map((player) => player.minutes)).toLocaleString('fr-FR')}`, [244, 63, 94])
+  addSectionTitle('Indicateurs collectifs', 132)
+  addCard(38, 139, 76, 34, 'Taux convocation', avgCallUp !== null ? `${avgCallUp}%` : '—', [139, 92, 246])
+  addCard(120, 139, 76, 34, 'Effectif', `${players.length}`, GOLD)
+  addCard(202, 139, 76, 34, 'Minutes', `${sum(players.map((player) => player.minutes)).toLocaleString('fr-FR')}`, [244, 63, 94])
 
   // Page 9 — lists
   doc.addPage()
   addHeader('Listes des joueurs', 'Équipes E1 / E2', 9)
   const lists = [
-    { title: 'Équipe 1', numbers: playerNumbersByTeam.E1, x: 48, color: [56, 189, 248] as const },
-    { title: 'Équipe 2', numbers: playerNumbersByTeam.E2, x: 98, color: [249, 115, 22] as const },
-    { title: 'Les 2 équipes', numbers: bothTeamNumbers, x: 148, color: [139, 92, 246] as const },
+    { title: 'Équipe 1', numbers: playerNumbersByTeam.E1, x: 38, color: [56, 189, 248] as const },
+    { title: 'Équipe 2', numbers: playerNumbersByTeam.E2, x: 120, color: [249, 115, 22] as const },
+    { title: 'Les 2 équipes', numbers: bothTeamNumbers, x: 202, color: [139, 92, 246] as const },
   ]
   lists.forEach((list) => {
-    doc.setTextColor(23, 37, 84)
+    doc.setTextColor(...INK)
     doc.setFont('helvetica', 'bold')
-    doc.setFontSize(9)
-    doc.text(`${list.title} · ${list.numbers.length}`, list.x, 48)
+    doc.setFontSize(10)
+    doc.text(`${list.title} · ${list.numbers.length}`, list.x, 42)
     doc.setDrawColor(list.color[0], list.color[1], list.color[2])
     doc.setLineWidth(1)
-    doc.line(list.x, 51, list.x + 44, 51)
-    list.numbers.slice(0, 18).forEach((number, index) => {
-      const yPosition = 57 + index * 10
+    doc.line(list.x, 45, list.x + 76, 45)
+    list.numbers.slice(0, 13).forEach((number, index) => {
+      const y = 52 + index * 10
       doc.setFillColor(248, 250, 252)
-      doc.roundedRect(list.x, yPosition, 44, 8, 2, 2, 'F')
+      doc.roundedRect(list.x, y, 76, 8, 2, 2, 'F')
       doc.setTextColor(...INK)
       doc.setFont('helvetica', 'normal')
-      doc.setFontSize(6)
-      doc.text(doc.splitTextToSize(playerName(number), 38)[0] ?? '', list.x + 3, yPosition + 5)
+      doc.setFontSize(7)
+      doc.text(doc.splitTextToSize(playerName(number), 68)[0] ?? '', list.x + 3, y + 5)
     })
   })
 

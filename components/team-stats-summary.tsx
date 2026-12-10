@@ -5,13 +5,20 @@ import { createPortal } from 'react-dom'
 import { ireStatus, type StatsData } from '@/lib/stats-shared'
 import { countMatchesByCompetitionAndVenue, countPlayersWhoPlayedByTeam, getPlayerNumbersWhoPlayedBothTeams, getPlayerNumbersWhoPlayedByTeam } from '@/lib/team-dynamics'
 import type { TeamMatchResults } from '@/lib/match-results'
+import type { Convocation } from '@/lib/convocations'
 import type { TrainingAttendanceSession } from '@/lib/training-attendance-shared'
 import { isCountedTrainingStatus } from '@/lib/training-attendance-metrics'
 import { Activity, CalendarCheck2, Download, Goal, Handshake, House, Plane, Timer, Users, X } from 'lucide-react'
 
 const sum = (values: (number | null)[]) => values.reduce<number>((acc, v) => acc + (v ?? 0), 0)
 
-export async function exportTeamStatsPdf(stats: StatsData, matchResults: TeamMatchResults, trainingAttendance: TrainingAttendanceSession[]) {
+export async function exportTeamStatsPdf(
+  stats: StatsData,
+  matchResults: TeamMatchResults,
+  trainingAttendance: TrainingAttendanceSession[],
+  convocations: Convocation[],
+  presentCounts: Record<string, number>,
+) {
   const { jsPDF } = await import('jspdf')
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
   const { players } = stats
@@ -32,6 +39,33 @@ export async function exportTeamStatsPdf(stats: StatsData, matchResults: TeamMat
     monthlyTraining.set(key, month)
   }
   const monthlyTrainingRows = [...monthlyTraining.entries()].sort(([a], [b]) => a.localeCompare(b))
+  const dateToKey = (value: string) => {
+    const isoDate = value.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/)
+    if (isoDate) return `${isoDate[1]}-${isoDate[2].padStart(2, '0')}-${isoDate[3].padStart(2, '0')}`
+    const frenchDate = value.match(/^(\d{1,2})[/. -](\d{1,2})[/. -](\d{4})$/)
+    if (frenchDate) return `${frenchDate[3]}-${frenchDate[2].padStart(2, '0')}-${frenchDate[1].padStart(2, '0')}`
+    return null
+  }
+  const saturdayMatches = new Map<string, { e1: number; e2: number; present: number }>()
+  for (const player of convocations) {
+    for (const match of player.matches) {
+      const key = dateToKey(match.date)
+      if (!key) continue
+      const [year, month, day] = key.split('-').map(Number)
+      if (new Date(year, month - 1, day, 12).getDay() !== 6) continue
+      const counts = saturdayMatches.get(key) ?? { e1: 0, e2: 0, present: 0 }
+      if (match.team === 'E1' || match.team === 'E1+E2') counts.e1 += 1
+      if (match.team === 'E2' || match.team === 'E1+E2') counts.e2 += 1
+      if (match.status === 'present') counts.present += 1
+      saturdayMatches.set(key, counts)
+    }
+  }
+  for (const [date, count] of Object.entries(presentCounts)) {
+    const key = dateToKey(date)
+    const match = key ? saturdayMatches.get(key) : undefined
+    if (match) match.present = count
+  }
+  const saturdayMatchRows = [...saturdayMatches.entries()].sort(([a], [b]) => a.localeCompare(b))
   const matchCounts = countMatchesByCompetitionAndVenue([...matchResults.E1, ...matchResults.E2])
   const playersWhoPlayed = countPlayersWhoPlayedByTeam(matchResults.entries)
   const bothTeamNumbers = getPlayerNumbersWhoPlayedBothTeams(matchResults.entries)
@@ -76,7 +110,7 @@ export async function exportTeamStatsPdf(stats: StatsData, matchResults: TeamMat
     doc.setTextColor(...GOLD_LIGHT)
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(8)
-    doc.text(`ES GENECH · U11  ·  ${pageNumber}/9`, 286, 202, { align: 'right' })
+    doc.text(`ES GENECH · U11  ·  ${pageNumber}/10`, 286, 202, { align: 'right' })
   }
 
   const addLogo = (x: number, y: number, size: number) => {
@@ -97,10 +131,10 @@ export async function exportTeamStatsPdf(stats: StatsData, matchResults: TeamMat
     doc.text('ENTENTE SPORTIVE', 52, 153, { align: 'center' })
     doc.setTextColor(255, 255, 255)
     doc.setFontSize(20)
-    doc.text(title, 118, 28)
+    doc.text(title, 118, 22)
     doc.setTextColor(...GOLD_LIGHT)
     doc.setFontSize(11)
-    doc.text(subtitle, 118, 38)
+    doc.text(subtitle, 118, 29)
     doc.setTextColor(255, 255, 255)
     addFooter(pageNumber)
   }
@@ -263,25 +297,45 @@ export async function exportTeamStatsPdf(stats: StatsData, matchResults: TeamMat
     doc.setFontSize(10)
     doc.text('Aucune présence enregistrée pour cette période.', 118, 55)
   } else {
-    monthlyTrainingRows.slice(-12).forEach(([monthKey, month], index) => {
-      const column = index % 2
-      const row = Math.floor(index / 2)
-      const x = 118 + column * 84
-      const y = 45 + row * 23
-      const monthDate = new Date(`${monthKey}-15T12:00:00`)
-      const monthLabel = monthDate.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })
-      doc.setFillColor(255, 255, 255)
-      doc.setDrawColor(...GOLD)
-      doc.roundedRect(x, y, 78, 18, 3, 3, 'FD')
-      doc.setTextColor(...BLUE)
+    const rows = monthlyTrainingRows.slice(-12).map(([monthKey, month]) => ({
+      monthKey,
+      month,
+      rate: Math.round((month.present / month.counted) * 100),
+      label: new Date(`${monthKey}-15T12:00:00`).toLocaleDateString('fr-FR', { month: 'short' }).replace('.', ''),
+    }))
+    const chart = { left: 132, right: 282, top: 53, bottom: 157 }
+    const chartHeight = chart.bottom - chart.top
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(7)
+    for (const tick of [0, 25, 50, 75, 100]) {
+      const y = chart.bottom - (tick / 100) * chartHeight
+      doc.setDrawColor(210, 218, 232)
+      doc.setLineWidth(0.3)
+      doc.line(chart.left, y, chart.right, y)
+      doc.setTextColor(255, 255, 255)
+      doc.text(`${tick}%`, chart.left - 4, y + 1, { align: 'right' })
+    }
+    const slotWidth = (chart.right - chart.left) / rows.length
+    const barWidth = Math.min(9, slotWidth * 0.58)
+    rows.forEach(({ monthKey, month, rate, label }, index) => {
+      const centerX = chart.left + slotWidth * (index + 0.5)
+      const barHeight = (rate / 100) * chartHeight
+      const barX = centerX - barWidth / 2
+      const barY = chart.bottom - barHeight
+      doc.setFillColor(56, 189, 248)
+      doc.roundedRect(barX, barY, barWidth, Math.max(barHeight, 1), 1.2, 1.2, 'F')
+      doc.setTextColor(255, 255, 255)
       doc.setFont('helvetica', 'bold')
-      doc.setFontSize(8)
-      doc.text(monthLabel, x + 4, y + 6)
-      doc.setFontSize(12)
-      doc.text(`${Math.round((month.present / month.counted) * 100)}%`, x + 4, y + 14)
+      doc.setFontSize(7)
+      doc.text(`${rate}%`, centerX, Math.max(chart.top - 2, barY - 3), { align: 'center' })
       doc.setFont('helvetica', 'normal')
       doc.setFontSize(7)
-      doc.text(`${month.present}/${month.counted} · ${month.sessions} séance${month.sessions > 1 ? 's' : ''}`, x + 74, y + 13, { align: 'right' })
+      doc.text(label, centerX, chart.bottom + 7, { align: 'center' })
+      doc.setFontSize(6)
+      doc.text(`${month.sessions} séance${month.sessions > 1 ? 's' : ''}`, centerX, chart.bottom + 13, { align: 'center' })
+      doc.setTextColor(...GOLD_LIGHT)
+      doc.setFontSize(5)
+      doc.text(monthKey.slice(2, 4), centerX, chart.bottom + 18, { align: 'center' })
     })
     doc.setTextColor(255, 255, 255)
     doc.setFont('helvetica', 'normal')
@@ -289,10 +343,81 @@ export async function exportTeamStatsPdf(stats: StatsData, matchResults: TeamMat
     doc.text('Calcul : présents ÷ statuts comptabilisés (P, AJ, AI). Les séances annulées sont exclues.', 118, 190)
   }
 
+  // Page 10 — convocations et présents les samedis
+  doc.addPage()
+  addHeader('Matchs du samedi', 'Convoqués par équipe et présents · sans noms', 10)
+  addSectionTitle('Effectifs par date', 38)
+  if (saturdayMatchRows.length === 0) {
+    doc.setTextColor(255, 255, 255)
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(10)
+    doc.text('Aucune convocation du samedi enregistrée.', 118, 55)
+  } else {
+    const rows = saturdayMatchRows.slice(-12)
+    const chart = { left: 132, right: 282, top: 57, bottom: 157 }
+    const maxValue = Math.max(1, ...rows.flatMap(([, counts]) => [counts.e1, counts.e2, counts.present]))
+    const axisMax = Math.ceil(maxValue / 5) * 5 || 5
+    const chartHeight = chart.bottom - chart.top
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(7)
+    for (let tick = 0; tick <= axisMax; tick += Math.max(1, Math.ceil(axisMax / 4))) {
+      const y = chart.bottom - (tick / axisMax) * chartHeight
+      doc.setDrawColor(210, 218, 232)
+      doc.setLineWidth(0.3)
+      doc.line(chart.left, y, chart.right, y)
+      doc.setTextColor(255, 255, 255)
+      doc.text(`${tick}`, chart.left - 4, y + 1, { align: 'right' })
+    }
+    const legend = [
+      { label: 'Équipe 1 convoqués', color: [56, 189, 248] as const },
+      { label: 'Équipe 2 convoqués', color: [249, 115, 22] as const },
+      { label: 'Présents', color: [16, 185, 129] as const },
+    ]
+    legend.forEach((item, index) => {
+      const x = 132 + index * 53
+      doc.setFillColor(...item.color)
+      doc.rect(x, 43, 4, 3, 'F')
+      doc.setTextColor(255, 255, 255)
+      doc.setFontSize(7)
+      doc.text(item.label, x + 6, 46)
+    })
+    const slotWidth = (chart.right - chart.left) / rows.length
+    const barWidth = Math.min(3.2, slotWidth * 0.19)
+    rows.forEach(([date, counts], index) => {
+      const centerX = chart.left + slotWidth * (index + 0.5)
+      const values = [
+        { value: counts.e1, color: [56, 189, 248] as const },
+        { value: counts.e2, color: [249, 115, 22] as const },
+        { value: counts.present, color: [16, 185, 129] as const },
+      ]
+      values.forEach((item, barIndex) => {
+        const x = centerX + (barIndex - 1) * (barWidth + 0.8) - barWidth / 2
+        const height = (item.value / axisMax) * chartHeight
+        doc.setFillColor(...item.color)
+        doc.rect(x, chart.bottom - height, barWidth, Math.max(height, 0.5), 'F')
+      })
+      const [, month, day] = date.split('-')
+      const labelX = centerX
+      doc.setTextColor(255, 255, 255)
+      doc.setFontSize(6)
+      doc.text(`${day}/${month}`, labelX, chart.bottom + 7, { align: 'center' })
+    })
+    doc.setTextColor(...GOLD_LIGHT)
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(7)
+    doc.text('Comparaison des joueurs affectés à chaque équipe et des présents au match. Affichage des 12 derniers samedis.', 118, 184)
+  }
+
   doc.save('bilan-statistiques-es-genech-u11.pdf')
 }
 
-export function TeamStatsSummary({ stats, matchResults, trainingAttendance }: { stats: StatsData; matchResults: TeamMatchResults; trainingAttendance: TrainingAttendanceSession[] }) {
+export function TeamStatsSummary({ stats, matchResults, trainingAttendance, convocations, presentCounts }: {
+  stats: StatsData
+  matchResults: TeamMatchResults
+  trainingAttendance: TrainingAttendanceSession[]
+  convocations: Convocation[]
+  presentCounts: Record<string, number>
+}) {
   const { players } = stats
   const matchCounts = countMatchesByCompetitionAndVenue([...matchResults.E1, ...matchResults.E2])
   const playersWhoPlayed = countPlayersWhoPlayedByTeam(matchResults.entries)
@@ -397,7 +522,7 @@ export function TeamStatsSummary({ stats, matchResults, trainingAttendance }: { 
         </div>
         <button
           type="button"
-          onClick={() => void exportTeamStatsPdf(stats, matchResults, trainingAttendance)}
+          onClick={() => void exportTeamStatsPdf(stats, matchResults, trainingAttendance, convocations, presentCounts)}
           className="mt-3 inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-amber-300/50 bg-amber-300 px-3 text-xs font-black text-[#172554] shadow-md transition hover:bg-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
         >
           <Download aria-hidden="true" className="size-4" />

@@ -368,7 +368,7 @@ export async function exportTeamStatsPdf(
       doc.setTextColor(255, 255, 255)
       doc.text(`${tick}`, chart.left - 4, y + 1, { align: 'right' })
     }
-    const legend = [
+    const legend: { label: string; color: readonly [number, number, number] }[] = [
       { label: 'Équipe 1 convoqués', color: [56, 189, 248] as const },
       { label: 'Équipe 2 convoqués', color: [249, 115, 22] as const },
       { label: 'Présents', color: [16, 185, 129] as const },
@@ -385,7 +385,7 @@ export async function exportTeamStatsPdf(
     const barWidth = Math.min(3.2, slotWidth * 0.19)
     rows.forEach(([date, counts], index) => {
       const centerX = chart.left + slotWidth * (index + 0.5)
-      const values = [
+      const values: { value: number; color: readonly [number, number, number] }[] = [
         { value: counts.e1, color: [56, 189, 248] as const },
         { value: counts.e2, color: [249, 115, 22] as const },
         { value: counts.present, color: [16, 185, 129] as const },

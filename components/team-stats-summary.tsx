@@ -54,13 +54,10 @@ export async function exportTeamStatsPdf(stats: StatsData, matchResults: TeamMat
   }
 
   const addFooter = (pageNumber: number) => {
-    doc.setFillColor(...GOLD)
-    doc.rect(0, 200, 297, 10, 'F')
-    doc.setTextColor(...BLUE)
+    doc.setTextColor(...GOLD_LIGHT)
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(8)
-    doc.text('ES GENECH · U11', 38, 206)
-    doc.text(`Saison 2026-2027  ·  ${pageNumber}/8`, 286, 206, { align: 'right' })
+    doc.text(`ES GENECH · U11  ·  ${pageNumber}/8`, 286, 202, { align: 'right' })
   }
 
   const addLogo = (x: number, y: number, size: number) => {
@@ -69,26 +66,28 @@ export async function exportTeamStatsPdf(stats: StatsData, matchResults: TeamMat
 
   const addHeader = (title: string, subtitle: string, pageNumber: number) => {
     doc.setFillColor(...GOLD)
-    doc.rect(0, 0, 30, 210, 'F')
+    doc.rect(0, 0, 104, 210, 'F')
     doc.setFillColor(...BLUE)
-    doc.rect(30, 0, 267, 30, 'F')
-    addLogo(4, 7, 22)
+    doc.rect(104, 0, 193, 210, 'F')
+    addLogo(18, 58, 68)
     doc.setTextColor(...GOLD_LIGHT)
     doc.setFont('helvetica', 'bold')
+    doc.setFontSize(12)
+    doc.text('ES GENECH', 52, 145, { align: 'center' })
     doc.setFontSize(9)
-    doc.text('ES GENECH', 15, 170, { align: 'center', angle: 90 })
+    doc.text('ENTENTE SPORTIVE', 52, 153, { align: 'center' })
     doc.setTextColor(255, 255, 255)
-    doc.setFontSize(18)
-    doc.text(title, 40, 14)
+    doc.setFontSize(20)
+    doc.text(title, 118, 28)
     doc.setTextColor(...GOLD_LIGHT)
-    doc.setFontSize(9)
-    doc.text(subtitle, 40, 22)
-    doc.setTextColor(...BLUE)
+    doc.setFontSize(11)
+    doc.text(subtitle, 118, 38)
+    doc.setTextColor(255, 255, 255)
     addFooter(pageNumber)
   }
 
   const addCard = (x: number, y: number, w: number, h: number, label: string, value: string, accent: readonly [number, number, number] = GOLD) => {
-    doc.setFillColor(248, 250, 252)
+    doc.setFillColor(255, 255, 255)
     doc.setDrawColor(...accent)
     doc.setLineWidth(0.8)
     doc.roundedRect(x, y, w, h, 4, 4, 'FD')
@@ -101,13 +100,13 @@ export async function exportTeamStatsPdf(stats: StatsData, matchResults: TeamMat
   }
 
   const addSectionTitle = (title: string, y: number) => {
-    doc.setTextColor(...BLUE)
+    doc.setTextColor(...GOLD_LIGHT)
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(13)
-    doc.text(title, 38, y)
-    doc.setDrawColor(...GOLD)
+    doc.text(title, 118, y)
+    doc.setDrawColor(...GOLD_LIGHT)
     doc.setLineWidth(1)
-    doc.line(38, y + 3, 286, y + 3)
+    doc.line(118, y + 3, 286, y + 3)
   }
 
   const playerName = (number: number) => {
@@ -146,16 +145,16 @@ export async function exportTeamStatsPdf(stats: StatsData, matchResults: TeamMat
   doc.addPage()
   addHeader('Bilan collectif', 'Vue d’ensemble', 2)
   addSectionTitle('Statistiques générales', 38)
-  addCard(38, 45, 76, 31, 'Présence entraînement', stats.teamTrainingRate !== null ? `${stats.teamTrainingRate}%` : '—', [56, 189, 248])
-  addCard(120, 45, 76, 31, 'Taux convocation', avgCallUp !== null ? `${avgCallUp}%` : '—', [139, 92, 246])
-  addCard(202, 45, 76, 31, 'Effectif', `${players.length}`, GOLD)
-  addCard(38, 82, 76, 31, 'Buts', sum(players.map((player) => player.goals)).toLocaleString('fr-FR'), GOLD)
-  addCard(120, 82, 76, 31, 'Passes décisives', sum(players.map((player) => player.assists)).toLocaleString('fr-FR'), [16, 185, 129])
-  addCard(202, 82, 76, 31, 'Minutes', sum(players.map((player) => player.minutes)).toLocaleString('fr-FR'), [244, 63, 94])
+  addCard(118, 45, 50, 31, 'Présence entraînement', stats.teamTrainingRate !== null ? `${stats.teamTrainingRate}%` : '—', [56, 189, 248])
+  addCard(174, 45, 50, 31, 'Taux convocation', avgCallUp !== null ? `${avgCallUp}%` : '—', [139, 92, 246])
+  addCard(230, 45, 50, 31, 'Effectif', `${players.length}`, GOLD)
+  addCard(118, 82, 50, 31, 'Buts', sum(players.map((player) => player.goals)).toLocaleString('fr-FR'), GOLD)
+  addCard(174, 82, 50, 31, 'Passes décisives', sum(players.map((player) => player.assists)).toLocaleString('fr-FR'), [16, 185, 129])
+  addCard(230, 82, 50, 31, 'Minutes', sum(players.map((player) => player.minutes)).toLocaleString('fr-FR'), [244, 63, 94])
   addSectionTitle('Joueurs ayant joué', 124)
-  addCard(38, 131, 76, 31, 'Équipe 1', `${playersWhoPlayed.E1}`, [56, 189, 248])
-  addCard(120, 131, 76, 31, 'Équipe 2', `${playersWhoPlayed.E2}`, [249, 115, 22])
-  addCard(202, 131, 76, 31, 'Les 2 équipes', `${bothTeamNumbers.length}`, [139, 92, 246])
+  addCard(118, 131, 50, 31, 'Équipe 1', `${playersWhoPlayed.E1}`, [56, 189, 248])
+  addCard(174, 131, 50, 31, 'Équipe 2', `${playersWhoPlayed.E2}`, [249, 115, 22])
+  addCard(230, 131, 50, 31, 'Les 2 équipes', `${bothTeamNumbers.length}`, [139, 92, 246])
 
   // Page 3 — team results
   doc.addPage()
@@ -163,15 +162,15 @@ export async function exportTeamStatsPdf(stats: StatsData, matchResults: TeamMat
   const e1 = teamResults('E1')
   const e2 = teamResults('E2')
   addSectionTitle('Équipe 1', 38)
-  addCard(38, 45, 44, 30, 'Matchs', `${e1.matches.length}`)
-  addCard(88, 45, 44, 30, 'Victoires', `${e1.wins}`, [16, 185, 129])
-  addCard(138, 45, 44, 30, 'Buts', `${e1.goalsFor}`, GOLD)
-  addCard(188, 45, 44, 30, 'Défaites', `${e1.losses}`, [244, 63, 94])
+  addCard(118, 45, 38, 30, 'Matchs', `${e1.matches.length}`)
+  addCard(162, 45, 38, 30, 'Victoires', `${e1.wins}`, [16, 185, 129])
+  addCard(206, 45, 38, 30, 'Buts', `${e1.goalsFor}`, GOLD)
+  addCard(250, 45, 38, 30, 'Défaites', `${e1.losses}`, [244, 63, 94])
   addSectionTitle('Équipe 2', 92)
-  addCard(38, 99, 44, 30, 'Matchs', `${e2.matches.length}`)
-  addCard(88, 99, 44, 30, 'Victoires', `${e2.wins}`, [16, 185, 129])
-  addCard(138, 99, 44, 30, 'Buts', `${e2.goalsFor}`, GOLD)
-  addCard(188, 99, 44, 30, 'Défaites', `${e2.losses}`, [244, 63, 94])
+  addCard(118, 99, 38, 30, 'Matchs', `${e2.matches.length}`)
+  addCard(162, 99, 38, 30, 'Victoires', `${e2.wins}`, [16, 185, 129])
+  addCard(206, 99, 38, 30, 'Buts', `${e2.goalsFor}`, GOLD)
+  addCard(250, 99, 38, 30, 'Défaites', `${e2.losses}`, [244, 63, 94])
 
   // Page 4 — match history
   doc.addPage()
@@ -180,24 +179,24 @@ export async function exportTeamStatsPdf(stats: StatsData, matchResults: TeamMat
   let resultY = 45
   for (const match of [...e1.matches].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5)) {
     doc.setFillColor(248, 250, 252)
-    doc.roundedRect(38, resultY, 118, 14, 3, 3, 'F')
+    doc.roundedRect(118, resultY, 168, 14, 3, 3, 'F')
     doc.setTextColor(...INK)
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(8)
-    doc.text(`${match.date} · ${match.opponent ?? 'Adversaire'}`, 42, resultY + 9)
-    doc.text(`${match.goalsFor} - ${match.goalsAgainst}`, 151, resultY + 9, { align: 'right' })
+    doc.text(`${match.date} · ${match.opponent ?? 'Adversaire'}`, 122, resultY + 9)
+    doc.text(`${match.goalsFor} - ${match.goalsAgainst}`, 281, resultY + 9, { align: 'right' })
     resultY += 17
   }
   addSectionTitle('Équipe 2', 132)
   resultY = 139
   for (const match of [...e2.matches].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3)) {
     doc.setFillColor(248, 250, 252)
-    doc.roundedRect(38, resultY, 118, 14, 3, 3, 'F')
+    doc.roundedRect(118, resultY, 168, 14, 3, 3, 'F')
     doc.setTextColor(...INK)
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(8)
-    doc.text(`${match.date} · ${match.opponent ?? 'Adversaire'}`, 42, resultY + 9)
-    doc.text(`${match.goalsFor} - ${match.goalsAgainst}`, 151, resultY + 9, { align: 'right' })
+    doc.text(`${match.date} · ${match.opponent ?? 'Adversaire'}`, 122, resultY + 9)
+    doc.text(`${match.goalsFor} - ${match.goalsAgainst}`, 281, resultY + 9, { align: 'right' })
     resultY += 17
   }
 
@@ -209,10 +208,10 @@ export async function exportTeamStatsPdf(stats: StatsData, matchResults: TeamMat
   allPlayed.slice(0, 36).forEach((number, index) => {
     const column = index % 4
     const row = Math.floor(index / 4)
-    const x = 38 + column * 62
+    const x = 118 + column * 42
     const y = 45 + row * 10
     doc.setFillColor(248, 250, 252)
-    doc.roundedRect(x, y, 56, 8, 2, 2, 'F')
+    doc.roundedRect(x, y, 38, 8, 2, 2, 'F')
     doc.setTextColor(...INK)
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(7)
@@ -227,13 +226,13 @@ export async function exportTeamStatsPdf(stats: StatsData, matchResults: TeamMat
   topMinutes.forEach((player, index) => {
     const y = 45 + index * 10
     doc.setFillColor(248, 250, 252)
-    doc.roundedRect(38, y, 248, 8, 2, 2, 'F')
+    doc.roundedRect(118, y, 168, 8, 2, 2, 'F')
     doc.setTextColor(...INK)
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(8)
-    doc.text(`${index + 1}. ${player.name}`, 42, y + 5)
+    doc.text(`${index + 1}. ${player.name}`, 122, y + 5)
     doc.setTextColor(...BLUE_LIGHT)
-    doc.text(`${player.minutes ?? 0} min`, 282, y + 5, { align: 'right' })
+    doc.text(`${player.minutes ?? 0} min`, 281, y + 5, { align: 'right' })
   })
 
   // Page 7 — convocations
@@ -241,22 +240,22 @@ export async function exportTeamStatsPdf(stats: StatsData, matchResults: TeamMat
   addHeader('Convocations', 'Équilibre et participation', 7)
   addSectionTitle('Équilibre des convocations', 38)
   balance.forEach((item, index) => {
-    const x = 38 + (index % 2) * 124
+    const x = 118 + (index % 2) * 82
     const y = 45 + Math.floor(index / 2) * 42
-    addCard(x, y, 118, 34, item.label, `${item.count}`)
+    addCard(x, y, 76, 34, item.label, `${item.count}`)
   })
   addSectionTitle('Indicateurs collectifs', 132)
-  addCard(38, 139, 76, 34, 'Taux convocation', avgCallUp !== null ? `${avgCallUp}%` : '—', [139, 92, 246])
-  addCard(120, 139, 76, 34, 'Effectif', `${players.length}`, GOLD)
-  addCard(202, 139, 76, 34, 'Minutes', `${sum(players.map((player) => player.minutes)).toLocaleString('fr-FR')}`, [244, 63, 94])
+  addCard(118, 139, 50, 34, 'Taux convocation', avgCallUp !== null ? `${avgCallUp}%` : '—', [139, 92, 246])
+  addCard(174, 139, 50, 34, 'Effectif', `${players.length}`, GOLD)
+  addCard(230, 139, 50, 34, 'Minutes', `${sum(players.map((player) => player.minutes)).toLocaleString('fr-FR')}`, [244, 63, 94])
 
   // Page 8 — lists
   doc.addPage()
   addHeader('Listes des joueurs', 'Équipes E1 / E2', 8)
   const lists = [
-    { title: 'Équipe 1', numbers: playerNumbersByTeam.E1, x: 38, color: [56, 189, 248] as const },
-    { title: 'Équipe 2', numbers: playerNumbersByTeam.E2, x: 120, color: [249, 115, 22] as const },
-    { title: 'Les 2 équipes', numbers: bothTeamNumbers, x: 202, color: [139, 92, 246] as const },
+    { title: 'Équipe 1', numbers: playerNumbersByTeam.E1, x: 118, color: [56, 189, 248] as const },
+    { title: 'Équipe 2', numbers: playerNumbersByTeam.E2, x: 174, color: [249, 115, 22] as const },
+    { title: 'Les 2 équipes', numbers: bothTeamNumbers, x: 230, color: [139, 92, 246] as const },
   ]
   lists.forEach((list) => {
     doc.setTextColor(...INK)

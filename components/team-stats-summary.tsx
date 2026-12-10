@@ -60,7 +60,7 @@ export async function exportTeamStatsPdf(stats: StatsData, matchResults: TeamMat
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(8)
     doc.text('ES GENECH · U11', 38, 206)
-    doc.text(`Saison 2026-2027  ·  ${pageNumber}/9`, 286, 206, { align: 'right' })
+    doc.text(`Saison 2026-2027  ·  ${pageNumber}/8`, 286, 206, { align: 'right' })
   }
 
   const addLogo = (x: number, y: number, size: number) => {
@@ -219,25 +219,9 @@ export async function exportTeamStatsPdf(stats: StatsData, matchResults: TeamMat
     doc.text(playerName(number), x + 3, y + 5)
   })
 
-  // Page 6 — top goals
+  // Page 6 — minutes
   doc.addPage()
-  addHeader('Classement offensif', 'Buteurs', 6)
-  addSectionTitle('Top buteurs', 38)
-  const topScorers = [...players].sort((a, b) => (b.goals ?? 0) - (a.goals ?? 0) || a.name.localeCompare(b.name, 'fr-FR')).slice(0, 14)
-  topScorers.forEach((player, index) => {
-    const y = 45 + index * 10
-    doc.setFillColor(index < 3 ? 255 : 248, index < 3 ? 248 : 250, index < 3 ? 225 : 252)
-    doc.roundedRect(38, y, 248, 8, 2, 2, 'F')
-    doc.setTextColor(...INK)
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(8)
-    doc.text(`${index + 1}. ${player.name}`, 42, y + 5)
-    doc.text(`${player.goals ?? 0} but${(player.goals ?? 0) === 1 ? '' : 's'}`, 282, y + 5, { align: 'right' })
-  })
-
-  // Page 7 — minutes
-  doc.addPage()
-  addHeader('Temps de jeu', 'Classement des minutes', 7)
+  addHeader('Temps de jeu', 'Classement des minutes', 6)
   addSectionTitle('Joueurs les plus utilisés', 38)
   const topMinutes = [...players].sort((a, b) => (b.minutes ?? 0) - (a.minutes ?? 0) || a.name.localeCompare(b.name, 'fr-FR')).slice(0, 14)
   topMinutes.forEach((player, index) => {
@@ -252,9 +236,9 @@ export async function exportTeamStatsPdf(stats: StatsData, matchResults: TeamMat
     doc.text(`${player.minutes ?? 0} min`, 282, y + 5, { align: 'right' })
   })
 
-  // Page 8 — convocations
+  // Page 7 — convocations
   doc.addPage()
-  addHeader('Convocations', 'Équilibre et participation', 8)
+  addHeader('Convocations', 'Équilibre et participation', 7)
   addSectionTitle('Équilibre des convocations', 38)
   balance.forEach((item, index) => {
     const x = 38 + (index % 2) * 124
@@ -266,9 +250,9 @@ export async function exportTeamStatsPdf(stats: StatsData, matchResults: TeamMat
   addCard(120, 139, 76, 34, 'Effectif', `${players.length}`, GOLD)
   addCard(202, 139, 76, 34, 'Minutes', `${sum(players.map((player) => player.minutes)).toLocaleString('fr-FR')}`, [244, 63, 94])
 
-  // Page 9 — lists
+  // Page 8 — lists
   doc.addPage()
-  addHeader('Listes des joueurs', 'Équipes E1 / E2', 9)
+  addHeader('Listes des joueurs', 'Équipes E1 / E2', 8)
   const lists = [
     { title: 'Équipe 1', numbers: playerNumbersByTeam.E1, x: 38, color: [56, 189, 248] as const },
     { title: 'Équipe 2', numbers: playerNumbersByTeam.E2, x: 120, color: [249, 115, 22] as const },

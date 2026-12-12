@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useMemo, useState } from 'react'
-import { TrendingUp, CheckCircle2, AlertCircle } from 'lucide-react'
+import { TrendingUp, CheckCircle2, AlertCircle, CalendarRange, AlertTriangle } from 'lucide-react'
 import type { TrainingAttendanceSession } from '@/lib/training-attendance-shared'
 import { calculateTrainingAttendanceRate, isCountedTrainingStatus } from '@/lib/training-attendance-metrics'
 
@@ -89,6 +89,40 @@ export function TrainingEvolutionChart({
   const totalCounted = lastPoint?.cumulatedCounted ?? 0
   const totalPresents = lastPoint?.cumulatedPresents ?? 0
   const currentRate = lastPoint?.rate ?? 0
+
+  const monthlySummary = useMemo(() => {
+    const summary = new Map<string, { monthLabel: string; present: number; absence: number; total: number }>()
+    for (const session of chronologicalData) {
+      if (!session.status) continue
+      const [year, month] = session.date.split('-')
+      if (!year || !month) continue
+      const key = `${year}-${month}`
+      const monthLabel = new Date(Number(year), Number(month) - 1, 1).toLocaleDateString('fr-FR', {
+        month: 'long',
+        year: 'numeric',
+      })
+      const current = summary.get(key) ?? { monthLabel, present: 0, absence: 0, total: 0 }
+      current.total += 1
+      if (session.status === 'P') current.present += 1
+      if (['AJ', 'AI'].includes(session.status)) current.absence += 1
+      summary.set(key, current)
+    }
+    return [...summary.entries()]
+      .sort(([a], [b]) => b.localeCompare(a))
+      .map(([, value]) => value)
+  }, [chronologicalData])
+
+  const repeatedAbsences = useMemo(() => {
+    const recentCountedSessions = chronologicalData
+      .filter((point) => point.status)
+      .slice(-6)
+    const absenceCount = recentCountedSessions.filter((point) => ['AJ', 'AI'].includes(point.status)).length
+    return {
+      absenceCount,
+      sessionCount: recentCountedSessions.length,
+      repeated: recentCountedSessions.length >= 3 && absenceCount >= 3,
+    }
+  }, [chronologicalData])
 
   // Dimensions SVG
   const width = 360
@@ -334,6 +368,38 @@ export function TrainingEvolutionChart({
           <div className="flex items-center gap-1 font-mono text-xs font-black">
             <span className="text-slate-600 dark:text-slate-300">Taux cumulé :</span>
             <span className="text-[#172554] dark:text-amber-300 text-sm">{activePoint.rate}%</span>
+          </div>
+        </div>
+      )}
+
+      {repeatedAbsences.repeated && (
+        <div className="flex items-start gap-2 rounded-xl border border-rose-300/70 bg-rose-50 px-3 py-2.5 text-xs text-rose-900 dark:border-rose-400/40 dark:bg-rose-950/40 dark:text-rose-200">
+          <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <p className="font-bold">
+            Absences répétées détectées : {repeatedAbsences.absenceCount} absence{repeatedAbsences.absenceCount > 1 ? 's' : ''} sur les {repeatedAbsences.sessionCount} dernières séances.
+          </p>
+        </div>
+      )}
+
+      {monthlySummary.length > 0 && (
+        <div className="rounded-xl border border-slate-300 bg-slate-50 p-3 dark:border-slate-700 dark:bg-[#071126]">
+          <div className="mb-2 flex items-center gap-2">
+            <CalendarRange aria-hidden="true" className="size-4 text-[#172554] dark:text-amber-300" />
+            <h5 className="text-xs font-black text-[#172554] dark:text-amber-200">Historique mensuel</h5>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {monthlySummary.slice(0, 6).map((month) => {
+              const monthRate = month.total > 0 ? Math.round((month.present / month.total) * 100) : 0
+              return (
+                <div key={month.monthLabel} className="rounded-lg border border-slate-200 bg-white px-2.5 py-2 shadow-sm dark:border-slate-700 dark:bg-[#132347]">
+                  <p className="truncate text-[10px] font-black capitalize text-slate-700 dark:text-slate-200">{month.monthLabel}</p>
+                  <p className="mt-1 font-mono text-lg font-black text-[#172554] dark:text-amber-300">{monthRate}%</p>
+                  <p className="text-[9px] font-bold text-slate-500 dark:text-slate-400">
+                    {month.present} P · {month.absence} A · {month.total} séances
+                  </p>
+                </div>
+              )
+            })}
           </div>
         </div>
       )}

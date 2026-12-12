@@ -73,6 +73,21 @@ export function calculateTrainingAttendanceRate(presents: number, countedSession
   return Math.round((presents / countedSessions) * 100)
 }
 
+export function detectRepeatedTrainingAbsences(
+  statuses: Array<string | undefined>,
+  limit = 6,
+): { absenceCount: number; sessionCount: number; repeated: boolean } {
+  const recentStatuses = statuses
+    .filter((status): status is string => Boolean(status))
+    .slice(-limit)
+  const absenceCount = recentStatuses.filter((status) => status === 'AJ' || status === 'AI').length
+  return {
+    absenceCount,
+    sessionCount: recentStatuses.length,
+    repeated: recentStatuses.length >= 3 && absenceCount >= 3,
+  }
+}
+
 export function getTrainingAttendanceCounts(
   sessions: TrainingAttendanceSession[],
   playerNumber: number,

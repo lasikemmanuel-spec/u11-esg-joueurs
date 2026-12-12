@@ -1305,6 +1305,8 @@ export function TeamPlanning({
                                 })}
                                 aria-label={`Voir les ${attendance.present} joueurs présents à l’entraînement du ${formatDate(event.date)}`}
                                 title="Voir la liste des joueurs présents"
+                                aria-haspopup="dialog"
+                                aria-expanded={attendanceToView?.date === event.date}
                                 className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-800 transition hover:bg-emerald-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-emerald-200"
                               >
                                 <UsersRound aria-hidden="true" className="size-3" />
@@ -1593,6 +1595,8 @@ export function TeamPlanning({
                           })}
                           aria-label={`Voir les ${attendance.present} joueurs présents à l’entraînement du ${formatDate(event.date)}`}
                           title="Voir la liste des joueurs présents"
+                                          aria-haspopup="dialog"
+                                          aria-expanded={attendanceToView?.date === event.date}
                           className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800 transition hover:bg-emerald-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-emerald-200 md:text-xs"
                         >
                           <UsersRound aria-hidden="true" className="size-3 md:size-3.5" />
@@ -1722,6 +1726,8 @@ export function TeamPlanning({
                             })}
                             aria-label={`Voir les ${attendance.present} joueurs présents à l’entraînement du ${formatDate(event.date)}`}
                             title="Voir la liste des joueurs présents"
+                            aria-haspopup="dialog"
+                            aria-expanded={attendanceToView?.date === event.date}
                             className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800 transition hover:bg-emerald-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-emerald-200 md:text-xs"
                           >
                             <UsersRound aria-hidden="true" className="size-3 md:size-3.5" />
@@ -1794,7 +1800,7 @@ export function TeamPlanning({
 
       {attendanceToView && typeof document !== 'undefined' && createPortal(
         <div
-          className="fixed inset-0 z-[130] flex items-center justify-center bg-[#08132f]/65 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[130] flex items-end justify-center bg-[#08132f]/65 p-0 backdrop-blur-sm sm:items-center sm:p-4"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) setAttendanceToView(null)
           }}
@@ -1803,7 +1809,7 @@ export function TeamPlanning({
             role="dialog"
             aria-modal="true"
             aria-labelledby="training-attendance-details-title"
-            className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-[#d4af37]/60 bg-card shadow-2xl sm:rounded-3xl"
+            className="flex max-h-[82dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl border-x border-t border-[#d4af37]/60 bg-card shadow-2xl sm:max-h-[90dvh] sm:rounded-3xl sm:border"
           >
             <header className="flex shrink-0 items-center justify-between gap-3 bg-gradient-to-r from-[#172554] via-[#1e3a8a] to-[#172554] px-4 py-3 text-white">
               <div className="flex min-w-0 items-center gap-2.5">

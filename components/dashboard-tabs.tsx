@@ -139,6 +139,7 @@ export function DashboardTabs({
   const [callupFocus, setCallupFocus] = useState<{ date: string; requestId: number } | null>(null)
   const [activeMatchTeam, setActiveMatchTeam] = useState<'E1' | 'E2' | null>(null)
   const [matchCalendarLoaded, setMatchCalendarLoaded] = useState(false)
+  const [rosterFocusNumber, setRosterFocusNumber] = useState<number | null>(null)
   const matchCalendarRef = useRef<HTMLDivElement | null>(null)
   const [liveMatches, setLiveMatches] = useState<ActiveLiveMatch[]>([])
   const [liveMatchToOpen, setLiveMatchToOpen] = useState<MatchSheetEntry | null>(null)
@@ -573,7 +574,18 @@ export function DashboardTabs({
             </nav>
             {statsSection === 'players' && (
               <div className="flex flex-col gap-4">
-                <TeamStatsSummary stats={{ players, teamTrainingRate }} matchResults={matchResults} trainingAttendance={trainingAttendance} convocations={convocations} presentCounts={presentCounts} />
+                <TeamStatsSummary
+                  stats={{ players, teamTrainingRate }}
+                  matchResults={matchResults}
+                  trainingAttendance={trainingAttendance}
+                  convocations={convocations}
+                  presentCounts={presentCounts}
+                  rosterPlayers={rosterPlayers}
+                  onOpenPlayer={(playerNumber) => {
+                    setActiveTab('roster')
+                    setRosterFocusNumber(playerNumber)
+                  }}
+                />
                 <PlayerStats players={players} />
               </div>
             )}
@@ -689,6 +701,7 @@ export function DashboardTabs({
             matchResults={matchResults}
             trainingAttendance={trainingAttendance}
             canManageChallenges={educatorIdentity?.role === 'admin' || educatorIdentity?.role === 'educator'}
+            initialSelectedNumber={rosterFocusNumber}
           />
         )}
         {activeTab === 'educator' && (

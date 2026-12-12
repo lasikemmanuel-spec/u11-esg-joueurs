@@ -2,12 +2,33 @@ import { describe, expect, it } from 'vitest'
 import {
   calculateTrainingAttendanceRate,
   detectRepeatedTrainingAbsences,
+  getPlayersWithRepeatedTrainingAbsences,
   getTrainingSessionAttendanceDetails,
   getTrainingAttendanceCounts,
 } from '@/lib/training-attendance-metrics'
 import type { TrainingAttendanceSession } from '@/lib/training-attendance-shared'
 
 describe('training attendance metrics', () => {
+  it('lists players with repeated absences in recent sessions', () => {
+    const player = { number: 7, firstName: 'Lucas', lastName: 'Martin', position: null, transferStatus: null }
+    const sessions: TrainingAttendanceSession[] = [
+      { date: '2026-12-01', playerStatuses: { 7: 'AJ' } },
+      { date: '2026-12-03', playerStatuses: { 7: 'AI' } },
+      { date: '2026-12-05', playerStatuses: { 7: 'AJ' } },
+      { date: '2026-12-08', playerStatuses: { 7: 'P' } },
+      { date: '2026-12-10', playerStatuses: { 7: 'AI' } },
+    ]
+
+    expect(getPlayersWithRepeatedTrainingAbsences(sessions, [player], 6)).toEqual([
+      expect.objectContaining({
+        player,
+        absenceCount: 4,
+        sessionCount: 5,
+        repeated: true,
+      }),
+    ])
+  })
+
   it('detects repeated absences across recent sessions', () => {
     expect(detectRepeatedTrainingAbsences(['P', 'AJ', 'AI', 'P', 'AJ', 'AI'])).toEqual({
       absenceCount: 4,

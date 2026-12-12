@@ -88,6 +88,33 @@ export function detectRepeatedTrainingAbsences(
   }
 }
 
+export function getPlayersWithRepeatedTrainingAbsences(
+  sessions: TrainingAttendanceSession[],
+  players: PublicPlayer[],
+  limit = 6,
+) {
+  const today = new Date()
+  today.setMinutes(today.getMinutes() - today.getTimezoneOffset())
+  const todayKey = today.toISOString().slice(0, 10)
+
+  const chronologicalSessions = sessions
+    .filter((session) => !session.cancellation && session.date <= todayKey)
+    .sort((a, b) => a.date.localeCompare(b.date))
+
+  return players.flatMap((player) => {
+    const statuses = chronologicalSessions.map((session) =>
+      session.playerStatuses[player.number]?.trim() ?? '',
+    )
+    const result = detectRepeatedTrainingAbsences(statuses, limit)
+    if (!result.repeated) return []
+    return [{ player, ...result }]
+  }).sort((a, b) =>
+    b.absenceCount - a.absenceCount ||
+    a.player.firstName.localeCompare(b.player.firstName, 'fr-FR') ||
+    a.player.lastName.localeCompare(b.player.lastName, 'fr-FR'),
+  )
+}
+
 export function getTrainingAttendanceCounts(
   sessions: TrainingAttendanceSession[],
   playerNumber: number,

@@ -46,6 +46,14 @@ export type TournamentMatchProgress = TournamentMatch & {
 
 export type TournamentDashboardData = {
   tournaments: Array<Tournament & { matches: TournamentMatchProgress[]; playerTotals: TournamentPlayerTotal[] }>
+  agendaTournaments: Array<{
+    id: string
+    title: string
+    team: 'E1' | 'E2' | 'both'
+    date: string
+    endDate: string
+    tournamentFormat: 'futsal' | 'football8' | ''
+  }>
   availableMatches: Array<{
     date: string
     team: 'E1' | 'E2'

@@ -5,6 +5,7 @@ import { getMatchLineups } from '@/lib/match-lineups'
 import { getMatchResults } from '@/lib/match-results'
 import { calculateLiveMatchSummary } from '@/lib/live-match-shared'
 import { getSavedLiveMatches } from '@/lib/live-match-store'
+import { getTeamPlanningEvents } from '@/lib/team-planning'
 import {
   addTournamentMatches,
   createTournament,
@@ -67,10 +68,11 @@ function isMatchReference(value: unknown): value is Omit<TournamentMatch, 'tourn
 }
 
 async function getDashboard() {
-  const [tournaments, results, sessions] = await Promise.all([
+  const [tournaments, results, sessions, planningEvents] = await Promise.all([
     getTournaments(),
     getMatchResults(),
     getSavedLiveMatches({ cacheForSeconds: 0 }),
+    getTeamPlanningEvents(),
   ])
   const lineups = await getMatchLineups(results.entries, { cacheForSeconds: 0 })
   const entryByKey = new Map(results.entries.map((entry) => [
@@ -80,6 +82,23 @@ async function getDashboard() {
   const lineupByKey = new Map(lineups.map((lineup) => [tournamentMatchKey(lineup), lineup]))
   const sessionByKey = new Map(sessions.map((session) => [tournamentMatchKey(session), session]))
   const linkedKeys = new Set(tournaments.flatMap((tournament) => tournament.matches.map(tournamentMatchKey)))
+  const agendaTournaments = planningEvents
+    .filter((event) => event.type === 'tournament' && (event.team === 'E1' || event.team === 'E2' || event.team === 'both'))
+    .filter((event) => {
+      const eventTeams = event.team === 'both' ? ['E1', 'E2'] : [event.team]
+      return !eventTeams.every((team) => tournaments.some((tournament) =>
+        tournament.team === team && tournament.startDate === event.date &&
+        tournament.endDate === event.endDate && tournament.name.toLocaleLowerCase('fr-FR') === event.title.toLocaleLowerCase('fr-FR'),
+      ))
+    })
+    .map((event) => ({
+      id: event.id,
+      title: event.title,
+      team: event.team as 'E1' | 'E2' | 'both',
+      date: event.date,
+      endDate: event.endDate,
+      tournamentFormat: event.tournamentFormat,
+    }))
   const availableMatches = results.entries
     .filter((entry) => entry.date && entry.resultLabel !== 'Annulé' && !linkedKeys.has(tournamentMatchKey({
       date: normalizeDate(entry.date), team: entry.team, slotColumn: entry.slotColumn,
@@ -142,7 +161,7 @@ async function getDashboard() {
     }
   })
 
-  return { tournaments: tournamentViews, availableMatches }
+  return { tournaments: tournamentViews, agendaTournaments, availableMatches }
 }
 
 export async function GET(request: Request) {
@@ -178,6 +197,57 @@ export async function POST(request: Request) {
   if (!isRecord(body)) return jsonResponse({ error: 'Requête invalide.' }, 400)
 
   try {
+    if (body.action === 'importAgenda') {
+      const eventId = typeof body.eventId === 'string' ? body.eventId : ''
+      if (!/^[0-9a-f-]{36}$/i.test(eventId)) {
+        return jsonResponse({ error: 'Événement Agenda invalide.' }, 400)
+      }
+      const event = (await getTeamPlanningEvents()).find((item) => item.id === eventId)
+      if (!event || event.type !== 'tournament' || !['E1', 'E2', 'both'].includes(event.team)) {
+        return jsonResponse({ error: 'Tournoi introuvable dans l’Agenda. Actualise la page.' }, 404)
+      }
+      const currentTournaments = await getTournaments()
+      const surface = event.tournamentFormat === 'football8' ? 'outdoor' : 'indoor'
+      const noteFormat = event.notes.match(/(2|3)\s+périodes?\s+de\s+(\d{1,2})\s+min/i)
+      const { entries } = await getMatchResults()
+      const alreadyLinked = new Set(currentTournaments.flatMap((item) => item.matches.map(tournamentMatchKey)))
+      const teams: Array<'E1' | 'E2'> = event.team === 'both' ? ['E1', 'E2'] : [event.team as 'E1' | 'E2']
+      const created: Tournament[] = []
+      for (const team of teams) {
+        if (currentTournaments.some((item) => item.team === team && item.startDate === event.date &&
+          item.endDate === event.endDate && item.name.toLocaleLowerCase('fr-FR') === event.title.toLocaleLowerCase('fr-FR'))) continue
+        const tournament: Tournament = {
+          id: crypto.randomUUID(),
+          name: event.title,
+          team,
+          surface,
+          startDate: event.date,
+          endDate: event.endDate,
+          periods: noteFormat ? Number(noteFormat[1]) as 2 | 3 : 2,
+          minutesPerPeriod: noteFormat ? Number(noteFormat[2]) : surface === 'indoor' ? 10 : 25,
+          playersOnPitch: getTournamentPlayersOnPitch(surface),
+          createdAt: new Date().toISOString(),
+        }
+        await createTournament(tournament)
+        const matchesInAgendaWindow = entries
+          .filter((match) => match.team === team && match.resultLabel !== 'Annulé' &&
+            normalizeDate(match.date) >= tournament.startDate && normalizeDate(match.date) <= tournament.endDate)
+          .map((match) => ({ date: normalizeDate(match.date), team: match.team, slotColumn: match.slotColumn }))
+          .filter((match) => !alreadyLinked.has(tournamentMatchKey(match)))
+          .sort((a, b) => a.date.localeCompare(b.date) || a.slotColumn - b.slotColumn)
+        if (matchesInAgendaWindow.length > 0) {
+          await addTournamentMatches(tournament.id, matchesInAgendaWindow)
+          for (const match of matchesInAgendaWindow) alreadyLinked.add(tournamentMatchKey(match))
+        }
+        created.push(tournament)
+      }
+      if (created.length === 0) {
+        return jsonResponse({ error: 'Ce tournoi est déjà présent dans l’onglet Tournois.' }, 409)
+      }
+      revalidateTag('google-sheet', { expire: 0 })
+      return jsonResponse({ ok: true, tournaments: created }, 201)
+    }
+
     if (body.action === 'create') {
       const name = typeof body.name === 'string' ? body.name.trim() : ''
       const surface = body.surface

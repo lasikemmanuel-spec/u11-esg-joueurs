@@ -164,6 +164,25 @@ export function TournamentManager({ players }: Props) {
     }
   }
 
+  const importAgendaTournament = async (eventId: string) => {
+    setSaving(true)
+    setError('')
+    try {
+      const response = await fetch('/api/educators/tournaments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'importAgenda', eventId }),
+      })
+      const result = await response.json() as { error?: string }
+      if (!response.ok) throw new Error(result.error ?? 'Impossible d’ajouter le tournoi depuis l’Agenda.')
+      await load()
+    } catch (importError) {
+      setError(importError instanceof Error ? importError.message : 'Impossible d’ajouter le tournoi depuis l’Agenda.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   const createableMatches = (data?.availableMatches ?? []).filter((match) =>
     match.team === team && match.date >= startDate && match.date <= endDate,
   )
@@ -185,6 +204,29 @@ export function TournamentManager({ players }: Props) {
       </header>
 
       {error && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm font-semibold text-destructive">{error}</p>}
+
+      {data?.agendaTournaments.length ? (
+        <section className="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4 sm:p-5" aria-labelledby="agenda-tournaments-title">
+          <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-wide text-emerald-700 dark:text-emerald-300">Déjà planifiés</p>
+              <h3 id="agenda-tournaments-title" className="text-base font-black">Tournois présents dans l’Agenda</h3>
+            </div>
+            <p className="text-xs text-muted-foreground">Ajoute Aniche, Rongy ou un autre tournoi au suivi des matchs.</p>
+          </div>
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {data.agendaTournaments.map((event) => (
+              <li key={event.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-3">
+                <div>
+                  <p className="text-sm font-black">{event.title}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">{event.team === 'both' ? 'Équipes 1 et 2' : event.team === 'E1' ? 'Équipe 1' : 'Équipe 2'} · {event.tournamentFormat === 'football8' ? 'Extérieur · 8 joueurs' : event.tournamentFormat === 'futsal' ? 'Salle · 5 joueurs' : 'Format à préciser'} · {displayDate(event.date)}{event.endDate !== event.date ? ` – ${displayDate(event.endDate)}` : ''}</p>
+                </div>
+                <button type="button" onClick={() => void importAgendaTournament(event.id)} disabled={saving} className="min-h-9 rounded-lg bg-emerald-700 px-3 text-xs font-black text-white hover:bg-emerald-800 disabled:opacity-50">Ajouter au suivi</button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <form onSubmit={(event) => void create(event)} className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
         <h3 className="text-base font-black">Créer un tournoi</h3>
@@ -241,7 +283,7 @@ export function TournamentManager({ players }: Props) {
         </fieldset>
         {createableMatches.length > 0 && (
           <fieldset className="mt-4 rounded-xl border border-border p-3">
-            <legend className="px-1 text-xs font-black">Rencontres prévues pendant ce tournoi</legend>
+            <legend className="px-1 text-xs font-black">Matchs du calendrier dans la période</legend>
             <div className="grid gap-2 sm:grid-cols-2">
               {createableMatches.map((match) => {
                 const key = `${match.date}|${match.team}|${match.slotColumn}`

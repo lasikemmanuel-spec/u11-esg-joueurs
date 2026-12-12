@@ -1553,18 +1553,18 @@ export function TeamPlanning({
               event.status !== 'cancelled' &&
               event.date >= MATCH_SEASON_START &&
               event.date <= MATCH_SEASON_END
-            const iconButtonClass = 'inline-flex size-9 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+            const iconButtonClass = 'inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:size-9'
 
             return (
               <li
                 key={event.id}
-                className={`rounded-2xl border border-l-[3px] p-3 shadow-sm transition hover:shadow-md md:p-4 ${event.status === 'cancelled' ? 'opacity-75' : ''} ${eventColors.card}`}
+                className={`w-full min-w-0 rounded-2xl border border-l-[3px] p-3 shadow-sm transition hover:shadow-md md:p-4 ${event.status === 'cancelled' ? 'opacity-75' : ''} ${eventColors.card}`}
               >
-                <div className="flex min-w-0 items-start gap-3 md:gap-4">
+                <div className="flex min-w-0 items-start gap-2 md:gap-4">
                   <time
                     dateTime={event.date}
                     aria-label={formatDate(event.date)}
-                    className="flex w-12 shrink-0 flex-col items-center rounded-xl bg-muted/60 px-1.5 py-2 text-center leading-none md:w-14 md:py-2.5"
+                    className="flex w-10 shrink-0 flex-col items-center rounded-xl bg-muted/60 px-1 py-2 text-center leading-none md:w-14 md:py-2.5"
                   >
                     <span className="text-[10px] font-bold uppercase text-muted-foreground md:text-xs">{dateParts.weekday}</span>
                     <span className="mt-1 text-xl font-black tabular-nums text-foreground md:text-2xl">{dateParts.day}</span>
@@ -1597,7 +1597,7 @@ export function TeamPlanning({
                           title="Voir la liste des joueurs présents"
                                           aria-haspopup="dialog"
                                           aria-expanded={attendanceToView?.date === event.date}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800 transition hover:bg-emerald-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-emerald-200 md:text-xs"
+                          className="inline-flex min-h-9 min-w-0 items-center justify-center gap-1 rounded-lg border border-emerald-500/25 bg-emerald-500/15 px-2 text-[10px] font-bold text-emerald-800 transition hover:bg-emerald-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-emerald-200 md:rounded-full md:text-xs"
                         >
                           <UsersRound aria-hidden="true" className="size-3 md:size-3.5" />
                           {attendance.present} présents
@@ -1621,7 +1621,7 @@ export function TeamPlanning({
                       )}
                     </div>
 
-                    <h3 className={`mt-1 truncate text-base font-black leading-snug md:text-lg ${event.status === 'cancelled' ? 'line-through' : ''}`}>
+                    <h3 className={`mt-1 max-w-full break-words text-sm font-black leading-snug sm:text-base md:text-lg ${event.status === 'cancelled' ? 'line-through' : ''}`}>
                       {event.title}
                     </h3>
                     {event.matchResult && (
@@ -1703,14 +1703,14 @@ export function TeamPlanning({
                 </div>
 
                 {canManage && event.source !== 'match-sheet' && (
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2">
+                  <div className="mt-3 flex min-w-0 flex-col items-stretch gap-2 border-t border-border/60 pt-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
                     {showTrainingAction ? (
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
                         <button
                           type="button"
                           onClick={() => onOpenTraining(event.date)}
                           title="Ouvrir la feuille de présence à cette date"
-                          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground transition hover:opacity-90 md:min-h-10 md:px-4 md:text-sm"
+                          className="inline-flex min-h-9 min-w-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-2 text-[11px] font-bold text-primary-foreground transition hover:opacity-90 md:min-h-10 md:px-4 md:text-sm"
                         >
                           <ClipboardCheck aria-hidden="true" className="size-4 md:size-5" />
                           Présence joueurs
@@ -1736,7 +1736,7 @@ export function TeamPlanning({
                         )}
                       </div>
                     ) : <span aria-hidden="true" />}
-                    <div className="flex items-center gap-1">
+                    <div className="flex flex-wrap items-center justify-end gap-1">
                       {event.date >= today && (
                         <button
                           type="button"

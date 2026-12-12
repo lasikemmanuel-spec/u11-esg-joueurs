@@ -1409,7 +1409,7 @@ export function TeamPlanning({
                                 }}
                                 className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-primary px-2.5 text-xs font-bold text-primary-foreground transition hover:opacity-90"
                               >
-                                <ClipboardCheck aria-hidden="true" className="size-3.5" />
+                                <Pencil aria-hidden="true" className="size-3.5" />
                                 Présence joueurs
                               </button>
                             </div>
@@ -1725,7 +1725,7 @@ export function TeamPlanning({
                           title="Ouvrir la feuille de présence à cette date"
                           className="inline-flex min-h-9 min-w-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-2 text-[11px] font-bold text-primary-foreground transition hover:opacity-90 md:min-h-10 md:px-4 md:text-sm"
                         >
-                          <ClipboardCheck aria-hidden="true" className="size-4 md:size-5" />
+                          <Pencil aria-hidden="true" className="size-4 md:size-5" />
                           Présence joueurs
                         </button>
                         {attendance && (

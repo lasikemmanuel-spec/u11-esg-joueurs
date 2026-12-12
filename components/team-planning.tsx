@@ -1684,15 +1684,19 @@ export function TeamPlanning({
                           tone="light"
                         />
                       )}
-                      <button
-                        type="button"
-                        onClick={() => downloadCalendarFile(event)}
-                        aria-label={`Ajouter ${event.title} au calendrier avec un rappel 24 h avant`}
-                        title="Ajouter au calendrier · rappel 24 h avant"
-                        className={iconButtonClass}
-                      >
-                        <CalendarPlus aria-hidden="true" className="size-4" />
-                      </button>
+                      {canManage && event.source !== 'match-sheet' && (
+                        <span className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => downloadCalendarFile(event)}
+                            aria-label={`Ajouter ${event.title} au calendrier avec un rappel 24 h avant`}
+                            title="Ajouter au calendrier · rappel 24 h avant"
+                            className={iconButtonClass}
+                          >
+                            <CalendarPlus aria-hidden="true" className="size-4" />
+                          </button>
+                        </span>
+                      )}
                     </div>
                     {event.notes && event.source !== 'match-sheet' && (
                       <p title={event.notes} className="mt-1 line-clamp-1 text-xs text-muted-foreground md:text-sm">
@@ -1755,15 +1759,6 @@ export function TeamPlanning({
                             : <Trash2 aria-hidden="true" className="size-4" />}
                         </button>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => editEvent(event)}
-                        aria-label={`Modifier ${event.title}`}
-                        title="Modifier cet événement"
-                        className={iconButtonClass}
-                      >
-                        <Pencil aria-hidden="true" className="size-4" />
-                      </button>
                       {event.recurrenceGroupId && (
                         <>
                           <button

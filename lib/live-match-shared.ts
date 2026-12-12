@@ -250,6 +250,45 @@ export function swapLiveMatchStarterAndSubstitute(
   }
 }
 
+export function reassignLiveMatchPlayer(
+  session: LiveMatchSession,
+  absentPlayerNumber: number,
+  officialPlayerNumber: number,
+  officialStarters: number[],
+  officialSubstitutes: number[],
+): LiveMatchSession {
+  const sessionPlayers = [...session.starters, ...session.substitutes]
+  const officialPlayers = [...officialStarters, ...officialSubstitutes]
+  if (
+    absentPlayerNumber === officialPlayerNumber ||
+    !sessionPlayers.includes(absentPlayerNumber) ||
+    !officialPlayers.includes(officialPlayerNumber) ||
+    !officialStarters.length ||
+    officialStarters.length > 8 ||
+    new Set(officialPlayers).size !== officialPlayers.length
+  ) {
+    throw new Error('Choisis un joueur du direct à remplacer et un joueur de la feuille officielle.')
+  }
+
+  const remap = (number: number) => number === absentPlayerNumber ? officialPlayerNumber : number
+  return {
+    ...session,
+    starters: [...officialStarters],
+    substitutes: [...officialSubstitutes],
+    events: session.events.map((event) => event.kind === 'goal'
+      ? {
+          ...event,
+          scorerNumber: event.scorerNumber === undefined ? undefined : remap(event.scorerNumber),
+          assistNumber: event.assistNumber === undefined ? undefined : remap(event.assistNumber),
+        }
+      : {
+          ...event,
+          playerOut: remap(event.playerOut),
+          playerIn: remap(event.playerIn),
+        }),
+  }
+}
+
 function elapsedSecondsAtMinute(minute: number, format: LiveMatchFormat) {
   if (minute <= 0) return 0
   const period = Math.floor((minute - 1) / format.minutesPerPeriod)

@@ -45,6 +45,7 @@ import {
   getLivePeriodTargetSeconds,
   getLivePlayersOnPitch,
   insertLiveMatchEvent,
+  reassignLiveMatchPlayer,
   swapLiveMatchStarterAndSubstitute,
   type LiveMatchEvent,
   type LiveMatchSession,
@@ -320,6 +321,8 @@ export function LiveMatchConsole({
   const [lineupCorrectionOpen, setLineupCorrectionOpen] = useState(false)
   const [correctionStarterNumber, setCorrectionStarterNumber] = useState('')
   const [correctionSubstituteNumber, setCorrectionSubstituteNumber] = useState('')
+  const [correctionAbsentPlayerNumber, setCorrectionAbsentPlayerNumber] = useState('')
+  const [correctionOfficialPlayerNumber, setCorrectionOfficialPlayerNumber] = useState('')
   const [soundEnabled, setSoundEnabled] = useState(true)
   const audioContextRef = useRef<AudioContext | null>(null)
   const lastAlertKeyRef = useRef<string>('')
@@ -643,6 +646,16 @@ export function LiveMatchConsole({
     }
   }, [now, session])
   const summary = summaryState.summary
+  const officialPlayerNumbers = new Set([...starters, ...substitutes])
+  const livePlayerNumbers = session ? [...session.starters, ...session.substitutes] : []
+  const absentLivePlayerNumbers = livePlayerNumbers.filter((number) => !officialPlayerNumbers.has(number))
+  const likelyOfficialTargets = session
+    ? starters.filter((number) => !session.starters.includes(number) || !livePlayerNumbers.includes(number))
+    : []
+  const resolvedAbsentPlayerNumber = correctionAbsentPlayerNumber ||
+    (absentLivePlayerNumbers.length === 1 ? String(absentLivePlayerNumbers[0]) : '')
+  const resolvedOfficialPlayerNumber = correctionOfficialPlayerNumber ||
+    (likelyOfficialTargets.length === 1 ? String(likelyOfficialTargets[0]) : '')
   const eventMinute = session
     ? eventMinuteOverride === null ? currentMatchMinute : Number(eventMinuteOverride)
     : 1
@@ -859,6 +872,34 @@ export function LiveMatchConsole({
       setCorrectionSubstituteNumber('')
     } catch (correctionError) {
       setError(correctionError instanceof Error ? correctionError.message : 'Impossible de corriger la composition.')
+    }
+  }
+
+  const correctAbsentLivePlayer = async () => {
+    if (!session || !resolvedAbsentPlayerNumber || !resolvedOfficialPlayerNumber) return
+    const absentPlayerNumber = Number(resolvedAbsentPlayerNumber)
+    const officialPlayerNumber = Number(resolvedOfficialPlayerNumber)
+    const absentName = playerName(players, absentPlayerNumber)
+    const officialName = playerName(players, officialPlayerNumber)
+    if (!window.confirm(
+      `Retirer ${absentName} de la composition live et lui attribuer les actions et minutes à ${officialName}, conformément à la feuille officielle ?`,
+    )) return
+
+    try {
+      const correctedSession = reassignLiveMatchPlayer(
+        session,
+        absentPlayerNumber,
+        officialPlayerNumber,
+        starters,
+        substitutes,
+      )
+      calculateLiveMatchSummary(correctedSession, now)
+      await persistSession(correctedSession)
+      setLineupCorrectionOpen(false)
+      setCorrectionAbsentPlayerNumber('')
+      setCorrectionOfficialPlayerNumber('')
+    } catch (correctionError) {
+      setError(correctionError instanceof Error ? correctionError.message : 'Impossible de réattribuer ce joueur.')
     }
   }
 
@@ -1327,6 +1368,54 @@ export function LiveMatchConsole({
                         <ArrowLeftRight aria-hidden="true" className="size-4" />
                         Permuter et recalculer
                       </button>
+                      {absentLivePlayerNumbers.length > 0 && (
+                        <div className="mt-4 rounded-lg border border-rose-300/25 bg-rose-400/5 p-3">
+                          <p className="text-[11px] font-bold text-rose-100">
+                            Joueur présent dans le direct mais absent de la feuille officielle
+                          </p>
+                          <p className="mt-1 text-[10px] leading-relaxed text-white/60">
+                            Réattribue ses minutes et ses actions au joueur officiel. La composition corrigée sera reprise de la feuille.
+                          </p>
+                          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                            <label className="text-xs font-semibold text-white/70">
+                              Joueur à retirer du direct
+                              <select
+                                value={resolvedAbsentPlayerNumber}
+                                onChange={(event) => setCorrectionAbsentPlayerNumber(event.target.value)}
+                                disabled={saving}
+                                className="mt-1 h-10 w-full rounded-lg border border-white/15 bg-[#101c41] px-2 text-sm text-white"
+                              >
+                                <option value="">Choisir un joueur</option>
+                                {absentLivePlayerNumbers.map((number) => (
+                                  <option key={number} value={number}>{playerName(players, number)}</option>
+                                ))}
+                              </select>
+                            </label>
+                            <label className="text-xs font-semibold text-white/70">
+                              Joueur titulaire officiel à créditer
+                              <select
+                                value={resolvedOfficialPlayerNumber}
+                                onChange={(event) => setCorrectionOfficialPlayerNumber(event.target.value)}
+                                disabled={saving}
+                                className="mt-1 h-10 w-full rounded-lg border border-white/15 bg-[#101c41] px-2 text-sm text-white"
+                              >
+                                <option value="">Choisir le joueur officiel</option>
+                                {starters.map((number) => (
+                                  <option key={number} value={number}>{playerName(players, number)} · titulaire</option>
+                                ))}
+                              </select>
+                            </label>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={saving || !resolvedAbsentPlayerNumber || !resolvedOfficialPlayerNumber}
+                            onClick={() => void correctAbsentLivePlayer().catch(() => undefined)}
+                            className="mt-3 inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-rose-200 px-3 text-xs font-black text-blue-950 disabled:opacity-40"
+                          >
+                            Réattribuer et recalculer
+                          </button>
+                        </div>
+                      )}
                     </details>
                   )}
                 </div>

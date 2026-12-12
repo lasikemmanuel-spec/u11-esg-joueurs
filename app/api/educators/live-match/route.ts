@@ -366,11 +366,7 @@ export async function POST(request: Request) {
         const isStartingWithRefreshedLineup = session.phase === 'firstHalf' &&
           session.elapsedSeconds === 0 &&
           session.runningSince !== null
-        const isStartedLineupCorrection = !canRefreshLiveMatchLineup(existing) &&
-          sameNumberSet(
-            [...existing.starters, ...existing.substitutes],
-            [...session.starters, ...session.substitutes],
-          )
+        const isStartedLineupCorrection = !canRefreshLiveMatchLineup(existing)
         if (!isStartedLineupCorrection && (!canRefreshLiveMatchLineup(existing) || !isStartingWithRefreshedLineup)) {
             return jsonResponse({ error: 'La composition du match ne peut pas être modifiée de cette manière.' }, 409)
         }

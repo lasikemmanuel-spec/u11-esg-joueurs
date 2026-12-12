@@ -428,6 +428,7 @@ export function TeamStatsSummary({ stats, matchResults, trainingAttendance, conv
   const playerNumbersBothTeams = getPlayerNumbersWhoPlayedBothTeams(matchResults.entries)
   const playersWithRepeatedAbsences = getPlayersWithRepeatedTrainingAbsences(trainingAttendance, rosterPlayers)
   const [openTeam, setOpenTeam] = useState<'E1' | 'E2' | 'both' | null>(null)
+  const [absenceAlertOpen, setAbsenceAlertOpen] = useState(false)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
   const openTeamNumbers = openTeam === 'both'
     ? playerNumbersBothTeams
@@ -436,11 +437,14 @@ export function TeamStatsSummary({ stats, matchResults, trainingAttendance, conv
       : []
 
   useEffect(() => {
-    if (!openTeam) return
+    if (!openTeam && !absenceAlertOpen) return
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpenTeam(null)
+      if (event.key === 'Escape') {
+        setOpenTeam(null)
+        setAbsenceAlertOpen(false)
+      }
     }
     const frame = window.requestAnimationFrame(() => closeButtonRef.current?.focus())
     window.addEventListener('keydown', closeOnEscape)
@@ -449,7 +453,7 @@ export function TeamStatsSummary({ stats, matchResults, trainingAttendance, conv
       window.removeEventListener('keydown', closeOnEscape)
       document.body.style.overflow = previousOverflow
     }
-  }, [openTeam])
+  }, [openTeam, absenceAlertOpen])
   const called = players.filter((p) => p.callUpRate !== null)
   const avgCallUp = called.length ? Math.round(sum(called.map((p) => p.callUpRate)) / called.length) : null
   const counts = { fair: 0, under: 0, over: 0, none: 0 }
@@ -536,45 +540,24 @@ export function TeamStatsSummary({ stats, matchResults, trainingAttendance, conv
 
       <div className="flex flex-col gap-4 p-3.5 sm:gap-5 sm:p-5">
         {playersWithRepeatedAbsences.length > 0 && (
-          <section className="rounded-2xl border border-rose-300/70 bg-rose-50 p-3.5 shadow-sm dark:border-rose-400/40 dark:bg-rose-950/30">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-rose-600 text-white shadow-sm">
-                  <AlertTriangle aria-hidden="true" className="size-5" />
-                </span>
-                <div>
-                  <h3 className="text-sm font-black text-rose-950 dark:text-rose-100">Absences répétées</h3>
-                  <p className="text-[11px] font-semibold text-rose-800/80 dark:text-rose-200/80">
-                    {playersWithRepeatedAbsences.length} joueur{playersWithRepeatedAbsences.length === 1 ? '' : 's'} à surveiller sur les dernières séances
-                  </p>
-                </div>
-              </div>
-            </div>
-            <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-              {playersWithRepeatedAbsences.map(({ player, absenceCount, sessionCount }) => (
-                <li key={player.number}>
-                  <button
-                    type="button"
-                    onClick={() => onOpenPlayer(player.number)}
-                    className="flex min-h-14 w-full items-center gap-2.5 rounded-xl border border-rose-200 bg-white px-3 py-2 text-left shadow-sm transition hover:border-rose-400 hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 dark:border-rose-400/30 dark:bg-[#172554] dark:hover:bg-rose-950/40"
-                  >
-                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-rose-600 text-xs font-black text-white">
-                      {player.number}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-black text-foreground">
-                        {player.firstName} <span className="uppercase">{player.lastName}</span>
-                      </span>
-                      <span className="mt-0.5 block text-[10px] font-bold text-rose-700 dark:text-rose-200">
-                        {absenceCount} absence{absenceCount > 1 ? 's' : ''} sur {sessionCount} séances
-                      </span>
-                    </span>
-                    <ArrowUpRight aria-hidden="true" className="size-4 shrink-0 text-rose-700 dark:text-rose-200" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
+          <button
+            type="button"
+            onClick={() => setAbsenceAlertOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={absenceAlertOpen}
+            className="flex w-full items-center gap-3 rounded-2xl border border-rose-300/70 bg-gradient-to-r from-rose-50 to-white px-3 py-2.5 text-left shadow-sm transition hover:border-rose-400 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 dark:border-rose-400/40 dark:from-rose-950/40 dark:to-[#172554]"
+          >
+            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-rose-600 text-lg font-black text-white shadow-md ring-4 ring-rose-100 dark:ring-rose-950">
+              {playersWithRepeatedAbsences.length}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-black text-rose-950 dark:text-rose-100">Absences répétées</span>
+              <span className="mt-0.5 block text-[10px] font-bold text-rose-700 dark:text-rose-200">
+                Appuyer pour voir les joueurs
+              </span>
+            </span>
+            <ArrowUpRight aria-hidden="true" className="size-5 shrink-0 text-rose-700 dark:text-rose-200" />
+          </button>
         )}
         <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
           {items.map(({ label, value, icon: Icon, color }, index) => (
@@ -748,6 +731,70 @@ export function TeamStatsSummary({ stats, matchResults, trainingAttendance, conv
                   })}
                 </ul>
               )}
+            </div>
+          </section>
+        </div>,
+        document.body,
+      )}
+      {absenceAlertOpen && typeof document !== 'undefined' && createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Liste des joueurs avec absences répétées"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setAbsenceAlertOpen(false)
+          }}
+          className="fixed inset-0 z-[150] flex items-end justify-center bg-[#07102a]/80 p-0 backdrop-blur-sm sm:items-center sm:p-5"
+        >
+          <section className="flex max-h-[82dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border-x border-t border-rose-300/70 bg-card shadow-2xl sm:max-h-[88dvh] sm:rounded-3xl sm:border">
+            <header className="flex shrink-0 items-center justify-between gap-3 border-b border-rose-200/70 bg-gradient-to-r from-rose-700 via-rose-600 to-rose-500 px-4 py-3 text-white dark:border-rose-400/30">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-white/15 text-lg font-black ring-2 ring-white/25">
+                  {playersWithRepeatedAbsences.length}
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[9px] font-black uppercase tracking-[0.18em] text-rose-100">Alertes entraînement</p>
+                  <h3 className="text-base font-black">Absences répétées</h3>
+                </div>
+              </div>
+              <button
+                ref={closeButtonRef}
+                type="button"
+                onClick={() => setAbsenceAlertOpen(false)}
+                aria-label="Fermer la liste"
+                className="grid size-10 shrink-0 place-items-center rounded-full border border-white/20 bg-white/10 text-white transition hover:bg-white/20"
+              >
+                <X aria-hidden="true" className="size-5" />
+              </button>
+            </header>
+            <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+              <ul className="grid gap-2">
+                {playersWithRepeatedAbsences.map(({ player, absenceCount, sessionCount }) => (
+                  <li key={player.number}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAbsenceAlertOpen(false)
+                        onOpenPlayer(player.number)
+                      }}
+                      className="flex min-h-16 w-full items-center gap-3 rounded-2xl border border-rose-200/80 bg-card px-3 py-2.5 text-left shadow-sm transition hover:border-rose-400 hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 dark:border-rose-400/30 dark:hover:bg-rose-950/30"
+                    >
+                      <span className="grid size-11 shrink-0 place-items-center rounded-full bg-rose-600 text-sm font-black text-white ring-4 ring-rose-100 dark:ring-rose-950">
+                        {player.number}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-black text-foreground sm:text-base">
+                          {player.firstName} <span className="uppercase">{player.lastName}</span>
+                        </span>
+                        <span className="mt-1 block text-[11px] font-bold text-rose-700 dark:text-rose-200">
+                          {absenceCount} absence{absenceCount > 1 ? 's' : ''} sur {sessionCount} séances
+                        </span>
+                      </span>
+                      <ArrowUpRight aria-hidden="true" className="size-5 shrink-0 text-rose-700 dark:text-rose-200" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
             </div>
           </section>
         </div>,

@@ -33,6 +33,11 @@ export function TournamentManager({ players }: Props) {
   const [endDate, setEndDate] = useState(todayKey)
   const [periods, setPeriods] = useState<2 | 3>(2)
   const [minutesPerPeriod, setMinutesPerPeriod] = useState('10')
+  const [addToAgenda, setAddToAgenda] = useState(true)
+  const [meetingTime, setMeetingTime] = useState('08:30')
+  const [startTime, setStartTime] = useState('09:00')
+  const [endTime, setEndTime] = useState('17:00')
+  const [location, setLocation] = useState('')
   const [selectedNewMatches, setSelectedNewMatches] = useState<string[]>([])
   const [selectedMatchesByTournament, setSelectedMatchesByTournament] = useState<Record<string, string[]>>({})
 
@@ -64,6 +69,12 @@ export function TournamentManager({ players }: Props) {
 
   const create = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (addToAgenda && (!location.trim() || (startDate === endDate && endTime <= startTime))) {
+      setError(!location.trim()
+        ? 'Indique le lieu du tournoi pour l’ajouter à l’agenda.'
+        : 'L’heure de fin doit être après l’heure de début pour un tournoi sur une seule journée.')
+      return
+    }
     setSaving(true)
     setError('')
     try {
@@ -77,6 +88,32 @@ export function TournamentManager({ players }: Props) {
       })
       const result = await response.json() as { error?: string; tournament?: { id: string } }
       if (!response.ok || !result.tournament) throw new Error(result.error ?? 'Impossible de créer le tournoi.')
+      if (addToAgenda) {
+        const agendaResponse = await fetch('/api/team-planning', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            input: {
+              date: startDate,
+              endDate,
+              type: 'tournament',
+              tournamentFormat: surface === 'indoor' ? 'futsal' : 'football8',
+              team,
+              title: name.trim(),
+              meetingTime,
+              startTime,
+              endTime,
+              location: location.trim(),
+              notes: `${periods} périodes de ${minutesPerPeriod} min · ${surface === 'indoor' ? '5 joueurs + 3 remplaçants maximum' : '8 joueurs + 4 remplaçants maximum'}`,
+              status: 'confirmed',
+            },
+          }),
+        })
+        const agendaResult = await agendaResponse.json() as { error?: string }
+        if (!agendaResponse.ok) {
+          throw new Error(`Tournoi créé, mais l’ajout à l’agenda a échoué : ${agendaResult.error ?? 'vérifie les horaires et le lieu dans l’onglet Agenda.'}`)
+        }
+      }
       if (selectedNewMatches.length > 0) {
         const matches = data?.availableMatches.filter((match) =>
           selectedNewMatches.includes(`${match.date}|${match.team}|${match.slotColumn}`),
@@ -186,6 +223,22 @@ export function TournamentManager({ players }: Props) {
           </label>
         </div>
         <p className="mt-2 text-xs text-muted-foreground">Les matchs, compositions et statistiques restent liés à leurs feuilles d’origine. Sélectionne les rencontres déjà prévues ou ajoute-les après la création.</p>
+        <fieldset className="mt-4 rounded-xl border border-border p-3">
+          <legend className="px-1 text-xs font-black">Agenda</legend>
+          <label className="flex min-h-9 items-center gap-2 text-xs font-semibold">
+            <input type="checkbox" checked={addToAgenda} onChange={(event) => setAddToAgenda(event.target.checked)} className="size-4 accent-[#1e3a8a]" />
+            Ajouter aussi le tournoi à l’agenda
+          </label>
+          {addToAgenda && (
+            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <label className="grid gap-1 text-xs font-bold">Lieu<input required maxLength={160} value={location} onChange={(event) => setLocation(event.target.value)} placeholder="Gymnase ou adresse" className="h-10 rounded-lg border border-border bg-background px-3 text-sm font-normal" /></label>
+              <label className="grid gap-1 text-xs font-bold">Rendez-vous<input type="time" required value={meetingTime} onChange={(event) => setMeetingTime(event.target.value)} className="h-10 rounded-lg border border-border bg-background px-3 text-sm font-normal" /></label>
+              <label className="grid gap-1 text-xs font-bold">Début<input type="time" required value={startTime} onChange={(event) => setStartTime(event.target.value)} className="h-10 rounded-lg border border-border bg-background px-3 text-sm font-normal" /></label>
+              <label className="grid gap-1 text-xs font-bold">Fin<input type="time" required value={endTime} onChange={(event) => setEndTime(event.target.value)} className="h-10 rounded-lg border border-border bg-background px-3 text-sm font-normal" /></label>
+            </div>
+          )}
+          <p className="mt-2 text-[10px] text-muted-foreground">L’événement sera visible dans l’onglet Agenda, avec les dates, le format, le lieu et les horaires saisis ici.</p>
+        </fieldset>
         {createableMatches.length > 0 && (
           <fieldset className="mt-4 rounded-xl border border-border p-3">
             <legend className="px-1 text-xs font-black">Rencontres prévues pendant ce tournoi</legend>

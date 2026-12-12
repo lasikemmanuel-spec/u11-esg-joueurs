@@ -3,6 +3,7 @@ export type LiveMatchTeam = 'E1' | 'E2'
 export type LiveMatchFormat = {
   periods: 2 | 3
   minutesPerPeriod: number
+  playersOnPitch?: 5 | 8
 }
 
 export type LiveMatchEvent =
@@ -77,7 +78,8 @@ export function isLiveMatchFormat(value: unknown): value is LiveMatchFormat {
     typeof format.minutesPerPeriod === 'number' &&
     Number.isSafeInteger(format.minutesPerPeriod) &&
     format.minutesPerPeriod >= 1 &&
-    format.minutesPerPeriod <= 60
+    format.minutesPerPeriod <= 60 &&
+    (format.playersOnPitch === undefined || format.playersOnPitch === 5 || format.playersOnPitch === 8)
 }
 
 export function getLiveMatchFormat(session: Pick<LiveMatchSession, 'format'>): LiveMatchFormat {

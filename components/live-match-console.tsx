@@ -23,6 +23,7 @@ import {
 } from 'lucide-react'
 import type { MatchSheetEntry } from '@/lib/match-results'
 import type { PublicPlayer } from '@/lib/players'
+import type { TournamentLiveContext } from '@/lib/tournaments-shared'
 import { LiveMatchEventList } from '@/components/live-match-event-list'
 import { LivePlayerPickerField } from '@/components/live-player-picker'
 import {
@@ -75,6 +76,18 @@ function isOfficialLineup(value: unknown): value is { starters: number[]; substi
 
 function sameNumberSet(left: number[], right: number[]) {
   return left.length === right.length && left.every((number) => right.includes(number))
+}
+
+function isTournamentLiveContext(value: unknown): value is TournamentLiveContext {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
+  const context = value as Record<string, unknown>
+  return typeof context.id === 'string' && typeof context.name === 'string' &&
+    (context.surface === 'indoor' || context.surface === 'outdoor') &&
+    (context.playersOnPitch === 5 || context.playersOnPitch === 8) &&
+    (context.periods === 2 || context.periods === 3) &&
+    typeof context.minutesPerPeriod === 'number' && Number.isSafeInteger(context.minutesPerPeriod) &&
+    typeof context.matchNumber === 'number' && Number.isSafeInteger(context.matchNumber) &&
+    Array.isArray(context.previousPlayerTotals)
 }
 
 function formatClock(totalSeconds: number) {
@@ -304,6 +317,7 @@ export function LiveMatchConsole({
   onFinalized: () => void
 }) {
   const [session, setSession] = useState<LiveMatchSession | null>(null)
+  const [tournamentContext, setTournamentContext] = useState<TournamentLiveContext | null>(null)
   const [officialLineup, setOfficialLineup] = useState({ starters, substitutes })
   const [lineupRefreshNotice, setLineupRefreshNotice] = useState('')
   const [mounted, setMounted] = useState(false)
@@ -496,18 +510,32 @@ export function LiveMatchConsole({
           error?: string
           session?: LiveMatchSession | null
           officialLineup?: unknown
+          tournamentContext?: unknown
         }
         if (!response.ok) throw new Error(result.error ?? 'Impossible de charger le match.')
+        const tournament = isTournamentLiveContext(result.tournamentContext) ? result.tournamentContext : null
+        setTournamentContext(tournament)
         const latestLineup = isOfficialLineup(result.officialLineup)
           ? result.officialLineup
           : { starters, substitutes }
         if (isOfficialLineup(result.officialLineup)) setOfficialLineup(latestLineup)
+        const tournamentFormat = tournament
+          ? {
+              periods: tournament.periods,
+              minutesPerPeriod: tournament.minutesPerPeriod,
+              playersOnPitch: tournament.playersOnPitch,
+            }
+          : null
         const saved = result.session ?? offlineCached
         const initial = saved
           ? {
               ...saved,
-              ...(canRefreshLiveMatchLineup(saved) ? latestLineup : {}),
-              format: saved.format ?? DEFAULT_LIVE_MATCH_FORMAT,
+              ...(canRefreshLiveMatchLineup(saved)
+                ? { ...latestLineup, ...(tournamentFormat ? { format: tournamentFormat } : {}) }
+                : {}),
+              format: canRefreshLiveMatchLineup(saved)
+                ? tournamentFormat ?? saved.format ?? DEFAULT_LIVE_MATCH_FORMAT
+                : saved.format ?? DEFAULT_LIVE_MATCH_FORMAT,
             }
           : createLiveMatchSession({
               date: match.date,
@@ -515,7 +543,7 @@ export function LiveMatchConsole({
               slotColumn: match.slotColumn,
               starters: latestLineup.starters,
               substitutes: latestLineup.substitutes,
-              format: settings.formats[0],
+              format: tournamentFormat ?? settings.formats[0],
             })
         if (active) {
           setSession(initial)
@@ -587,8 +615,9 @@ export function LiveMatchConsole({
         })
         const response = await fetch(`/api/educators/live-match?${params}`, { cache: 'no-store' })
         if (!response.ok) return
-        const result = (await response.json()) as { session?: LiveMatchSession | null }
+        const result = (await response.json()) as { session?: LiveMatchSession | null; tournamentContext?: unknown }
         if (cancelled || !result.session) return
+        if (isTournamentLiveContext(result.tournamentContext)) setTournamentContext(result.tournamentContext)
 
         const remote = result.session
         setSession((current) => {
@@ -800,6 +829,7 @@ export function LiveMatchConsole({
     }
     if (session.phase === 'ready') {
       let verifiedLineup: { starters: number[]; substitutes: number[] }
+      let verifiedFormat = session.format ?? DEFAULT_LIVE_MATCH_FORMAT
       try {
         const params = new URLSearchParams({
           date: match.date,
@@ -807,30 +837,44 @@ export function LiveMatchConsole({
           slotColumn: String(match.slotColumn),
         })
         const response = await fetch(`/api/educators/live-match?${params}`, { cache: 'no-store' })
-        const result = await response.json() as { error?: string; officialLineup?: unknown }
+        const result = await response.json() as { error?: string; officialLineup?: unknown; tournamentContext?: unknown }
         if (!response.ok) throw new Error(result.error ?? 'Impossible de vérifier la feuille officielle.')
         if (!isOfficialLineup(result.officialLineup)) {
           throw new Error('Enregistre d’abord les titulaires et remplaçants sur la feuille officielle.')
         }
         verifiedLineup = result.officialLineup
+        const latestTournament = isTournamentLiveContext(result.tournamentContext) ? result.tournamentContext : null
+        setTournamentContext(latestTournament)
+        if (latestTournament && verifiedLineup.starters.length !== latestTournament.playersOnPitch) {
+          throw new Error(`Le tournoi se joue à ${latestTournament.playersOnPitch} sur le terrain : corrige le nombre de titulaires sur la feuille avant de démarrer.`)
+        }
+        verifiedFormat = latestTournament
+          ? { periods: latestTournament.periods, minutesPerPeriod: latestTournament.minutesPerPeriod, playersOnPitch: latestTournament.playersOnPitch }
+          : session.format ?? DEFAULT_LIVE_MATCH_FORMAT
       } catch (verificationError) {
         setError(verificationError instanceof Error ? verificationError.message : 'Impossible de vérifier la feuille officielle.')
         return
       }
       setError('')
       setOfficialLineup(verifiedLineup)
+      const currentFormat = getLiveMatchFormat(session)
+      const formatChanged = currentFormat.periods !== verifiedFormat.periods ||
+        currentFormat.minutesPerPeriod !== verifiedFormat.minutesPerPeriod ||
+        (currentFormat.playersOnPitch ?? 8) !== (verifiedFormat.playersOnPitch ?? 8)
       if (
         !sameNumberSet(session.starters, verifiedLineup.starters) ||
-        !sameNumberSet(session.substitutes, verifiedLineup.substitutes)
+        !sameNumberSet(session.substitutes, verifiedLineup.substitutes) ||
+        formatChanged
       ) {
         const refreshedSession = {
           ...session,
           starters: verifiedLineup.starters,
           substitutes: verifiedLineup.substitutes,
+          format: verifiedFormat,
         }
         setSession(refreshedSession)
         saveOfflineLiveMatch(refreshedSession)
-        setLineupRefreshNotice('La feuille a changé : vérifie la composition actualisée, puis appuie de nouveau sur Démarrer.')
+        setLineupRefreshNotice('La feuille ou le format du tournoi a changé : vérifie la composition actualisée, puis appuie de nouveau sur Démarrer.')
         return
       }
       setLineupRefreshNotice('')
@@ -838,6 +882,7 @@ export function LiveMatchConsole({
         ...session,
         starters: verifiedLineup.starters,
         substitutes: verifiedLineup.substitutes,
+        format: verifiedFormat,
       }
       setSession(sessionToStart)
       saveOfflineLiveMatch(sessionToStart)
@@ -1368,13 +1413,15 @@ export function LiveMatchConsole({
               {/* Jauge d'équité et temps de jeu en direct */}
               {summary && summary.players.length > 0 && (
                 <div className="mt-3 rounded-xl border border-white/10 bg-black/20 p-2.5 text-left">
-                  <div className="mb-2 flex items-center justify-between text-[11px] font-bold text-white/70">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-1 text-[11px] font-bold text-white/70">
                     <span className="flex items-center gap-1.5">
                       <Timer aria-hidden="true" className="size-3.5 text-amber-300" />
-                      Temps de jeu en direct
+                      {tournamentContext ? `Tournoi · match ${tournamentContext.matchNumber}` : 'Temps de jeu en direct'}
                     </span>
                     <span className="text-[10px] text-white/50">
-                      Objectif équité : ~{Math.round((maximumMatchMinute * 8) / summary.players.length)} min / joueur
+                      {tournamentContext
+                        ? `${tournamentContext.name} · objectif cumulé ~${Math.round(summary.players.reduce((sum, item) => sum + (tournamentContext.previousPlayerTotals.find((total) => total.number === item.number)?.targetMinutes ?? 0), 0) / summary.players.length + summary.elapsedSeconds / 60 * tournamentContext.playersOnPitch / summary.players.length)} min / joueur`
+                        : `Objectif équité : ~${Math.round((maximumMatchMinute * (sessionFormat.playersOnPitch ?? 8)) / summary.players.length)} min / joueur`}
                     </span>
                   </div>
                   <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 md:grid-cols-4">
@@ -1382,8 +1429,12 @@ export function LiveMatchConsole({
                       const isOnPitch = onPitch.has(item.number)
                       const player = players.find((p) => p.number === item.number)
                       const displayName = player ? `${player.firstName} ${player.lastName[0]}.` : `N°${item.number}`
-                      const targetShareMinutes = (maximumMatchMinute * 8) / summary.players.length
-                      const ratio = targetShareMinutes > 0 ? item.minutes / targetShareMinutes : 0
+                      const previous = tournamentContext?.previousPlayerTotals.find((total) => total.number === item.number)
+                      const actualMinutes = item.minutes + (previous?.minutes ?? 0)
+                      const targetShareMinutes = tournamentContext
+                        ? (previous?.targetMinutes ?? 0) + (summary.elapsedSeconds / 60 * tournamentContext.playersOnPitch) / summary.players.length
+                        : (maximumMatchMinute * (sessionFormat.playersOnPitch ?? 8)) / summary.players.length
+                      const ratio = targetShareMinutes > 0 ? actualMinutes / targetShareMinutes : 0
                       const badgeColor =
                         ratio < 0.6
                           ? 'border-amber-400/30 bg-amber-400/10 text-amber-200'
@@ -1406,7 +1457,7 @@ export function LiveMatchConsole({
                             </span>
                           </div>
                           <span className="shrink-0 font-mono font-black tabular-nums">
-                            {item.minutes}&apos;
+                            {Math.round(actualMinutes)}&apos;
                           </span>
                         </div>
                       )

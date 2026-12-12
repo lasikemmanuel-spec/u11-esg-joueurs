@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
-import { BarChart3, CalendarDays, CalendarRange, ChevronLeft, Ellipsis, LogOut, MessageCircle, Radio, Shirt, UsersRound, X, type LucideIcon } from 'lucide-react'
+import { BarChart3, CalendarDays, CalendarRange, ChevronLeft, Ellipsis, LogOut, MessageCircle, Radio, Shirt, Trophy, UsersRound, X, type LucideIcon } from 'lucide-react'
 import { ClubCrest } from '@/components/club-crest'
 import { EducatorAvatar } from '@/components/educator-avatar'
 import { EducatorProfilePhotoEditor } from '@/components/educator-profile-photo-editor'
@@ -18,7 +18,7 @@ import type { CohesionDay } from '@/lib/cohesion'
 import type { PlayerStats as PlayerStat } from '@/lib/stats'
 import { getLegacyPendingOfflineCount, getTotalPendingOfflineCount, setOfflineStorageAccount } from '@/lib/offline-storage'
 
-type TabKey = 'roster' | 'educator' | 'stats' | 'matches' | 'planning' | 'whatsapp'
+type TabKey = 'roster' | 'educator' | 'stats' | 'matches' | 'planning' | 'whatsapp' | 'tournaments'
 type StatsSection = 'players' | 'dynamics' | 'matches'
 type MatchFocus = {
   date: string
@@ -70,6 +70,9 @@ const WhatsAppMessageCenter = dynamic(() => import('@/components/whatsapp-messag
 })
 const TeamPlanning = dynamic(() => import('@/components/team-planning').then((module) => module.TeamPlanning), {
   loading: () => <p role="status" className="p-4 text-sm text-muted-foreground">Chargement du planning…</p>,
+})
+const TournamentManager = dynamic(() => import('@/components/tournament-manager').then((module) => module.TournamentManager), {
+  loading: () => <p role="status" className="p-4 text-sm text-muted-foreground">Chargement des tournois…</p>,
 })
 function isMatchSheetEntry(value: unknown): value is MatchSheetEntry {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
@@ -278,7 +281,7 @@ export function DashboardTabs({
       setEducatorAccess(identity.role === 'reader' ? 'unauthenticated' : 'authenticated')
       setApplicationSession('authenticated')
       setLoginPassword('')
-      if (identity.role === 'reader' && activeTab === 'educator') setActiveTab('roster')
+      if (identity.role === 'reader' && (activeTab === 'educator' || activeTab === 'tournaments')) setActiveTab('roster')
       window.dispatchEvent(new Event('educator-session-changed'))
       router.refresh()
     } catch (error) {
@@ -349,7 +352,7 @@ export function DashboardTabs({
     { key: 'roster', label: 'Fiches joueurs' },
     { key: 'stats', label: 'Statistiques U11' },
     ...(educatorIdentity?.role === 'admin' || educatorIdentity?.role === 'educator'
-      ? [{ key: 'educator' as const, label: 'Annuaire' }]
+      ? [{ key: 'tournaments' as const, label: 'Tournois' }, { key: 'educator' as const, label: 'Annuaire' }]
       : []),
     ...(educatorIdentity?.role === 'admin' || educatorIdentity?.role === 'educator'
       ? [{ key: 'whatsapp' as const, label: 'Messages WhatsApp' }]
@@ -368,6 +371,7 @@ export function DashboardTabs({
     educator: UsersRound,
     planning: CalendarRange,
     whatsapp: MessageCircle,
+    tournaments: Trophy,
   }
   const mainHeader = (
     <header className="relative z-20 border-b-2 border-[#d4af37] bg-gradient-to-r from-[#172554] via-[#1e3a8a] to-[#172554] text-white shadow-md">
@@ -688,6 +692,9 @@ export function DashboardTabs({
               onOpenTraining={setTrainingFocusDate}
             />
           )
+        )}
+        {activeTab === 'tournaments' && (educatorIdentity?.role === 'admin' || educatorIdentity?.role === 'educator') && (
+          <TournamentManager players={rosterPlayers} />
         )}
         {activeTab === 'whatsapp' && educatorIdentity && (
           <WhatsAppMessageCenter prefill={whatsAppPrefill} />

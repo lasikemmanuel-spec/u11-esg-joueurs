@@ -4,6 +4,7 @@ import { getEducatorSession, hasEducatorAccess, isSameOriginRequest } from '@/li
 import { getMatchResults } from '@/lib/match-results'
 import { getRoster } from '@/lib/players'
 import { getMatchLineups } from '@/lib/match-lineups'
+import { getTournaments } from '@/lib/tournaments-store'
 import {
   canRefreshLiveMatchLineup,
   calculateLiveMatchSummary,
@@ -27,6 +28,7 @@ import {
 } from '@/lib/live-match-store'
 import { MATCH_SEASON_END, MATCH_SEASON_START } from '@/lib/match-season'
 import { getClientIp, getUserAgent, logSecurityEvent } from '@/lib/security-logger'
+import { tournamentMatchKey, type TournamentPlayerTotal } from '@/lib/tournaments-shared'
 
 export const runtime = 'nodejs'
 
@@ -273,7 +275,11 @@ export async function GET(request: Request) {
 
   try {
     const { results } = await findMatch({ date, team, slotColumn })
-    const lineups = await getMatchLineups(results.entries, { cacheForSeconds: 0 })
+    const [lineups, tournaments, allSessions] = await Promise.all([
+      getMatchLineups(results.entries, { cacheForSeconds: 0 }),
+      getTournaments(),
+      getSavedLiveMatches({ cacheForSeconds: 0 }),
+    ])
     const officialLineup = lineups.find((item) =>
       item.date === date && item.team === team && item.slotColumn === slotColumn,
     )
@@ -282,8 +288,61 @@ export async function GET(request: Request) {
       throw new Error('Les données sauvegardées du match sont invalides.')
     }
     if (session) validateEventTimeline(session)
+    const matchKey = tournamentMatchKey({ date, team, slotColumn })
+    const tournament = tournaments.find((item) => item.matches.some((match) => tournamentMatchKey(match) === matchKey))
+    let tournamentContext: null | {
+      id: string
+      name: string
+      surface: 'indoor' | 'outdoor'
+      playersOnPitch: 5 | 8
+      periods: 2 | 3
+      minutesPerPeriod: number
+      matchNumber: number
+      previousPlayerTotals: TournamentPlayerTotal[]
+    } = null
+    if (tournament) {
+      const currentTournamentMatch = tournament.matches.find((match) => tournamentMatchKey(match) === matchKey)
+      const sessionsByMatch = new Map(allSessions.map((item) => [tournamentMatchKey(item), item]))
+      const totals = new Map<number, TournamentPlayerTotal>()
+      for (const tournamentMatch of tournament.matches) {
+        const key = tournamentMatchKey(tournamentMatch)
+        if (key === matchKey || tournamentMatch.matchNumber >= (currentTournamentMatch?.matchNumber ?? 0)) continue
+        const previousSession = sessionsByMatch.get(key)
+        if (!previousSession) continue
+        const previousSummary = calculateLiveMatchSummary(previousSession)
+        const eligible = [...previousSession.starters, ...previousSession.substitutes]
+        const target = eligible.length > 0
+          ? (previousSummary.elapsedSeconds / 60 * tournament.playersOnPitch) / eligible.length
+          : 0
+        for (const number of eligible) {
+          const item = totals.get(number) ?? { number, minutes: 0, targetMinutes: 0, goals: 0, assists: 0 }
+          item.targetMinutes += target
+          totals.set(number, item)
+        }
+        for (const player of previousSummary.players) {
+          const item = totals.get(player.number) ?? { number: player.number, minutes: 0, targetMinutes: 0, goals: 0, assists: 0 }
+          item.minutes += player.minutes
+          item.goals += player.goals
+          item.assists += player.assists
+          totals.set(player.number, item)
+        }
+      }
+      if (currentTournamentMatch) {
+        tournamentContext = {
+          id: tournament.id,
+          name: tournament.name,
+          surface: tournament.surface,
+          playersOnPitch: tournament.playersOnPitch,
+          periods: tournament.periods,
+          minutesPerPeriod: tournament.minutesPerPeriod,
+          matchNumber: currentTournamentMatch.matchNumber,
+          previousPlayerTotals: [...totals.values()],
+        }
+      }
+    }
     return jsonResponse({
       session,
+      tournamentContext,
       officialLineup: officialLineup
         ? { starters: officialLineup.starters, substitutes: officialLineup.substitutes }
         : null,

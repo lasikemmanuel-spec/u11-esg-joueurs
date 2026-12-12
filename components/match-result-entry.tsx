@@ -791,6 +791,7 @@ export function MatchResultEntry({
                                   trainingAttendance={trainingAttendance}
                                   convocations={convocations}
                                   lineups={matchLineups.lineups}
+                                  tournamentLineupLimits={matchLineups.tournamentLineupLimits}
                                   pendingKeys={matchLineups.pendingKeys}
                                   savedKey={matchLineups.savedKey}
                                   saveLineup={matchLineups.saveLineup}

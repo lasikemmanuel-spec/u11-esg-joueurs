@@ -28,7 +28,7 @@ import {
 } from '@/lib/live-match-store'
 import { MATCH_SEASON_END, MATCH_SEASON_START } from '@/lib/match-season'
 import { getClientIp, getUserAgent, logSecurityEvent } from '@/lib/security-logger'
-import { tournamentMatchKey, type TournamentPlayerTotal } from '@/lib/tournaments-shared'
+import { getTournamentMaxSubstitutes, tournamentMatchKey, type TournamentPlayerTotal } from '@/lib/tournaments-shared'
 
 export const runtime = 'nodejs'
 
@@ -424,6 +424,22 @@ export async function POST(request: Request) {
     const rosterNumbers = new Set(roster.players.map((player) => player.number))
     if ([...session.starters, ...session.substitutes].some((number) => !rosterNumbers.has(number))) {
       return jsonResponse({ error: 'La composition contient un joueur absent de l’effectif.' }, 400)
+    }
+
+    const isStartingPeriodOne = session.phase === 'firstHalf' && session.elapsedSeconds === 0 && session.runningSince !== null
+    if (isStartingPeriodOne) {
+      const tournaments = await getTournaments()
+      const tournament = tournaments.find((item) => item.matches.some((linkedMatch) =>
+        tournamentMatchKey(linkedMatch) === tournamentMatchKey(session),
+      ))
+      if (tournament && (
+        session.starters.length !== tournament.playersOnPitch ||
+        session.substitutes.length > getTournamentMaxSubstitutes(tournament.surface)
+      )) {
+        return jsonResponse({
+          error: `Ce tournoi exige ${tournament.playersOnPitch} titulaires et accepte ${getTournamentMaxSubstitutes(tournament.surface)} remplaçants maximum.`,
+        }, 400)
+      }
     }
 
     if (existing) {

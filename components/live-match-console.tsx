@@ -23,7 +23,7 @@ import {
 } from 'lucide-react'
 import type { MatchSheetEntry } from '@/lib/match-results'
 import type { PublicPlayer } from '@/lib/players'
-import type { TournamentLiveContext } from '@/lib/tournaments-shared'
+import { getTournamentMaxSubstitutes, type TournamentLiveContext } from '@/lib/tournaments-shared'
 import { LiveMatchEventList } from '@/components/live-match-event-list'
 import { LivePlayerPickerField } from '@/components/live-player-picker'
 import {
@@ -847,6 +847,9 @@ export function LiveMatchConsole({
         setTournamentContext(latestTournament)
         if (latestTournament && verifiedLineup.starters.length !== latestTournament.playersOnPitch) {
           throw new Error(`Le tournoi se joue à ${latestTournament.playersOnPitch} sur le terrain : corrige le nombre de titulaires sur la feuille avant de démarrer.`)
+        }
+        if (latestTournament && verifiedLineup.substitutes.length > getTournamentMaxSubstitutes(latestTournament.surface)) {
+          throw new Error(`Ce tournoi accepte ${getTournamentMaxSubstitutes(latestTournament.surface)} remplaçants maximum : corrige la feuille avant de démarrer.`)
         }
         verifiedFormat = latestTournament
           ? { periods: latestTournament.periods, minutesPerPeriod: latestTournament.minutesPerPeriod, playersOnPitch: latestTournament.playersOnPitch }

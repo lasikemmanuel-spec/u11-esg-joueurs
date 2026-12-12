@@ -5,6 +5,8 @@ import { getMatchResults } from '@/lib/match-results'
 import { getConvocations } from '@/lib/convocations'
 import { getRoster } from '@/lib/players'
 import { getMatchLineups, saveMatchLineup, type MatchLineup } from '@/lib/match-lineups'
+import { getTournaments } from '@/lib/tournaments-store'
+import { getTournamentMaxSubstitutes, tournamentMatchKey } from '@/lib/tournaments-shared'
 import { MATCH_SEASON_END, MATCH_SEASON_START } from '@/lib/match-season'
 import { getClientIp, getUserAgent, logSecurityEvent } from '@/lib/security-logger'
 
@@ -55,7 +57,18 @@ export async function GET(request: Request) {
   if (process.env.VERCEL_ENV !== 'production') return jsonResponse({ lineups: [] })
   try {
     const matches = await getMatchResults()
-    return jsonResponse({ lineups: await getMatchLineups(matches.entries, { cacheForSeconds: 5 }) })
+    const [lineups, tournaments] = await Promise.all([
+      getMatchLineups(matches.entries, { cacheForSeconds: 5 }),
+      getTournaments(),
+    ])
+    const tournamentLineupLimits = tournaments.flatMap((tournament) => tournament.matches.map((match) => ({
+      date: match.date,
+      team: match.team,
+      slotColumn: match.slotColumn,
+      playersOnPitch: tournament.playersOnPitch,
+      maxSubstitutes: getTournamentMaxSubstitutes(tournament.surface),
+    })))
+    return jsonResponse({ lineups, tournamentLineupLimits })
   } catch (error) {
     console.error('Erreur de lecture des feuilles de match:', error)
     return jsonResponse({ error: 'Impossible de charger les feuilles de match.' }, 500)
@@ -117,6 +130,20 @@ export async function POST(request: Request) {
     )
     if (!match || match.resultLabel === 'Annulé') {
       return jsonResponse({ error: 'Ce match n’est plus disponible dans le calendrier.' }, 409)
+    }
+
+    const tournaments = await getTournaments()
+    const tournament = tournaments.find((item) => item.matches.some((linkedMatch) =>
+      tournamentMatchKey(linkedMatch) === tournamentMatchKey({ date, team, slotColumn }),
+    ))
+    if (tournament && (
+      starters.length > tournament.playersOnPitch ||
+      substitutes.length > getTournamentMaxSubstitutes(tournament.surface)
+    )) {
+      const maxSubstitutes = getTournamentMaxSubstitutes(tournament.surface)
+      return jsonResponse({
+        error: `Ce tournoi accepte ${tournament.playersOnPitch} titulaires et ${maxSubstitutes} remplaçants maximum.`,
+      }, 400)
     }
 
     const calledPlayerNumbers = new Set(

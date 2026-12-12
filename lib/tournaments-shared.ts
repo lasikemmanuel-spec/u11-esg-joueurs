@@ -67,8 +67,20 @@ export type TournamentLiveContext = {
   previousPlayerTotals: TournamentPlayerTotal[]
 }
 
+export type TournamentLineupLimit = {
+  date: string
+  team: 'E1' | 'E2'
+  slotColumn: number
+  playersOnPitch: 5 | 8
+  maxSubstitutes: 3 | 4
+}
+
 export function getTournamentPlayersOnPitch(surface: TournamentSurface): 5 | 8 {
   return surface === 'indoor' ? 5 : 8
+}
+
+export function getTournamentMaxSubstitutes(surface: TournamentSurface): 3 | 4 {
+  return surface === 'indoor' ? 3 : 4
 }
 
 export function isTournamentSurface(value: unknown): value is TournamentSurface {

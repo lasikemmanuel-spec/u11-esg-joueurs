@@ -17,6 +17,7 @@ import type { Convocation } from '@/lib/convocations'
 import type { MatchSheetEntry } from '@/lib/match-results'
 import type { PublicPlayer } from '@/lib/players'
 import type { MatchLineup } from '@/lib/match-lineups'
+import type { TournamentLineupLimit } from '@/lib/tournaments-shared'
 import type { PlayerStats } from '@/lib/stats'
 import type { TrainingAttendanceSession } from '@/lib/training-attendance-shared'
 
@@ -110,6 +111,7 @@ function broadcastLineupUpdate(lineup: MatchLineup) {
 
 export function useMatchLineups(enabled: boolean) {
   const [lineups, setLineups] = useState<MatchLineup[]>([])
+  const [tournamentLineupLimits, setTournamentLineupLimits] = useState<Record<string, TournamentLineupLimit>>({})
   const [loading, setLoading] = useState(true)
   const [pendingKeys, setPendingKeys] = useState<Set<string>>(() => new Set())
   const [savedKey, setSavedKey] = useState('')
@@ -151,6 +153,16 @@ export function useMatchLineups(enabled: boolean) {
         }
         if (active) {
           setLineups(lineupsValue)
+          const limits: TournamentLineupLimit[] = Array.isArray(result.tournamentLineupLimits)
+            ? (result.tournamentLineupLimits as unknown[]).filter((item: unknown): item is TournamentLineupLimit =>
+                isRecord(item) && typeof item.date === 'string' &&
+                (item.team === 'E1' || item.team === 'E2') &&
+                typeof item.slotColumn === 'number' &&
+                (item.playersOnPitch === 5 || item.playersOnPitch === 8) &&
+                (item.maxSubstitutes === 3 || item.maxSubstitutes === 4),
+              )
+            : []
+          setTournamentLineupLimits(Object.fromEntries(limits.map((item) => [matchKey(item), item])))
           saveOfflineLineups(lineupsValue)
         }
       })
@@ -260,7 +272,7 @@ export function useMatchLineups(enabled: boolean) {
     return task
   }, [])
 
-  return { lineups, loading, pendingKeys, savedKey, error, saveLineup }
+  return { lineups, tournamentLineupLimits, loading, pendingKeys, savedKey, error, saveLineup }
 }
 
 export function MatchLineupEntry({
@@ -272,6 +284,7 @@ export function MatchLineupEntry({
   trainingAttendance,
   convocations,
   lineups,
+  tournamentLineupLimits,
   pendingKeys,
   savedKey,
   saveLineup,
@@ -286,6 +299,7 @@ export function MatchLineupEntry({
   trainingAttendance: TrainingAttendanceSession[]
   convocations: Convocation[]
   lineups: MatchLineup[]
+  tournamentLineupLimits?: Record<string, TournamentLineupLimit>
   pendingKeys: Set<string>
   savedKey: string
   saveLineup: (
@@ -305,6 +319,10 @@ export function MatchLineupEntry({
   const [localAssignments, setLocalAssignments] = useState<LineupAssignments>(savedAssignments)
   const localAssignmentsRef = useRef(localAssignments)
   const pending = pendingKeys.has(key)
+  const lineupLimit = tournamentLineupLimits?.[key]
+  const maxStarters = lineupLimit?.playersOnPitch ?? 8
+  const maxSubstitutes = lineupLimit?.maxSubstitutes ?? Number.POSITIVE_INFINITY
+  const [limitNotice, setLimitNotice] = useState('')
   useEffect(() => {
     if (pending) return
     const next = assignmentsFromLineup(lineups.find((item) => matchKey(item) === key))
@@ -377,6 +395,13 @@ export function MatchLineupEntry({
     const nextSubstitutes = Object.entries(nextAssignments)
       .filter(([, assignment]) => assignment === 'substitute')
       .map(([number]) => Number(number))
+    if (nextStarters.length > maxStarters || nextSubstitutes.length > maxSubstitutes) {
+      setLimitNotice(nextStarters.length > maxStarters
+        ? `Ce match accepte ${maxStarters} titulaires maximum.`
+        : `Ce match accepte ${maxSubstitutes} remplaçants maximum.`)
+      return
+    }
+    setLimitNotice('')
     void saveLineup({ ...match, date: dateKey(match.date) }, nextStarters, nextSubstitutes)
   }
 
@@ -470,24 +495,26 @@ export function MatchLineupEntry({
                 <div className="rounded-xl bg-blue-50 px-3 py-2">
                   <div className="flex items-center justify-between gap-2 text-xs font-black text-[#172554]">
                     <span className="inline-flex items-center gap-1.5"><JerseyIcon number={0} /> Titulaires</span>
-                    <span>{starters.length}<span className="font-semibold text-slate-500">/8</span></span>
+                    <span>{starters.length}<span className="font-semibold text-slate-500">/{maxStarters}</span></span>
                   </div>
                   <div
                     role="progressbar"
                     aria-label="Nombre de titulaires sélectionnés"
                     aria-valuemin={0}
-                    aria-valuemax={8}
-                    aria-valuenow={Math.min(starters.length, 8)}
+                    aria-valuemax={maxStarters}
+                    aria-valuenow={Math.min(starters.length, maxStarters)}
                     className="mt-2 h-1.5 overflow-hidden rounded-full bg-blue-200"
                   >
-                    <div className="h-full rounded-full bg-[#1e3a8a] transition-[width] duration-300" style={{ width: `${Math.min(starters.length / 8, 1) * 100}%` }} />
+                    <div className="h-full rounded-full bg-[#1e3a8a] transition-[width] duration-300" style={{ width: `${Math.min(starters.length / maxStarters, 1) * 100}%` }} />
                   </div>
                 </div>
                 <div className="flex items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs font-black text-amber-950">
                   <span className="inline-flex items-center gap-1.5"><Armchair aria-hidden="true" className="size-4" /> Remplaçants</span>
-                  <span>{substitutes.length}</span>
+                  <span>{substitutes.length}{Number.isFinite(maxSubstitutes) ? `/${maxSubstitutes}` : ''}</span>
                 </div>
               </div>
+              {lineupLimit && <p className="mt-2 text-[10px] font-bold text-indigo-800">Format tournoi : {maxStarters} titulaires et {maxSubstitutes} remplaçants maximum.</p>}
+              {limitNotice && <p role="alert" className="mt-2 text-[10px] font-bold text-rose-700">{limitNotice}</p>}
               <p className="mt-2 text-[10px] font-medium text-slate-500">Appuie sur un nom pour ouvrir sa fiche. Tu peux retirer un rôle avec ×.</p>
             </div>
             <ul className="grid gap-2">
@@ -511,7 +538,7 @@ export function MatchLineupEntry({
                         title="Commence le match"
                         aria-label={`${currentRole === 'starter' ? 'Retirer : ' : 'Choisir : '}commence le match pour ${player.firstName} ${player.lastName}`}
                         aria-pressed={currentRole === 'starter'}
-                        disabled={currentRole !== 'starter' && starters.length >= 8}
+                        disabled={currentRole !== 'starter' && starters.length >= maxStarters}
                         onClick={() => updateRole(player.number, 'starter')}
                         className={`${buttonClass} !h-10 !w-auto gap-1.5 px-2 text-[10px] font-extrabold sm:!h-9 sm:px-2.5 ${currentRole === 'starter' ? 'border-[#172554] bg-[#172554] text-white ring-2 ring-[#d4af37]/70' : 'border-[#172554]/20 bg-white text-[#172554] hover:bg-blue-50'}`}
                       >
@@ -523,6 +550,7 @@ export function MatchLineupEntry({
                         title="Peut entrer en cours de jeu"
                         aria-label={`${currentRole === 'substitute' ? 'Retirer : ' : 'Choisir : '}peut entrer en cours de jeu pour ${player.firstName} ${player.lastName}`}
                         aria-pressed={currentRole === 'substitute'}
+                        disabled={currentRole !== 'substitute' && substitutes.length >= maxSubstitutes}
                         onClick={() => updateRole(player.number, 'substitute')}
                         className={`${buttonClass} !h-10 !w-auto gap-1.5 px-2 text-[10px] font-extrabold sm:!h-9 sm:px-2.5 ${currentRole === 'substitute' ? 'border-amber-500 bg-amber-100 text-amber-950 ring-2 ring-amber-300' : 'border-[#172554]/20 bg-white text-[#172554] hover:bg-amber-50'}`}
                       >
@@ -545,9 +573,9 @@ export function MatchLineupEntry({
                 )
               })}
             </ul>
-            {starters.length >= 8 && (
+            {starters.length >= maxStarters && (
               <p role="status" className="mt-1 text-xs font-medium text-amber-800">
-                Les 8 places de titulaires sont prises. Retire d’abord un titulaire avec le bouton × pour en choisir un autre.
+                Les {maxStarters} places de titulaires sont prises. Retire d’abord un titulaire avec le bouton × pour en choisir un autre.
               </p>
             )}
           </>

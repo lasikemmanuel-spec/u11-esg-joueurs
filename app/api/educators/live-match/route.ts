@@ -263,23 +263,31 @@ export async function GET(request: Request) {
   }
 
   const date = params.get('date') ?? ''
-  const team = params.get('team')
+  const teamParam = params.get('team')
   const slotColumn = Number(params.get('slotColumn'))
-  if (!isValidMatchDate(date) || (team !== 'E1' && team !== 'E2') ||
+  if (!isValidMatchDate(date) || (teamParam !== 'E1' && teamParam !== 'E2') ||
     !Number.isSafeInteger(slotColumn) || slotColumn < 2 || (slotColumn - 2) % 4 !== 0) {
     return jsonResponse({ error: 'Match invalide.' }, 400)
   }
+  const team = teamParam
 
   try {
-    // The caller already has the scheduled match. Loading a saved live session
-    // only needs its stable key; the first write still validates the match and
-    // lineup against Google Sheets before accepting any changes.
+    const { results } = await findMatch({ date, team, slotColumn })
+    const lineups = await getMatchLineups(results.entries, { cacheForSeconds: 0 })
+    const officialLineup = lineups.find((item) =>
+      item.date === date && item.team === team && item.slotColumn === slotColumn,
+    )
     const session = await getSavedLiveMatch({ date, team, slotColumn }, { cacheForSeconds: 5 })
     if (session && (!isLiveSession(session) || session.date !== date || session.team !== team || session.slotColumn !== slotColumn)) {
       throw new Error('Les données sauvegardées du match sont invalides.')
     }
     if (session) validateEventTimeline(session)
-    return jsonResponse({ session })
+    return jsonResponse({
+      session,
+      officialLineup: officialLineup
+        ? { starters: officialLineup.starters, substitutes: officialLineup.substitutes }
+        : null,
+    })
   } catch (error) {
     console.error('Erreur de lecture du match en direct:', error)
     const message = error instanceof Error ? error.message : ''

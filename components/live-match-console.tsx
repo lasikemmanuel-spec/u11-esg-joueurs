@@ -63,6 +63,20 @@ function playerName(players: PublicPlayer[], number: number) {
   return player ? `${player.firstName} ${player.lastName}` : `N° ${number}`
 }
 
+function isOfficialLineup(value: unknown): value is { starters: number[]; substitutes: number[] } {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
+  const lineup = value as Record<string, unknown>
+  return Array.isArray(lineup.starters) && lineup.starters.length > 0 && lineup.starters.length <= 8 &&
+    lineup.starters.every((number) => typeof number === 'number' && Number.isSafeInteger(number) && number > 0) &&
+    Array.isArray(lineup.substitutes) &&
+    lineup.substitutes.every((number) => typeof number === 'number' && Number.isSafeInteger(number) && number > 0) &&
+    new Set([...lineup.starters, ...lineup.substitutes]).size === lineup.starters.length + lineup.substitutes.length
+}
+
+function sameNumberSet(left: number[], right: number[]) {
+  return left.length === right.length && left.every((number) => right.includes(number))
+}
+
 function formatClock(totalSeconds: number) {
   const minutes = Math.floor(totalSeconds / 60)
   const seconds = totalSeconds % 60
@@ -290,6 +304,8 @@ export function LiveMatchConsole({
   onFinalized: () => void
 }) {
   const [session, setSession] = useState<LiveMatchSession | null>(null)
+  const [officialLineup, setOfficialLineup] = useState({ starters, substitutes })
+  const [lineupRefreshNotice, setLineupRefreshNotice] = useState('')
   const [mounted, setMounted] = useState(false)
   const [now, setNow] = useState(Date.now())
   const [loading, setLoading] = useState(true)
@@ -476,21 +492,29 @@ export function LiveMatchConsole({
         setDraftFormats(settings.formats.map((format) => ({ ...format })) as LiveMatchSettings['formats'])
 
         const response = await fetch(`/api/educators/live-match?${params}`, { cache: 'no-store' })
-        const result = await response.json() as { error?: string; session?: LiveMatchSession | null }
+        const result = await response.json() as {
+          error?: string
+          session?: LiveMatchSession | null
+          officialLineup?: unknown
+        }
         if (!response.ok) throw new Error(result.error ?? 'Impossible de charger le match.')
+        const latestLineup = isOfficialLineup(result.officialLineup)
+          ? result.officialLineup
+          : { starters, substitutes }
+        if (isOfficialLineup(result.officialLineup)) setOfficialLineup(latestLineup)
         const saved = result.session ?? offlineCached
         const initial = saved
           ? {
               ...saved,
-              ...(canRefreshLiveMatchLineup(saved) ? { starters, substitutes } : {}),
+              ...(canRefreshLiveMatchLineup(saved) ? latestLineup : {}),
               format: saved.format ?? DEFAULT_LIVE_MATCH_FORMAT,
             }
           : createLiveMatchSession({
               date: match.date,
               team: match.team,
               slotColumn: match.slotColumn,
-              starters,
-              substitutes,
+              starters: latestLineup.starters,
+              substitutes: latestLineup.substitutes,
               format: settings.formats[0],
             })
         if (active) {
@@ -646,11 +670,11 @@ export function LiveMatchConsole({
     }
   }, [now, session])
   const summary = summaryState.summary
-  const officialPlayerNumbers = new Set([...starters, ...substitutes])
+  const officialPlayerNumbers = new Set([...officialLineup.starters, ...officialLineup.substitutes])
   const livePlayerNumbers = session ? [...session.starters, ...session.substitutes] : []
   const absentLivePlayerNumbers = livePlayerNumbers.filter((number) => !officialPlayerNumbers.has(number))
   const likelyOfficialTargets = session
-    ? starters.filter((number) => !session.starters.includes(number) || !livePlayerNumbers.includes(number))
+    ? officialLineup.starters.filter((number) => !session.starters.includes(number) || !livePlayerNumbers.includes(number))
     : []
   const resolvedAbsentPlayerNumber = correctionAbsentPlayerNumber ||
     (absentLivePlayerNumbers.length === 1 ? String(absentLivePlayerNumbers[0]) : '')
@@ -769,25 +793,74 @@ export function LiveMatchConsole({
     if (!session) return
     unlockAudio()
     localReadyFormatRef.current = false
-    const phase = session.phase === 'ready'
+    let sessionToStart = session
+    if (session.phase === 'ready' && typeof navigator !== 'undefined' && !navigator.onLine) {
+      setError('Connexion nécessaire pour vérifier la feuille officielle avant de démarrer le direct.')
+      return
+    }
+    if (session.phase === 'ready') {
+      let verifiedLineup: { starters: number[]; substitutes: number[] }
+      try {
+        const params = new URLSearchParams({
+          date: match.date,
+          team: match.team,
+          slotColumn: String(match.slotColumn),
+        })
+        const response = await fetch(`/api/educators/live-match?${params}`, { cache: 'no-store' })
+        const result = await response.json() as { error?: string; officialLineup?: unknown }
+        if (!response.ok) throw new Error(result.error ?? 'Impossible de vérifier la feuille officielle.')
+        if (!isOfficialLineup(result.officialLineup)) {
+          throw new Error('Enregistre d’abord les titulaires et remplaçants sur la feuille officielle.')
+        }
+        verifiedLineup = result.officialLineup
+      } catch (verificationError) {
+        setError(verificationError instanceof Error ? verificationError.message : 'Impossible de vérifier la feuille officielle.')
+        return
+      }
+      setError('')
+      setOfficialLineup(verifiedLineup)
+      if (
+        !sameNumberSet(session.starters, verifiedLineup.starters) ||
+        !sameNumberSet(session.substitutes, verifiedLineup.substitutes)
+      ) {
+        const refreshedSession = {
+          ...session,
+          starters: verifiedLineup.starters,
+          substitutes: verifiedLineup.substitutes,
+        }
+        setSession(refreshedSession)
+        saveOfflineLiveMatch(refreshedSession)
+        setLineupRefreshNotice('La feuille a changé : vérifie la composition actualisée, puis appuie de nouveau sur Démarrer.')
+        return
+      }
+      setLineupRefreshNotice('')
+      sessionToStart = {
+        ...session,
+        starters: verifiedLineup.starters,
+        substitutes: verifiedLineup.substitutes,
+      }
+      setSession(sessionToStart)
+      saveOfflineLiveMatch(sessionToStart)
+    }
+    const phase = sessionToStart.phase === 'ready'
       ? 'firstHalf'
-      : session.phase === 'halftime'
+      : sessionToStart.phase === 'halftime'
         ? 'secondHalf'
-        : session.phase === 'secondHalftime'
+        : sessionToStart.phase === 'secondHalftime'
           ? 'thirdPeriod'
-          : session.phase
-    const startedAt = session.startedAt ?? (
-      session.phase === 'ready' ? new Date().toISOString() : undefined
+          : sessionToStart.phase
+    const startedAt = sessionToStart.startedAt ?? (
+      sessionToStart.phase === 'ready' ? new Date().toISOString() : undefined
     )
-    const historyStartedAt = session.historyStartedAt ?? (
-      session.phase === 'ready' ? startedAt : undefined
+    const historyStartedAt = sessionToStart.historyStartedAt ?? (
+      sessionToStart.phase === 'ready' ? startedAt : undefined
     )
     await persistSession({
-      ...session,
+      ...sessionToStart,
       ...(startedAt ? { startedAt } : {}),
       ...(historyStartedAt ? { historyStartedAt } : {}),
       phase,
-      elapsedSeconds: getLiveElapsedSeconds(session, now),
+      elapsedSeconds: getLiveElapsedSeconds(sessionToStart, now),
       runningSince: new Date().toISOString(),
     })
   }
@@ -890,8 +963,8 @@ export function LiveMatchConsole({
         session,
         absentPlayerNumber,
         officialPlayerNumber,
-        starters,
-        substitutes,
+        officialLineup.starters,
+        officialLineup.substitutes,
       )
       calculateLiveMatchSummary(correctedSession, now)
       await persistSession(correctedSession)
@@ -1232,6 +1305,35 @@ export function LiveMatchConsole({
                   <p className="text-5xl font-black tabular-nums">{summary?.goalsAgainst ?? 0}</p>
                 </div>
               </div>
+              {session.phase === 'ready' && (
+                <section className="mt-4 rounded-xl border border-emerald-300/25 bg-emerald-300/5 p-3 text-left" aria-label="Composition vérifiée avant le direct">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-xs font-black text-emerald-100">Titulaires et remplaçants</h3>
+                    <span className="text-[10px] font-semibold text-white/55">Feuille officielle du match</span>
+                  </div>
+                  {lineupRefreshNotice && (
+                    <p role="status" className="mb-2 rounded-lg bg-amber-300/15 px-2.5 py-2 text-[11px] font-bold text-amber-100">
+                      {lineupRefreshNotice}
+                    </p>
+                  )}
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <p className="mb-1 text-[10px] font-black uppercase tracking-wide text-sky-200">Titulaires ({session.starters.length})</p>
+                      <p className="text-[11px] leading-relaxed text-white/85">
+                        {session.starters.map((number) => playerName(players, number)).join(' · ')}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="mb-1 text-[10px] font-black uppercase tracking-wide text-amber-200">Remplaçants ({session.substitutes.length})</p>
+                      <p className="text-[11px] leading-relaxed text-white/85">
+                        {session.substitutes.length > 0
+                          ? session.substitutes.map((number) => playerName(players, number)).join(' · ')
+                          : 'Aucun remplaçant enregistré'}
+                      </p>
+                    </div>
+                  </div>
+                </section>
+              )}
               <div className="mt-3 flex flex-col items-center gap-1.5">
                 <div className="flex items-center justify-center gap-2">
                   <p className={`font-mono text-4xl font-black tabular-nums ${isPeriodOvertime ? 'text-rose-300' : 'text-amber-300'}`}>
@@ -1400,7 +1502,7 @@ export function LiveMatchConsole({
                                 className="mt-1 h-10 w-full rounded-lg border border-white/15 bg-[#101c41] px-2 text-sm text-white"
                               >
                                 <option value="">Choisir le joueur officiel</option>
-                                {starters.map((number) => (
+                                {officialLineup.starters.map((number) => (
                                   <option key={number} value={number}>{playerName(players, number)} · titulaire</option>
                                 ))}
                               </select>

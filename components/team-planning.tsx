@@ -1695,6 +1695,15 @@ export function TeamPlanning({
                           >
                             <CalendarPlus aria-hidden="true" className="size-4" />
                           </button>
+                          <button
+                            type="button"
+                            onClick={() => editEvent(event)}
+                            aria-label={`Modifier ${event.title}`}
+                            title="Modifier cet événement"
+                            className={iconButtonClass}
+                          >
+                            <Pencil aria-hidden="true" className="size-4" />
+                          </button>
                         </span>
                       )}
                     </div>

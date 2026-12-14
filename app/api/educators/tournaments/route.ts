@@ -200,7 +200,7 @@ async function getDashboard() {
     tournament.matches.some((match) => match.slotColumn >= 2),
   )
   const lineups = hasLegacyLinkedMatches
-    ? await getMatchLineups(results.entries, { cacheForSeconds: 0 })
+    ? await getMatchLineups(results.entries, { cacheForSeconds: 30 })
     : []
 
   const entryByKey = new Map(results.entries.map((entry) => [

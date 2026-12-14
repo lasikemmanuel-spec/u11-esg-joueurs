@@ -32,9 +32,9 @@ const END_DATE_HEADER = 'Date de fin'
 const TOURNAMENT_FORMAT_HEADER = 'Format du tournoi'
 const PLANNING_HEADERS = [...BASE_PLANNING_HEADERS, ...SERIES_HEADERS, END_DATE_HEADER, TOURNAMENT_FORMAT_HEADER]
 
-async function getPlanningRows() {
+async function getPlanningRows(options: { cacheForSeconds?: number } = {}) {
   await ensureAuthenticatedSheetTab(PLANNING_TAB)
-  const { sheetTitle, rows } = await getAuthenticatedSheetRows(PLANNING_TAB)
+  const { sheetTitle, rows } = await getAuthenticatedSheetRows(PLANNING_TAB, options)
 
   if (rows.length === 0 || !rows[0].some(Boolean)) {
     await updateAuthenticatedSheetValues([{
@@ -144,8 +144,8 @@ function eventToRow(event: PlanningEvent) {
   ]
 }
 
-export async function getTeamPlanningEvents() {
-  const { rows } = await getPlanningRows()
+export async function getTeamPlanningEvents(options: { cacheForSeconds?: number } = {}) {
+  const { rows } = await getPlanningRows(options)
   return rows.slice(1)
     .map(rowToEvent)
     .filter((event): event is PlanningEvent => event !== null)

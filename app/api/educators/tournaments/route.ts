@@ -136,10 +136,10 @@ function parsePlayerMatchStats(
 
 async function getDashboard() {
   const [tournaments, results, sessions, planningEvents] = await Promise.all([
-    getTournaments(),
+    getTournaments({ cacheForSeconds: 15 }),
     getMatchResults(),
-    getSavedLiveMatches({ cacheForSeconds: 0 }),
-    getTeamPlanningEvents(),
+    getSavedLiveMatches({ cacheForSeconds: 5 }),
+    getTeamPlanningEvents({ cacheForSeconds: 30 }),
   ])
 
   const hasLegacyLinkedMatches = tournaments.some((tournament) =>

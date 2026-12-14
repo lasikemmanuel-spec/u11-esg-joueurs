@@ -83,7 +83,7 @@ export default async function Page() {
       console.error('Impossible de charger les présences aux entraînements:', error)
       return { data: fallbackTrainingAttendance, error: true }
     }) : { data: fallbackTrainingAttendance, error: false },
-    educator ? getTeamPlanningEvents().then((events) => ({
+    educator ? getTeamPlanningEvents({ cacheForSeconds: 30 }).then((events) => ({
       data: events.filter((event) => event.type === 'tournament'),
       error: false,
     })).catch((error) => {

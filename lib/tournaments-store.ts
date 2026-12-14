@@ -64,10 +64,15 @@ function escapeTab(title: string) {
   return title.replace(/'/g, "''")
 }
 
-async function getTable(tab: string, headers: string[], legacyHeaders: string[]) {
+async function getTable(
+  tab: string,
+  headers: string[],
+  legacyHeaders: string[],
+  options: { cacheForSeconds?: number } = {},
+) {
   await ensureAuthenticatedSheetTab(tab)
   await ensureAuthenticatedSheetColumnCount(tab, headers.length)
-  const { sheetTitle, rows } = await getAuthenticatedSheetRows(tab, { cacheForSeconds: 0 })
+  const { sheetTitle, rows } = await getAuthenticatedSheetRows(tab, options)
   if (rows.length === 0 || !rows[0]?.some(Boolean)) {
     await updateAuthenticatedSheetValues([{
       range: `'${escapeTab(sheetTitle)}'!A1:${columnName(headers.length - 1)}1`,
@@ -313,10 +318,10 @@ function serializeTournamentMatchRow(match: TournamentMatch): string[] {
   ]
 }
 
-export async function getTournaments(): Promise<TournamentWithMatches[]> {
+export async function getTournaments(options: { cacheForSeconds?: number } = {}): Promise<TournamentWithMatches[]> {
   const [tournamentTable, matchTable] = await Promise.all([
-    getTable(TOURNAMENTS_TAB, TOURNAMENT_HEADERS, LEGACY_TOURNAMENT_HEADERS),
-    getTable(TOURNAMENT_MATCHES_TAB, TOURNAMENT_MATCH_HEADERS, LEGACY_TOURNAMENT_MATCH_HEADERS),
+    getTable(TOURNAMENTS_TAB, TOURNAMENT_HEADERS, LEGACY_TOURNAMENT_HEADERS, options),
+    getTable(TOURNAMENT_MATCHES_TAB, TOURNAMENT_MATCH_HEADERS, LEGACY_TOURNAMENT_MATCH_HEADERS, options),
   ])
   const tournaments = tournamentTable.rows.slice(1).flatMap((row) => {
     const tournament = parseTournament(row)

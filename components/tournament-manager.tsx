@@ -7,7 +7,9 @@ import {
   ChevronUp,
   Clock,
   LoaderCircle,
+  Map as GoogleMapIcon,
   MapPin,
+  Navigation,
   Pencil,
   Plus,
   Radio,
@@ -967,12 +969,47 @@ export function TournamentManager({
                         {displayDate(tournament.startDate)}
                         {tournament.endDate !== tournament.startDate ? ` – ${displayDate(tournament.endDate)}` : ''}
                       </span>
-                      {tournament.location && (
-                        <span className="inline-flex items-center gap-1 text-foreground">
-                          <MapPin aria-hidden="true" className="size-3.5 text-amber-600 dark:text-amber-300" />
-                          {tournament.location}
-                        </span>
-                      )}
+                      {tournament.location && (() => {
+                        const query = encodeURIComponent(tournament.location).replace(/%20/g, '+')
+                        return (
+                          <span className="inline-flex min-w-0 flex-wrap items-center gap-1.5 text-foreground">
+                            <MapPin aria-hidden="true" className="size-3.5 shrink-0 text-amber-600 dark:text-amber-300" />
+                            <span className="break-words">{tournament.location}</span>
+                            <span className="ml-1 inline-flex shrink-0 items-center gap-1">
+                              <a
+                                href={`https://maps.google.com/?q=${query}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label={`Ouvrir ${tournament.location} dans Google Maps`}
+                                title="Google Maps"
+                                className="grid size-8 place-items-center rounded-lg bg-[#4285F4] text-white shadow-sm transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#172554]"
+                              >
+                                <GoogleMapIcon aria-hidden="true" className="size-4" />
+                              </a>
+                              <a
+                                href={`https://waze.com/ul?q=${query}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label={`Ouvrir ${tournament.location} dans Waze`}
+                                title="Waze"
+                                className="grid size-8 place-items-center rounded-lg bg-[#33CCFF] text-[#10213f] shadow-sm transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#172554]"
+                              >
+                                <Navigation aria-hidden="true" className="size-4" />
+                              </a>
+                              <a
+                                href={`https://maps.apple.com/?q=${query}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label={`Ouvrir ${tournament.location} dans Plans`}
+                                title="Plans"
+                                className="grid size-8 place-items-center rounded-lg bg-[#172554] text-white shadow-sm transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]"
+                              >
+                                <MapPin aria-hidden="true" className="size-4" />
+                              </a>
+                            </span>
+                          </span>
+                        )
+                      })()}
                     </div>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold text-muted-foreground">
                       <span>{tournament.matches.length} match{tournament.matches.length === 1 ? '' : 's'}</span>

@@ -501,6 +501,29 @@ export async function POST(request: Request) {
       return jsonResponse({ ok: true, tournament: updated })
     }
 
+    if (body.action === 'updateConvocations') {
+      const tournamentId = typeof body.tournamentId === 'string' ? body.tournamentId : ''
+      if (!/^[0-9a-f-]{36}$/i.test(tournamentId) || !Array.isArray(body.convokedPlayers)) {
+        return jsonResponse({ error: 'Sélection de joueurs invalide.' }, 400)
+      }
+      const roster = await getRoster()
+      const rosterNumbers = new Set(roster.players.map((player) => player.number))
+      const numbers = body.convokedPlayers
+      if (
+        numbers.length > rosterNumbers.size ||
+        numbers.some((value) => typeof value !== 'number' || !Number.isSafeInteger(value) || !rosterNumbers.has(value)) ||
+        new Set(numbers).size !== numbers.length
+      ) {
+        return jsonResponse({ error: 'Vérifie les joueurs sélectionnés.' }, 400)
+      }
+      const updated = await updateTournament(tournamentId, (current) => ({
+        ...current,
+        convokedPlayers: numbers as number[],
+      }))
+      revalidateTag('google-sheet', { expire: 0 })
+      return jsonResponse({ ok: true, tournament: updated })
+    }
+
     if (body.action === 'delete') {
       const tournamentId = typeof body.tournamentId === 'string' ? body.tournamentId : ''
       if (!/^[0-9a-f-]{36}$/i.test(tournamentId)) {

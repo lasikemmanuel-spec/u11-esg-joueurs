@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Check, LoaderCircle, Minus, Plus, Radio, Save, Users, X } from 'lucide-react'
+import { Check, LoaderCircle, Minus, Plus, Radio, Save, Search, Users, X } from 'lucide-react'
 import type { PublicPlayer } from '@/lib/players'
 import {
   TOURNAMENT_STAGE_PRESETS,
@@ -37,6 +37,90 @@ function listTournamentDays(startDate: string, endDate: string): string[] {
 
 function playerLabel(player: PublicPlayer | undefined, number: number) {
   return player ? `${player.firstName} ${player.lastName}` : `N° ${number}`
+}
+
+export function TournamentConvocationDialog({
+  tournament,
+  players,
+  saving,
+  onClose,
+  onSave,
+}: {
+  tournament: TournamentDashboardData['tournaments'][number]
+  players: PublicPlayer[]
+  saving: boolean
+  onClose: () => void
+  onSave: (numbers: number[]) => Promise<void>
+}) {
+  const [selected, setSelected] = useState(() => new Set(tournament.convokedPlayers))
+  const [query, setQuery] = useState('')
+  const [saveError, setSaveError] = useState('')
+  const filteredPlayers = useMemo(() => {
+    const normalizedQuery = query.trim().toLocaleLowerCase('fr-FR')
+    return [...players]
+      .filter((player) => `${player.firstName} ${player.lastName}`.toLocaleLowerCase('fr-FR').includes(normalizedQuery))
+      .sort((a, b) => a.firstName.localeCompare(b.firstName, 'fr-FR') || a.lastName.localeCompare(b.lastName, 'fr-FR'))
+  }, [players, query])
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="tournament-convocations-title"
+      onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) onClose() }}
+      className="fixed inset-0 z-[110] flex items-end justify-center bg-[#07102a]/75 p-2 backdrop-blur-sm sm:items-center sm:p-4"
+    >
+      <section className="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-2xl">
+        <header className="flex items-center justify-between border-b border-border bg-muted/40 px-4 py-3">
+          <div>
+            <h2 id="tournament-convocations-title" className="text-base font-black">Joueurs convoqués</h2>
+            <p className="text-xs text-muted-foreground">{tournament.name} · {selected.size} sélectionné{selected.size === 1 ? '' : 's'}</p>
+          </div>
+          <button type="button" onClick={onClose} disabled={saving} aria-label="Fermer" className="grid size-9 place-items-center rounded-full border border-border bg-background disabled:opacity-50">
+            <X aria-hidden="true" className="size-4" />
+          </button>
+        </header>
+        <label className="relative m-3">
+          <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Rechercher un joueur" aria-label="Rechercher un joueur" className="h-11 w-full rounded-xl border border-border bg-background pl-9 pr-3 text-sm" />
+        </label>
+        <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+          {filteredPlayers.map((player) => {
+            const checked = selected.has(player.number)
+            return (
+              <label key={player.number} className="flex min-h-11 cursor-pointer items-center gap-3 border-b border-border/60 px-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={() => setSelected((current) => {
+                    const next = new Set(current)
+                    if (next.has(player.number)) next.delete(player.number)
+                    else next.add(player.number)
+                    return next
+                  })}
+                  className="size-5 accent-[#1e3a8a]"
+                />
+                <span className="flex-1 font-semibold">{player.firstName} {player.lastName}</span>
+                <span className="text-xs text-muted-foreground">N° {player.number}</span>
+              </label>
+            )
+          })}
+          {filteredPlayers.length === 0 && <p className="p-4 text-center text-sm text-muted-foreground">Aucun joueur trouvé.</p>}
+        </div>
+        <footer className="flex justify-end gap-2 border-t border-border p-3">
+          <button type="button" onClick={onClose} disabled={saving} className="min-h-10 rounded-xl border border-border px-4 text-sm font-bold">Annuler</button>
+          <button type="button" onClick={() => {
+            setSaveError('')
+            void onSave([...selected]).catch((error: unknown) => setSaveError(error instanceof Error ? error.message : 'Impossible d’enregistrer la sélection.'))
+          }} disabled={saving} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#172554] px-4 text-sm font-black text-white disabled:opacity-50">
+            {saving && <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />}
+            Enregistrer
+          </button>
+        </footer>
+        {saveError && <p role="alert" className="border-t border-destructive/30 bg-destructive/10 px-4 py-2 text-xs font-bold text-destructive">{saveError}</p>}
+      </section>
+    </div>
+  )
 }
 
 export function TournamentMatchFormDialog({

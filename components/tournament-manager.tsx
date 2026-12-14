@@ -19,6 +19,7 @@ import {
 import type { Convocation } from '@/lib/convocations'
 import type { PublicPlayer } from '@/lib/players'
 import {
+  TournamentConvocationDialog,
   TournamentLineupDialog,
   TournamentMatchFormDialog,
 } from '@/components/tournament-dialogs'
@@ -125,6 +126,7 @@ export function TournamentManager({
     tournament: TournamentItem
     match: TournamentMatchProgress
   } | null>(null)
+  const [convocationDialogTournament, setConvocationDialogTournament] = useState<TournamentItem | null>(null)
   const [selectedMatchesByTournament, setSelectedMatchesByTournament] = useState<Record<string, string[]>>({})
 
   const load = useCallback(async () => {
@@ -400,6 +402,31 @@ export function TournamentManager({
 
       setMatchDialogState(null)
       await load()
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const saveTournamentConvocations = async (numbers: number[]) => {
+    if (!convocationDialogTournament) return
+    setSaving(true)
+    setError('')
+    try {
+      const response = await fetch('/api/educators/tournaments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'updateConvocations',
+          tournamentId: convocationDialogTournament.id,
+          convokedPlayers: numbers,
+        }),
+      })
+      const result = await response.json() as { error?: string }
+      if (!response.ok) throw new Error(result.error ?? 'Impossible d’enregistrer la sélection.')
+      setConvocationDialogTournament(null)
+      await load()
+    } catch (saveError) {
+      throw new Error(saveError instanceof Error ? saveError.message : 'Impossible d’enregistrer la sélection.')
     } finally {
       setSaving(false)
     }
@@ -823,18 +850,13 @@ export function TournamentManager({
               />
             </label>
           </div>
-          <p className="mt-2 text-[11px] text-muted-foreground">
-            Tu pourras choisir une durée différente pour chaque match du tournoi (ex. poules 1×10 min, finale 2×8 min).
-          </p>
+          <p className="mt-2 text-[11px] text-muted-foreground">Durée modifiable pour chaque match.</p>
 
           <fieldset className="mt-4 rounded-xl border border-border p-3">
             <legend className="px-1 text-xs font-black">
               Joueurs convoqués pour ce tournoi ({convokedPlayers.length})
             </legend>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[11px] text-muted-foreground">
-                Sélectionne les joueurs qui participent au tournoi : ils seront proposés pour les compositions et les stats.
-              </p>
               <div className="flex flex-wrap gap-2">
                 {convocations.length > 0 && (
                   <button
@@ -1025,10 +1047,10 @@ export function TournamentManager({
                     </p>
                     <button
                       type="button"
-                      onClick={() => startEdit(tournament)}
+                      onClick={() => setConvocationDialogTournament(tournament)}
                       className="text-[11px] font-bold text-blue-700 underline dark:text-blue-300"
                     >
-                      {tournament.convokedPlayers.length > 0 ? 'Ajuster la liste' : 'Sélectionner les convoqués'}
+                      {tournament.convokedPlayers.length > 0 ? 'Modifier' : 'Choisir les joueurs'}
                     </button>
                   </div>
                   {tournament.convokedPlayers.length > 0 ? (
@@ -1043,9 +1065,7 @@ export function TournamentManager({
                       ))}
                     </div>
                   ) : (
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Aucun joueur convoqué renseigné pour ce tournoi.
-                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">Aucun joueur sélectionné.</p>
                   )}
                 </div>
 
@@ -1066,10 +1086,7 @@ export function TournamentManager({
 
                     {tournament.matches.length === 0 ? (
                       <div className="rounded-xl border border-dashed border-border bg-muted/20 p-4 text-center text-xs text-muted-foreground">
-                        <p>Aucun match enregistré pour ce tournoi.</p>
-                        <p className="mt-1">
-                          Clique sur <strong>« Ajouter un match »</strong> pour saisir chaque rencontre (poule, quart, demi, finale…) avec sa propre durée, puis lance le mode Direct ou saisis le score.
-                        </p>
+                        <p>Ajoute un match pour renseigner l’adversaire et la durée.</p>
                       </div>
                     ) : (
                       <ol className="space-y-2.5">
@@ -1256,9 +1273,7 @@ export function TournamentManager({
                   <div>
                     <h4 className="mb-2 text-sm font-black">Temps de jeu & stats cumulées</h4>
                     {tournament.playerTotals.length === 0 ? (
-                      <p className="rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground">
-                        Convoque des joueurs ou saisis un match pour voir les buts, passes et minutes cumulées.
-                      </p>
+                      <p className="rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground">Les statistiques apparaîtront après les matchs.</p>
                     ) : (
                       <div className="overflow-hidden rounded-xl border border-border">
                         <div className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-2 bg-muted/50 px-3 py-2 text-[9px] font-black uppercase text-muted-foreground">
@@ -1317,9 +1332,7 @@ export function TournamentManager({
         <div className="rounded-2xl border border-dashed border-border p-8 text-center">
           <Trophy aria-hidden="true" className="mx-auto size-8 text-amber-500" />
           <p className="mt-2 text-sm font-black">Aucun tournoi enregistré</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Crée ton tournoi ci-dessus avec le lieu, les dates et les joueurs convoqués, puis ajoute tes matchs au fil de la journée.
-          </p>
+          <p className="mt-1 text-xs text-muted-foreground">Crée le tournoi, puis ajoute les matchs.</p>
         </div>
       ) : null}
 
@@ -1331,6 +1344,16 @@ export function TournamentManager({
           saving={saving}
           onClose={() => setMatchDialogState(null)}
           onSave={(payload) => saveTournamentMatch(matchDialogState.tournament.id, payload)}
+        />
+      )}
+
+      {convocationDialogTournament && (
+        <TournamentConvocationDialog
+          tournament={convocationDialogTournament}
+          players={players}
+          saving={saving}
+          onClose={() => setConvocationDialogTournament(null)}
+          onSave={saveTournamentConvocations}
         />
       )}
 

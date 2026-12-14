@@ -6,7 +6,7 @@ import { getMatchResults } from '@/lib/match-results'
 import { calculateLiveMatchSummary } from '@/lib/live-match-shared'
 import { getSavedLiveMatches } from '@/lib/live-match-store'
 import { getRoster } from '@/lib/players'
-import { getTeamPlanningEvents } from '@/lib/team-planning'
+import { getTeamPlanningEvents, saveTeamPlanningEvent } from '@/lib/team-planning'
 import {
   addTournamentMatch,
   addTournamentMatches,
@@ -319,8 +319,20 @@ async function getDashboard() {
       }]
     })
 
+    const planningEvent = planningEvents.find((event) =>
+      event.type === 'tournament' &&
+      event.team === tournament.team &&
+      event.date === tournament.startDate &&
+      event.endDate === tournament.endDate &&
+      event.title.toLocaleLowerCase('fr-FR') === tournament.name.toLocaleLowerCase('fr-FR'),
+    )
+
     return {
       ...tournament,
+      meetingTime: tournament.meetingTime || planningEvent?.meetingTime || '',
+      startTime: planningEvent?.startTime ?? '',
+      endTime: planningEvent?.endTime ?? '',
+      ...(planningEvent ? { agendaEventId: planningEvent.id } : {}),
       matches,
       playerTotals: [...playerTotals.entries()]
         .map(([number, total]) => ({ number, ...total }))
@@ -429,6 +441,7 @@ export async function POST(request: Request) {
       const address = typeof body.address === 'string' ? body.address.trim() : ''
       const city = typeof body.city === 'string' ? body.city.trim() : (typeof body.location === 'string' ? body.location.trim() : '')
       const location = [address, city].filter(Boolean).join(', ')
+      const meetingTime = typeof body.meetingTime === 'string' ? body.meetingTime.trim() : ''
       const startDate = typeof body.startDate === 'string' ? body.startDate : ''
       const endDate = typeof body.endDate === 'string' ? body.endDate : ''
       const periods = body.periods
@@ -436,6 +449,7 @@ export async function POST(request: Request) {
       const finalRanking = typeof body.finalRanking === 'string' ? body.finalRanking.trim() : ''
       if (
         !name || name.length > 100 || address.length > 140 || city.length > 80 || location.length > 225 || finalRanking.length > 80 ||
+        !isValidKickoffTime(meetingTime) ||
         !isTournamentSurface(surface) || (team !== 'E1' && team !== 'E2' && team !== 'both') ||
         !/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate) ||
         endDate < startDate || !isValidPeriods(periods) || !isValidMinutesPerPeriod(minutesPerPeriod)
@@ -453,6 +467,7 @@ export async function POST(request: Request) {
         address,
         city,
         location,
+        meetingTime,
         startDate,
         endDate,
         periods,
@@ -475,6 +490,10 @@ export async function POST(request: Request) {
       const address = typeof body.address === 'string' ? body.address.trim() : ''
       const city = typeof body.city === 'string' ? body.city.trim() : (typeof body.location === 'string' ? body.location.trim() : '')
       const location = [address, city].filter(Boolean).join(', ')
+      const meetingTime = typeof body.meetingTime === 'string' ? body.meetingTime.trim() : ''
+      const firstMatchId = typeof body.firstMatchId === 'string' ? body.firstMatchId : ''
+      const firstMatchTime = typeof body.firstMatchTime === 'string' ? body.firstMatchTime.trim() : ''
+      const agendaEventId = typeof body.agendaEventId === 'string' ? body.agendaEventId : ''
       const startDate = typeof body.startDate === 'string' ? body.startDate : ''
       const endDate = typeof body.endDate === 'string' ? body.endDate : ''
       const periods = body.periods
@@ -482,6 +501,7 @@ export async function POST(request: Request) {
       const finalRanking = typeof body.finalRanking === 'string' ? body.finalRanking.trim() : ''
       if (
         !tournamentId || !name || name.length > 100 || address.length > 140 || city.length > 80 || location.length > 225 || finalRanking.length > 80 ||
+        !isValidKickoffTime(meetingTime) || !isValidKickoffTime(firstMatchTime) ||
         !isTournamentSurface(surface) || (team !== 'E1' && team !== 'E2' && team !== 'both') ||
         !/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate) ||
         endDate < startDate || !isValidPeriods(periods) || !isValidMinutesPerPeriod(minutesPerPeriod)
@@ -499,6 +519,7 @@ export async function POST(request: Request) {
         address,
         city,
         location,
+        meetingTime,
         startDate,
         endDate,
         periods,
@@ -507,6 +528,23 @@ export async function POST(request: Request) {
         convokedPlayers,
         finalRanking,
       }))
+      if (firstMatchId) {
+        await updateTournamentMatch(tournamentId, firstMatchId, (current) => {
+          if (current.mode !== 'pending') {
+            throw new Error('L’heure ne peut plus être modifiée après le début du match.')
+          }
+          return { ...current, kickoffTime: firstMatchTime }
+        })
+      }
+      if (agendaEventId) {
+        const event = (await getTeamPlanningEvents({ cacheForSeconds: 0 })).find((item) => item.id === agendaEventId && item.type === 'tournament')
+        if (event) {
+          await saveTeamPlanningEvent({
+            ...event,
+            meetingTime,
+          }, 'update')
+        }
+      }
       revalidateTag('google-sheet', { expire: 0 })
       return jsonResponse({ ok: true, tournament: updated })
     }

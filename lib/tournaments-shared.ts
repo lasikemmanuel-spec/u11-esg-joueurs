@@ -20,6 +20,10 @@ export type Tournament = {
   address: string
   city: string
   location: string
+  meetingTime?: string
+  startTime?: string
+  endTime?: string
+  agendaEventId?: string
   startDate: string
   endDate: string
   periods: 1 | 2 | 3

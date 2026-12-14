@@ -117,6 +117,8 @@ export function TournamentManager({
   const [meetingTime, setMeetingTime] = useState('08:30')
   const [startTime, setStartTime] = useState('09:00')
   const [endTime, setEndTime] = useState('17:00')
+  const [firstMatchId, setFirstMatchId] = useState('')
+  const [firstMatchTime, setFirstMatchTime] = useState('')
 
   // Dialogs
   const [matchDialogState, setMatchDialogState] = useState<{
@@ -194,6 +196,8 @@ export function TournamentManager({
     setConvokedPlayers([])
     setFinalRanking('')
     setAddToAgenda(false)
+    setFirstMatchId('')
+    setFirstMatchTime('')
     setFormOpen(false)
   }
 
@@ -212,6 +216,11 @@ export function TournamentManager({
     setConvokedPlayers([])
     setFinalRanking('')
     setAddToAgenda(false)
+    setMeetingTime('08:30')
+    setStartTime('09:00')
+    setEndTime('17:00')
+    setFirstMatchId('')
+    setFirstMatchTime('')
     setFormOpen(true)
   }
 
@@ -229,6 +238,12 @@ export function TournamentManager({
     setConvokedPlayers(tournament.convokedPlayers)
     setFinalRanking(tournament.finalRanking)
     setAddToAgenda(false)
+    setMeetingTime(tournament.meetingTime ?? '')
+    setStartTime(tournament.startTime ?? '')
+    setEndTime(tournament.endTime ?? '')
+    const firstMatch = [...tournament.matches].sort((a, b) => a.date.localeCompare(b.date) || a.matchNumber - b.matchNumber)[0]
+    setFirstMatchId(firstMatch?.id ?? '')
+    setFirstMatchTime(firstMatch?.kickoffTime ?? '')
     setFormOpen(true)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
@@ -285,6 +300,8 @@ export function TournamentManager({
         minutesPerPeriod: Number(minutesPerPeriod),
         convokedPlayers,
         finalRanking: finalRanking.trim(),
+        meetingTime: editingTournamentId || addToAgenda ? meetingTime : '',
+        ...(editingTournamentId ? { firstMatchId, firstMatchTime, agendaEventId: data?.tournaments.find((item) => item.id === editingTournamentId)?.agendaEventId ?? '' } : {}),
       }
       const response = await fetch('/api/educators/tournaments', {
         method: 'POST',
@@ -881,6 +898,24 @@ export function TournamentManager({
                   </label>
                 </div>
               )}
+            </fieldset>
+          )}
+
+          {editingTournamentId && (
+            <fieldset className="mt-4 rounded-xl border border-border p-3">
+              <legend className="px-1 text-xs font-black">Horaires</legend>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="grid gap-1 text-xs font-bold">
+                  Heure de rendez-vous
+                  <input type="time" value={meetingTime} onChange={(event) => setMeetingTime(event.target.value)} className="h-10 rounded-lg border border-border bg-background px-3 text-sm font-normal" />
+                </label>
+                {firstMatchId ? (
+                  <label className="grid gap-1 text-xs font-bold">
+                    Heure du 1er match
+                    <input type="time" value={firstMatchTime} onChange={(event) => setFirstMatchTime(event.target.value)} className="h-10 rounded-lg border border-border bg-background px-3 text-sm font-normal" />
+                  </label>
+                ) : <p className="self-center text-xs text-muted-foreground">Ajoute un match pour renseigner son heure.</p>}
+              </div>
             </fieldset>
           )}
 

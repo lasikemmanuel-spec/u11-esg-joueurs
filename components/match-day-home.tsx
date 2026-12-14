@@ -168,6 +168,18 @@ function daysFromToday(date: string, today: string) {
   return Math.round((dateTime - todayTime) / 86_400_000)
 }
 
+function addDateDays(value: string, days: number) {
+  const date = new Date(`${value}T12:00:00`)
+  date.setDate(date.getDate() + days)
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+function mondayOfWeek(value: string) {
+  const date = new Date(`${value}T12:00:00`)
+  const daysSinceMonday = (date.getDay() + 6) % 7
+  return addDateDays(value, -daysSinceMonday)
+}
+
 export function MatchDayHome({
   entries,
   tournamentEvents,
@@ -243,20 +255,23 @@ export function MatchDayHome({
       goalsAgainst: null,
     })),
   ], today)
-  const tournamentsOnPlannedDate = upcomingTournaments
-    .filter((item) => item.date === plannedDate)
-    .map((item) => item.event)
+  const plannedWeekStart = plannedDate ? mondayOfWeek(plannedDate) : null
+  const plannedWeekEnd = plannedWeekStart ? addDateDays(plannedWeekStart, 6) : null
+  const tournamentsOnPlannedWeek = upcomingTournaments
+    .filter((item) => plannedWeekStart && plannedWeekEnd && item.date >= plannedWeekStart && item.date <= plannedWeekEnd)
   const latestResults = getLatestPlayedMatches(entries, today)
-  const matchesOnPlannedDate = useMemo(
-    () => plannedDate
+  const matchesOnPlannedWeek = useMemo(
+    () => plannedWeekStart && plannedWeekEnd
       ? entries.filter((entry) =>
-          normalizeMatchDate(entry.date) === plannedDate &&
+          normalizeMatchDate(entry.date) >= plannedWeekStart &&
+          normalizeMatchDate(entry.date) <= plannedWeekEnd &&
+          normalizeMatchDate(entry.date) >= today &&
           !entry.resultLabel &&
           entry.goalsFor === null &&
           entry.goalsAgainst === null,
         )
       : [],
-    [entries, plannedDate],
+    [entries, plannedWeekStart, plannedWeekEnd, today],
   )
   const lastMatchDate = useMemo(
     () => entries
@@ -267,9 +282,6 @@ export function MatchDayHome({
     [entries, today],
   )
   const daysUntilPlannedMatch = plannedDate ? daysFromToday(plannedDate, today) : null
-  const hasCallups = plannedDate !== null && convocationDates.some(
-    (date) => normalizeMatchDate(date) === plannedDate,
-  )
   return (
     <section
       aria-labelledby="match-day-home-title"
@@ -286,7 +298,7 @@ export function MatchDayHome({
                 ES Genech · Jour de match
               </p>
               <h2 id="match-day-home-title" className="mt-0.5 text-xl font-black sm:text-2xl">
-                {plannedDate ? 'Prochain rendez-vous' : 'Le calendrier des matchs'}
+                {plannedDate ? 'Rendez-vous de la semaine' : 'Le calendrier des matchs'}
               </h2>
             </div>
             {plannedDate && (
@@ -299,10 +311,10 @@ export function MatchDayHome({
             <>
               <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-bold capitalize text-white/80 sm:text-sm">
-                  {new Date(`${plannedDate}T12:00:00`).toLocaleDateString('fr-FR', {
-                    weekday: 'long',
-                    day: 'numeric',
-                    month: 'long',
+                  Du {new Date(`${plannedWeekStart}T12:00:00`).toLocaleDateString('fr-FR', {
+                    weekday: 'long', day: 'numeric', month: 'long',
+                  })} au {new Date(`${plannedWeekEnd}T12:00:00`).toLocaleDateString('fr-FR', {
+                    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
                   })}
                 </p>
                 {daysUntilPlannedMatch !== null && (
@@ -316,19 +328,22 @@ export function MatchDayHome({
                 )}
               </div>
               <div className="mt-2 grid items-stretch gap-2 sm:grid-cols-2">
-                {matchesOnPlannedDate.map((match) => {
+                {matchesOnPlannedWeek.map((match) => {
+                  const matchDate = normalizeMatchDate(match.date)
+                  const matchDaysAway = daysFromToday(matchDate, today)
+                  const hasMatchCallups = convocationDates.some((date) => normalizeMatchDate(date) === matchDate)
                   const savedLineup = matchLineups.lineups.find((lineup) =>
-                    normalizeMatchDate(lineup.date) === plannedDate &&
+                    normalizeMatchDate(lineup.date) === matchDate &&
                     lineup.team === match.team &&
                     lineup.slotColumn === match.slotColumn,
                   )
-                  const lineupSaveKey = `${plannedDate}-${match.team}-${match.slotColumn}`
+                  const lineupSaveKey = `${matchDate}-${match.team}-${match.slotColumn}`
                   const canStartDirect = Boolean(
                     canManageMatches && savedLineup && savedLineup.starters.length > 0,
                   )
                   const calledPlayers = convocations.flatMap((player) => {
                     const callup = player.matches.find((item) =>
-                      normalizeMatchDate(item.date) === plannedDate &&
+                      normalizeMatchDate(item.date) === matchDate &&
                       (item.team === match.team || item.team === 'E1+E2') &&
                       (item.status === 'called' || item.status === 'calledAbsent' || item.status === 'present'),
                     )
@@ -382,6 +397,12 @@ export function MatchDayHome({
                         </div>
                         <div className="flex min-w-0 flex-wrap items-center gap-1 text-[9px] font-bold sm:text-[10px]">
                           <span className={[
+                            'inline-flex shrink-0 items-center rounded-full px-2 py-1 capitalize',
+                            match.team === 'E1' ? 'border border-white/10 bg-black/10' : 'bg-white/55',
+                          ].join(' ')}>
+                            {new Date(`${matchDate}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })}
+                          </span>
+                          <span className={[
                             'inline-flex shrink-0 items-center rounded-full px-2 py-1',
                             match.team === 'E1' ? 'border border-sky-200/25 bg-white/10' : 'bg-white/65',
                           ].join(' ')}>
@@ -403,12 +424,11 @@ export function MatchDayHome({
                               {match.kickoffTime}
                             </span>
                           )}
-                          {daysUntilPlannedMatch !== null &&
-                            daysUntilPlannedMatch >= 0 &&
-                            daysUntilPlannedMatch <= 15 &&
+                          {matchDaysAway >= 0 &&
+                            matchDaysAway <= 15 &&
                             (match.homeAway === 'Domicile' || match.homeAway === 'Extérieur') && (
                               <MatchWeather
-                                date={plannedDate}
+                                date={matchDate}
                                 eventTime={match.kickoffTime}
                                 homeAway={match.homeAway}
                                 opponent={match.opponent}
@@ -426,7 +446,7 @@ export function MatchDayHome({
                             disabled={matchLineups.pendingKeys.has(lineupSaveKey)}
                             onClick={() => {
                               setLineupToStartLive({
-                                match: { ...match, date: plannedDate },
+                                match: { ...match, date: matchDate },
                                 lineup: savedLineup,
                               })
                             }}
@@ -444,15 +464,15 @@ export function MatchDayHome({
                         teamName={`ES Genech ${match.team === 'E1' ? '1' : '2'}`}
                         players={calledPlayers}
                         canShowLicenseNumbers={canManageMatches && rosterPlayers.length > 0}
-                        hasCallups={hasCallups}
+                        hasCallups={hasMatchCallups}
                         onOpenMatchSheet={() => setLineupOpenRequest({
-                          key: `${plannedDate}-${match.team}-${match.slotColumn}`,
+                          key: `${matchDate}-${match.team}-${match.slotColumn}`,
                           requestId: Date.now(),
                         })}
                       />
                       {canManageMatches && (
                         <MatchLineupEntry
-                          match={{ ...match, date: plannedDate }}
+                          match={{ ...match, date: matchDate }}
                           matchEntries={entries}
                           players={players}
                           playerStats={[]}
@@ -471,7 +491,7 @@ export function MatchDayHome({
                     </div>
                   )
                 })}
-                {tournamentsOnPlannedDate.map((event) => {
+                {tournamentsOnPlannedWeek.map(({ event, date }) => {
                   const location = event.location.trim()
                   const query = encodeURIComponent(location).replace(/%20/g, '+')
                   const teamLabel = event.team === 'both'
@@ -490,6 +510,9 @@ export function MatchDayHome({
                           <p className="text-[9px] font-black uppercase tracking-[0.16em] text-violet-100">Tournoi · {teamLabel}</p>
                           <h3 className="mt-0.5 break-words text-base font-black leading-tight">{event.title}</h3>
                           <p className="mt-1 text-[10px] font-bold text-white/75">{formatLabel}</p>
+                          <p className="mt-1 text-[10px] font-bold capitalize text-violet-100">
+                            {new Date(`${date}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
+                          </p>
                         </div>
                       </div>
                       {(event.meetingTime || event.startTime) && (

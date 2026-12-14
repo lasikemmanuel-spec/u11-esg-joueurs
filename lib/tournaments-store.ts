@@ -25,7 +25,7 @@ const LEGACY_TOURNAMENT_HEADERS = [
 ]
 const TOURNAMENT_HEADERS = [
   ...LEGACY_TOURNAMENT_HEADERS,
-  'Lieu', 'Joueurs convoqués', 'Classement final',
+  'Lieu', 'Joueurs convoqués', 'Classement final', 'Adresse', 'Ville',
 ]
 
 const LEGACY_TOURNAMENT_MATCH_HEADERS = ['ID tournoi', 'N° match', 'Date', 'Équipe', 'Colonne feuille']
@@ -115,6 +115,8 @@ function parseTournament(row: string[]): Tournament | null {
     (periods !== 1 && periods !== 2 && periods !== 3) || !Number.isSafeInteger(minutesPerPeriod) ||
     minutesPerPeriod < 1 || minutesPerPeriod > 60 || playersOnPitch !== getTournamentPlayersOnPitch(surface)
   ) return null
+  const address = cell(row, 13)
+  const city = cell(row, 14) || cell(row, 10)
   return {
     id,
     name,
@@ -126,7 +128,9 @@ function parseTournament(row: string[]): Tournament | null {
     minutesPerPeriod,
     playersOnPitch,
     createdAt: cell(row, 9),
-    location: cell(row, 10),
+    address,
+    city,
+    location: [address, city].filter(Boolean).join(', '),
     convokedPlayers: parseNumberListCell(cell(row, 11)),
     finalRanking: cell(row, 12),
   }
@@ -275,6 +279,8 @@ function serializeTournamentRow(tournament: Tournament): string[] {
     tournament.location,
     tournament.convokedPlayers.join(','),
     tournament.finalRanking,
+    tournament.address,
+    tournament.city,
   ]
 }
 

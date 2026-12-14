@@ -101,7 +101,8 @@ export function TournamentManager({
   const [formOpen, setFormOpen] = useState(false)
   const [editingTournamentId, setEditingTournamentId] = useState<string | null>(null)
   const [name, setName] = useState('')
-  const [location, setLocation] = useState('')
+  const [address, setAddress] = useState('')
+  const [city, setCity] = useState('')
   const [surface, setSurface] = useState<'indoor' | 'outdoor'>('indoor')
   const [team, setTeam] = useState<'E1' | 'E2' | 'both'>('E1')
   const [startDate, setStartDate] = useState(todayKey)
@@ -179,7 +180,8 @@ export function TournamentManager({
   const resetForm = () => {
     setEditingTournamentId(null)
     setName('')
-    setLocation('')
+    setAddress('')
+    setCity('')
     setSurface('indoor')
     setTeam('E1')
     const today = todayKey()
@@ -196,7 +198,8 @@ export function TournamentManager({
   const startCreate = () => {
     setEditingTournamentId(null)
     setName('')
-    setLocation('')
+    setAddress('')
+    setCity('')
     setSurface('indoor')
     setTeam('E1')
     const today = todayKey()
@@ -213,7 +216,8 @@ export function TournamentManager({
   const startEdit = (tournament: TournamentItem) => {
     setEditingTournamentId(tournament.id)
     setName(tournament.name)
-    setLocation(tournament.location)
+    setAddress(tournament.address)
+    setCity(tournament.city)
     setSurface(tournament.surface)
     setTeam(tournament.team)
     setStartDate(tournament.startDate)
@@ -252,10 +256,11 @@ export function TournamentManager({
 
   const submitTournament = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (!editingTournamentId && addToAgenda && (!location.trim() || (startDate === endDate && endTime <= startTime))) {
+    const location = [address.trim(), city.trim()].filter(Boolean).join(', ')
+    if (!editingTournamentId && addToAgenda && (!city.trim() || (startDate === endDate && endTime <= startTime))) {
       setError(
-        !location.trim()
-          ? 'Indique le lieu du tournoi pour l’ajouter à l’agenda.'
+        !city.trim()
+          ? 'Indique la ville du tournoi pour l’ajouter à l’agenda.'
           : 'L’heure de fin doit être après l’heure de début pour un tournoi sur une seule journée.',
       )
       return
@@ -268,7 +273,8 @@ export function TournamentManager({
         action: editingTournamentId ? 'update' : 'create',
         ...(editingTournamentId ? { tournamentId: editingTournamentId } : {}),
         name: name.trim(),
-        location: location.trim(),
+        address: address.trim(),
+        city: city.trim(),
         surface,
         team,
         startDate,
@@ -624,7 +630,7 @@ export function TournamentManager({
           onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) resetForm() }}
           className="fixed inset-0 z-[100] flex items-end justify-center bg-[#07102a]/75 p-2 backdrop-blur-sm sm:items-center sm:p-4"
         >
-        <form onSubmit={(event) => void submitTournament(event)} className="max-h-[92dvh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-border bg-card p-4 shadow-2xl sm:p-5">
+        <form onSubmit={(event) => void submitTournament(event)} className="max-h-[92dvh] w-full max-w-4xl min-w-0 overflow-y-auto rounded-3xl border border-border bg-card p-4 shadow-2xl sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 id="tournament-form-title" className="text-base font-black">
               {editingTournamentId ? 'Modifier le tournoi' : 'Créer un tournoi'}
@@ -639,8 +645,8 @@ export function TournamentManager({
           </div>
           {error && <p role="alert" className="mt-3 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm font-semibold text-destructive">{error}</p>}
 
-          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <label className="grid gap-1 text-xs font-bold sm:col-span-2">
+          <div className="mt-3 grid min-w-0 gap-3 sm:grid-cols-2">
+            <label className="grid min-w-0 gap-1 text-xs font-bold sm:col-span-2">
               Nom du tournoi
               <input
                 required
@@ -648,17 +654,28 @@ export function TournamentManager({
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 placeholder="Ex. Tournoi de Genech"
-                className="h-10 rounded-lg border border-border bg-background px-3 text-sm font-normal"
+                className="h-10 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-sm font-normal"
               />
             </label>
-            <label className="grid gap-1 text-xs font-bold sm:col-span-2">
-              Lieu
+            <label className="grid min-w-0 gap-1 text-xs font-bold sm:col-span-2">
+              Adresse <span className="font-normal text-muted-foreground">(facultative)</span>
               <input
-                maxLength={160}
-                value={location}
-                onChange={(event) => setLocation(event.target.value)}
-                placeholder="Ex. Complexe sportif de Genech"
-                className="h-10 rounded-lg border border-border bg-background px-3 text-sm font-normal"
+                maxLength={140}
+                value={address}
+                onChange={(event) => setAddress(event.target.value)}
+                placeholder="N° et rue, complexe sportif…"
+                className="h-10 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-sm font-normal"
+              />
+            </label>
+            <label className="grid min-w-0 gap-1 text-xs font-bold sm:col-span-2">
+              Ville
+              <input
+                required
+                maxLength={80}
+                value={city}
+                onChange={(event) => setCity(event.target.value)}
+                placeholder="Ex. Genech"
+                className="h-10 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-sm font-normal"
               />
             </label>
 
@@ -670,7 +687,7 @@ export function TournamentManager({
                   if (event.target.value === '2') setTeam('both')
                   else setTeam((current) => current === 'E2' ? 'E2' : 'E1')
                 }}
-                className="h-10 rounded-lg border border-border bg-background px-3 text-sm font-semibold"
+                className="h-10 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-sm font-semibold"
               >
                 <option value="1">1 équipe</option>
                 <option value="2">2 équipes · E1 + E2</option>
@@ -682,7 +699,7 @@ export function TournamentManager({
                 <select
                   value={team}
                   onChange={(event) => setTeam(event.target.value as 'E1' | 'E2')}
-                  className="h-10 rounded-lg border border-border bg-background px-3 text-sm font-semibold"
+                  className="h-10 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-sm font-semibold"
                 >
                   <option value="E1">Équipe 1</option>
                   <option value="E2">Équipe 2</option>
@@ -701,14 +718,14 @@ export function TournamentManager({
                     setMinutesPerPeriod(next === 'indoor' ? '10' : '15')
                   }
                 }}
-                className="h-10 rounded-lg border border-border bg-background px-3 text-sm font-semibold"
+                className="h-10 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-sm font-semibold"
               >
                 <option value="indoor">Salle · 5 sur le terrain</option>
                 <option value="outdoor">Extérieur · 8 sur le terrain</option>
               </select>
             </label>
 
-            <div className="grid gap-1 text-xs font-bold">
+            <div className="grid min-w-0 gap-1 text-xs font-bold">
               <span>Date de début</span>
               <input
                 required
@@ -719,10 +736,10 @@ export function TournamentManager({
                   setStartDate(nextStart)
                   if (endDate < nextStart) setEndDate(nextStart)
                 }}
-                className="h-10 rounded-lg border border-border bg-background px-3 text-sm font-normal"
+                className="h-10 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-sm font-normal"
               />
             </div>
-            <div className="grid gap-1 text-xs font-bold">
+            <div className="grid min-w-0 gap-1 text-xs font-bold">
               <div className="flex items-center justify-between">
                 <span>Date de fin</span>
                 <span className="flex gap-1">
@@ -752,23 +769,23 @@ export function TournamentManager({
                 min={startDate}
                 value={endDate}
                 onChange={(event) => setEndDate(event.target.value)}
-                className="h-10 rounded-lg border border-border bg-background px-3 text-sm font-normal"
+                className="h-10 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-sm font-normal"
               />
             </div>
 
-            <label className="grid gap-1 text-xs font-bold">
+            <label className="grid min-w-0 gap-1 text-xs font-bold">
               Durée par défaut · Périodes
               <select
                 value={periods}
                 onChange={(event) => setPeriods(Number(event.target.value) as 1 | 2 | 3)}
-                className="h-10 rounded-lg border border-border bg-background px-3 text-sm font-semibold"
+                className="h-10 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-sm font-semibold"
               >
                 <option value={1}>1 période (ex. 1 × 10 min)</option>
                 <option value={2}>2 périodes</option>
                 <option value={3}>3 périodes</option>
               </select>
             </label>
-            <label className="grid gap-1 text-xs font-bold">
+            <label className="grid min-w-0 gap-1 text-xs font-bold">
               Minutes par période (défaut)
               <input
                 required
@@ -777,23 +794,23 @@ export function TournamentManager({
                 max={60}
                 value={minutesPerPeriod}
                 onChange={(event) => setMinutesPerPeriod(event.target.value)}
-                className="h-10 rounded-lg border border-border bg-background px-3 text-sm font-normal"
+                className="h-10 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-sm font-normal"
               />
             </label>
-            <label className="grid gap-1 text-xs font-bold sm:col-span-2">
+            <label className="grid min-w-0 gap-1 text-xs font-bold sm:col-span-2">
               Classement final (optionnel)
               <input
                 maxLength={80}
                 value={finalRanking}
                 onChange={(event) => setFinalRanking(event.target.value)}
                 placeholder="Ex. Vainqueur, Finaliste, 3e / 16…"
-                className="h-10 rounded-lg border border-border bg-background px-3 text-sm font-normal"
+                className="h-10 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-sm font-normal"
               />
             </label>
           </div>
           <p className="mt-2 text-[11px] text-muted-foreground">Durée modifiable pour chaque match.</p>
 
-          <fieldset className="mt-4 rounded-xl border border-border p-3">
+          {!editingTournamentId && <fieldset className="mt-4 rounded-xl border border-border p-3">
             <legend className="px-1 text-xs font-black">
               Joueurs convoqués pour ce tournoi ({convokedPlayers.length})
             </legend>
@@ -840,7 +857,7 @@ export function TournamentManager({
                 )
               })}
             </div>
-          </fieldset>
+          </fieldset>}
 
           {!editingTournamentId && (
             <fieldset className="mt-4 rounded-xl border border-border p-3">

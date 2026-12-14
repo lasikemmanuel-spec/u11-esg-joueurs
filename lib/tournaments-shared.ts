@@ -17,6 +17,8 @@ export type Tournament = {
   name: string
   team: 'E1' | 'E2' | 'both'
   surface: TournamentSurface
+  address: string
+  city: string
   location: string
   startDate: string
   endDate: string

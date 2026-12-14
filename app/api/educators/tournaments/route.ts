@@ -390,6 +390,8 @@ export async function POST(request: Request) {
           name: event.title,
           team,
           surface,
+          address: '',
+          city: event.location,
           location: event.location,
           startDate: event.date,
           endDate: event.endDate,
@@ -424,14 +426,16 @@ export async function POST(request: Request) {
       const name = typeof body.name === 'string' ? body.name.trim() : ''
       const surface = body.surface
       const team = body.team
-      const location = typeof body.location === 'string' ? body.location.trim() : ''
+      const address = typeof body.address === 'string' ? body.address.trim() : ''
+      const city = typeof body.city === 'string' ? body.city.trim() : (typeof body.location === 'string' ? body.location.trim() : '')
+      const location = [address, city].filter(Boolean).join(', ')
       const startDate = typeof body.startDate === 'string' ? body.startDate : ''
       const endDate = typeof body.endDate === 'string' ? body.endDate : ''
       const periods = body.periods
       const minutesPerPeriod = body.minutesPerPeriod
       const finalRanking = typeof body.finalRanking === 'string' ? body.finalRanking.trim() : ''
       if (
-        !name || name.length > 100 || location.length > 160 || finalRanking.length > 80 ||
+        !name || name.length > 100 || address.length > 140 || city.length > 80 || location.length > 225 || finalRanking.length > 80 ||
         !isTournamentSurface(surface) || (team !== 'E1' && team !== 'E2' && team !== 'both') ||
         !/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate) ||
         endDate < startDate || !isValidPeriods(periods) || !isValidMinutesPerPeriod(minutesPerPeriod)
@@ -446,6 +450,8 @@ export async function POST(request: Request) {
         name,
         surface,
         team,
+        address,
+        city,
         location,
         startDate,
         endDate,
@@ -466,14 +472,16 @@ export async function POST(request: Request) {
       const name = typeof body.name === 'string' ? body.name.trim() : ''
       const surface = body.surface
       const team = body.team
-      const location = typeof body.location === 'string' ? body.location.trim() : ''
+      const address = typeof body.address === 'string' ? body.address.trim() : ''
+      const city = typeof body.city === 'string' ? body.city.trim() : (typeof body.location === 'string' ? body.location.trim() : '')
+      const location = [address, city].filter(Boolean).join(', ')
       const startDate = typeof body.startDate === 'string' ? body.startDate : ''
       const endDate = typeof body.endDate === 'string' ? body.endDate : ''
       const periods = body.periods
       const minutesPerPeriod = body.minutesPerPeriod
       const finalRanking = typeof body.finalRanking === 'string' ? body.finalRanking.trim() : ''
       if (
-        !tournamentId || !name || name.length > 100 || location.length > 160 || finalRanking.length > 80 ||
+        !tournamentId || !name || name.length > 100 || address.length > 140 || city.length > 80 || location.length > 225 || finalRanking.length > 80 ||
         !isTournamentSurface(surface) || (team !== 'E1' && team !== 'E2' && team !== 'both') ||
         !/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate) ||
         endDate < startDate || !isValidPeriods(periods) || !isValidMinutesPerPeriod(minutesPerPeriod)
@@ -488,6 +496,8 @@ export async function POST(request: Request) {
         name,
         surface,
         team,
+        address,
+        city,
         location,
         startDate,
         endDate,

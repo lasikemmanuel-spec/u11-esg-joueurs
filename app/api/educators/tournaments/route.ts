@@ -542,6 +542,8 @@ export async function POST(request: Request) {
           await saveTeamPlanningEvent({
             ...event,
             meetingTime,
+            // The agenda card's displayed start must follow the first match's kickoff.
+            startTime: firstMatchTime || event.startTime,
           }, 'update')
         }
       }

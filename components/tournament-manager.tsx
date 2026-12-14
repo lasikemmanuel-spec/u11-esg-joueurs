@@ -740,17 +740,32 @@ export function TournamentManager({
             </label>
 
             <label className="grid gap-1 text-xs font-bold">
-              Équipe
+              Équipes inscrites
               <select
-                value={team}
-                onChange={(event) => setTeam(event.target.value as 'E1' | 'E2')}
+                value={team === 'both' ? '2' : '1'}
+                onChange={(event) => {
+                  if (event.target.value === '2') setTeam('both')
+                  else setTeam((current) => current === 'E2' ? 'E2' : 'E1')
+                }}
                 className="h-10 rounded-lg border border-border bg-background px-3 text-sm font-semibold"
               >
-                <option value="E1">Équipe 1</option>
-                <option value="E2">Équipe 2</option>
-                <option value="both">Groupe U11 · E1 + E2</option>
+                <option value="1">1 équipe</option>
+                <option value="2">2 équipes · E1 + E2</option>
               </select>
             </label>
+            {team !== 'both' && (
+              <label className="grid gap-1 text-xs font-bold">
+                Équipe inscrite
+                <select
+                  value={team}
+                  onChange={(event) => setTeam(event.target.value as 'E1' | 'E2')}
+                  className="h-10 rounded-lg border border-border bg-background px-3 text-sm font-semibold"
+                >
+                  <option value="E1">Équipe 1</option>
+                  <option value="E2">Équipe 2</option>
+                </select>
+              </label>
+            )}
             <label className="grid gap-1 text-xs font-bold">
               Terrain
               <select

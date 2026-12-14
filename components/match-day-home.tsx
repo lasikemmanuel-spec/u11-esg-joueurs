@@ -6,7 +6,9 @@ import { useRouter } from 'next/navigation'
 import { createPortal } from 'react-dom'
 import {
   Clock3,
+  Map as GoogleMapIcon,
   MapPin,
+  Navigation,
   Radio,
   Sun,
   Trophy,
@@ -19,6 +21,7 @@ import type { Convocation } from '@/lib/convocations'
 import type { MatchSheetEntry } from '@/lib/match-results'
 import type { MatchDayPlayer, PublicPlayer } from '@/lib/players'
 import type { MatchLineup } from '@/lib/match-lineups'
+import type { PlanningEvent } from '@/lib/team-planning-shared'
 import { getLatestPlayedMatches, getNextPlannedMatchDate, normalizeMatchDate } from '@/lib/match-day-display'
 
 const LiveMatchConsole = dynamic(() => import('@/components/live-match-console').then((module) => module.LiveMatchConsole))
@@ -167,20 +170,24 @@ function daysFromToday(date: string, today: string) {
 
 export function MatchDayHome({
   entries,
+  tournamentEvents,
   convocations,
   players,
   rosterPlayers,
   convocationDates,
   canManageMatches,
   onSelectMatch,
+  onOpenTournaments,
 }: {
   entries: MatchSheetEntry[]
+  tournamentEvents: PlanningEvent[]
   convocations: Convocation[]
   players: PublicPlayer[]
   rosterPlayers: MatchDayPlayer[]
   convocationDates: string[]
   canManageMatches: boolean
   onSelectMatch: (entry: MatchSheetEntry) => void
+  onOpenTournaments: () => void
 }) {
   const router = useRouter()
   const [licenseNumbers, setLicenseNumbers] = useState<Record<number, string>>({})
@@ -218,7 +225,27 @@ export function MatchDayHome({
 
   const matchLineups = useMatchLineups(canManageMatches)
   const today = localToday()
-  const plannedDate = getNextPlannedMatchDate(entries, today)
+  const upcomingTournaments = useMemo(() => tournamentEvents
+    .filter((event) => event.status !== 'cancelled' && (event.team === 'E1' || event.team === 'E2' || event.team === 'both'))
+    .map((event) => {
+      const startDate = normalizeMatchDate(event.date)
+      const endDate = normalizeMatchDate(event.endDate || event.date)
+      return { event, date: startDate < today && endDate >= today ? today : startDate }
+    })
+    .filter((item) => item.date >= today),
+  [tournamentEvents, today])
+  const plannedDate = getNextPlannedMatchDate([
+    ...entries,
+    ...upcomingTournaments.map(({ date }) => ({
+      date,
+      resultLabel: '',
+      goalsFor: null,
+      goalsAgainst: null,
+    })),
+  ], today)
+  const tournamentsOnPlannedDate = upcomingTournaments
+    .filter((item) => item.date === plannedDate)
+    .map((item) => item.event)
   const latestResults = getLatestPlayedMatches(entries, today)
   const matchesOnPlannedDate = useMemo(
     () => plannedDate
@@ -444,12 +471,59 @@ export function MatchDayHome({
                     </div>
                   )
                 })}
+                {tournamentsOnPlannedDate.map((event) => {
+                  const location = event.location.trim()
+                  const query = encodeURIComponent(location).replace(/%20/g, '+')
+                  const teamLabel = event.team === 'both'
+                    ? 'Équipe 1 + Équipe 2'
+                    : event.team === 'E1' ? 'Équipe 1' : 'Équipe 2'
+                  const formatLabel = event.tournamentFormat === 'football8'
+                    ? 'Extérieur · 8v8'
+                    : event.tournamentFormat === 'futsal' ? 'Salle · 5v5' : 'Tournoi'
+                  return (
+                    <article key={event.id} className="flex min-w-0 flex-col gap-2 rounded-[1.35rem] border border-violet-200/50 bg-gradient-to-br from-violet-500/30 to-[#172554] p-3 text-white shadow-lg sm:h-full">
+                      <div className="flex min-w-0 items-start gap-2.5">
+                        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-violet-200/20 ring-2 ring-violet-200/40">
+                          <Trophy aria-hidden="true" className="size-5 text-violet-100" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[9px] font-black uppercase tracking-[0.16em] text-violet-100">Tournoi · {teamLabel}</p>
+                          <h3 className="mt-0.5 break-words text-base font-black leading-tight">{event.title}</h3>
+                          <p className="mt-1 text-[10px] font-bold text-white/75">{formatLabel}</p>
+                        </div>
+                      </div>
+                      {(event.meetingTime || event.startTime) && (
+                        <p className="inline-flex items-center gap-1.5 text-[10px] font-bold text-amber-100">
+                          <Clock3 aria-hidden="true" className="size-3.5" />
+                          {event.meetingTime ? `Rendez-vous ${event.meetingTime}` : `Début ${event.startTime}`}
+                          {event.meetingTime && event.startTime ? ` · début ${event.startTime}` : ''}
+                        </p>
+                      )}
+                      {location && (
+                        <div className="flex min-w-0 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.08] p-2">
+                          <MapPin aria-hidden="true" className="size-4 shrink-0 text-amber-200" />
+                          <span className="min-w-0 flex-1 break-words text-[10px] font-semibold">{location}</span>
+                          <span className="flex shrink-0 items-center gap-1">
+                            <a href={`https://maps.google.com/?q=${query}`} target="_blank" rel="noopener noreferrer" aria-label={`Ouvrir ${location} dans Google Maps`} title="Google Maps" className="grid size-8 place-items-center rounded-lg bg-[#4285F4] text-white"><GoogleMapIcon aria-hidden="true" className="size-4" /></a>
+                            <a href={`https://waze.com/ul?q=${query}`} target="_blank" rel="noopener noreferrer" aria-label={`Ouvrir ${location} dans Waze`} title="Waze" className="grid size-8 place-items-center rounded-lg bg-[#33CCFF] text-[#10213f]"><Navigation aria-hidden="true" className="size-4" /></a>
+                            <a href={`https://maps.apple.com/?q=${query}`} target="_blank" rel="noopener noreferrer" aria-label={`Ouvrir ${location} dans Plans`} title="Plans" className="grid size-8 place-items-center rounded-lg bg-white text-[#172554]"><MapPin aria-hidden="true" className="size-4" /></a>
+                          </span>
+                        </div>
+                      )}
+                      {canManageMatches && (
+                        <button type="button" onClick={onOpenTournaments} className="mt-auto inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border border-violet-100/30 bg-white/10 px-3 text-[11px] font-black hover:bg-white/15">
+                          <Trophy aria-hidden="true" className="size-3.5" /> Gérer le tournoi
+                        </button>
+                      )}
+                    </article>
+                  )
+                })}
               </div>
             </>
           ) : (
             <>
               <p className="mt-2 max-w-xl text-sm text-white/80">
-                Aucun match à venir n’est planifié.
+                Aucun match ni tournoi à venir n’est planifié.
                 {lastMatchDate && (
                   <> Dernière journée : {new Date(`${lastMatchDate}T12:00:00`).toLocaleDateString('fr-FR', {
                     day: 'numeric',

@@ -12,6 +12,8 @@ import { getMatchResults, type TeamMatchResults } from '@/lib/match-results'
 import { getCohesionDays, type CohesionDay } from '@/lib/cohesion'
 import { getTrainingAttendance, type TrainingAttendanceSession } from '@/lib/training-attendance'
 import { calculateTrainingAttendanceRate, getTrainingAttendanceCounts } from '@/lib/training-attendance-metrics'
+import { getTeamPlanningEvents } from '@/lib/team-planning'
+import type { PlanningEvent } from '@/lib/team-planning-shared'
 
 export const dynamic = 'force-dynamic'
 
@@ -56,7 +58,7 @@ export default async function Page() {
   } catch (error) {
     console.error('Impossible de vérifier la session éducateur:', error)
   }
-  const [rosterResult, statsResult, convocationsResult, matchResultsResult, cohesionResult, trainingAttendanceResult] = await Promise.all([
+  const [rosterResult, statsResult, convocationsResult, matchResultsResult, cohesionResult, trainingAttendanceResult, tournamentEventsResult] = await Promise.all([
     educator ? getRoster().then((data) => ({ data, error: false })).catch((error) => {
       console.error('Impossible de charger l’effectif:', error)
       return { data: fallbackRoster, error: true }
@@ -81,6 +83,13 @@ export default async function Page() {
       console.error('Impossible de charger les présences aux entraînements:', error)
       return { data: fallbackTrainingAttendance, error: true }
     }) : { data: fallbackTrainingAttendance, error: false },
+    educator ? getTeamPlanningEvents().then((events) => ({
+      data: events.filter((event) => event.type === 'tournament'),
+      error: false,
+    })).catch((error) => {
+      console.error('Impossible de charger les tournois planifiés:', error)
+      return { data: [] as PlanningEvent[], error: true }
+    }) : { data: [] as PlanningEvent[], error: false },
   ])
   const roster = rosterResult.data
   const trainingAttendance = trainingAttendanceResult.data
@@ -166,6 +175,7 @@ export default async function Page() {
         convocationDates={convocations.matchDates}
         presentCounts={convocations.presentCounts}
         matchResults={matchResults}
+        tournamentEvents={tournamentEventsResult.data}
         trainingAttendance={trainingAttendance}
         trainingAttendanceError={trainingAttendanceResult.error}
         cohesionDays={cohesionResult.data}

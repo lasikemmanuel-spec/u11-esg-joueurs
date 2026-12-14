@@ -15,6 +15,7 @@ import type { MatchDayPlayer, PublicPlayer } from '@/lib/players'
 import type { MatchSheetEntry, TeamMatchResults } from '@/lib/match-results'
 import type { TrainingAttendanceSession } from '@/lib/training-attendance'
 import type { CohesionDay } from '@/lib/cohesion'
+import type { PlanningEvent } from '@/lib/team-planning-shared'
 import type { PlayerStats as PlayerStat } from '@/lib/stats'
 import type { ActiveTournamentLiveMatch, TournamentLiveTarget } from '@/lib/tournaments-shared'
 import { getLegacyPendingOfflineCount, getTotalPendingOfflineCount, setOfflineStorageAccount } from '@/lib/offline-storage'
@@ -141,6 +142,7 @@ export function DashboardTabs({
   convocationDates,
   presentCounts,
   matchResults,
+  tournamentEvents,
   trainingAttendance,
   trainingAttendanceError,
   cohesionDays,
@@ -158,6 +160,7 @@ export function DashboardTabs({
   convocationDates: string[]
   presentCounts: Record<string, number>
   matchResults: TeamMatchResults
+  tournamentEvents: PlanningEvent[]
   trainingAttendance: TrainingAttendanceSession[]
   trainingAttendanceError: boolean
   cohesionDays: CohesionDay[]
@@ -659,11 +662,13 @@ export function DashboardTabs({
           <div className="flex flex-col gap-5">
             <MatchDayHome
               entries={matchResults.entries}
+              tournamentEvents={tournamentEvents}
               convocations={convocations}
               players={rosterPlayers}
               rosterPlayers={matchDayPlayers}
               convocationDates={convocationDates}
               canManageMatches={educatorAccess === 'authenticated'}
+              onOpenTournaments={() => setActiveTab('tournaments')}
               onSelectMatch={(entry) => {
                 const focus = {
                   date: entry.date,

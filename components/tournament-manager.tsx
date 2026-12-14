@@ -680,7 +680,7 @@ export function TournamentManager({
             </label>
 
             <label className="grid gap-1 text-xs font-bold">
-              Équipes inscrites
+              Combien d’équipes participent au tournoi ?
               <select
                 value={team === 'both' ? '2' : '1'}
                 onChange={(event) => {
@@ -690,12 +690,12 @@ export function TournamentManager({
                 className="h-10 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-sm font-semibold"
               >
                 <option value="1">1 équipe</option>
-                <option value="2">2 équipes · E1 + E2</option>
+                <option value="2">2 équipes (E1 + E2)</option>
               </select>
             </label>
             {team !== 'both' && (
               <label className="grid gap-1 text-xs font-bold">
-                Équipe inscrite
+                Quelle équipe ?
                 <select
                   value={team}
                   onChange={(event) => setTeam(event.target.value as 'E1' | 'E2')}

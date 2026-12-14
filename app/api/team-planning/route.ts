@@ -90,7 +90,7 @@ export async function GET(request: Request) {
   if (!educator) return response({ error: 'Connexion requise pour consulter le planning.' }, 401)
 
   try {
-    return response({ events: await getTeamPlanningEvents() })
+    return response({ events: await getTeamPlanningEvents({ cacheForSeconds: 30 }) })
   } catch (error) {
     console.error('Erreur lors du chargement du planning:', error)
     return response({ error: 'Impossible de charger le planning.' }, 503)

@@ -32,6 +32,11 @@ const END_DATE_HEADER = 'Date de fin'
 const TOURNAMENT_FORMAT_HEADER = 'Format du tournoi'
 const PLANNING_HEADERS = [...BASE_PLANNING_HEADERS, ...SERIES_HEADERS, END_DATE_HEADER, TOURNAMENT_FORMAT_HEADER]
 
+function addOneHour(time: string) {
+  const [hours, minutes] = time.split(':').map(Number)
+  return `${String(Math.min(23, hours + 1)).padStart(2, '0')}:${String(hours >= 23 ? 59 : minutes).padStart(2, '0')}`
+}
+
 async function getPlanningRows(options: { cacheForSeconds?: number } = {}) {
   await ensureAuthenticatedSheetTab(PLANNING_TAB)
   const { sheetTitle, rows } = await getAuthenticatedSheetRows(PLANNING_TAB, options)
@@ -102,6 +107,10 @@ function rowToEvent(row: string[]): PlanningEvent | null {
     endDate,
     tournamentFormat,
   ] = row
+  // Recover a tournament whose match kickoff was moved past its previous end time.
+  const safeEndTime = type === 'tournament' && (endDate || date) === date && endTime <= startTime
+    ? addOneHour(startTime)
+    : endTime
   const event: unknown = {
     id,
     date,
@@ -110,7 +119,7 @@ function rowToEvent(row: string[]): PlanningEvent | null {
     title,
     meetingTime,
     startTime,
-    endTime,
+    endTime: safeEndTime,
     location,
     notes,
     status,

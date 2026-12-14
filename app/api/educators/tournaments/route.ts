@@ -539,11 +539,17 @@ export async function POST(request: Request) {
       if (agendaEventId) {
         const event = (await getTeamPlanningEvents({ cacheForSeconds: 0 })).find((item) => item.id === agendaEventId && item.type === 'tournament')
         if (event) {
+          const nextStartTime = firstMatchTime || event.startTime
+          const [hour, minute] = nextStartTime.split(':').map(Number)
+          const nextEndTime = event.date === event.endDate && event.endTime <= nextStartTime
+            ? `${String(Math.min(23, hour + 1)).padStart(2, '0')}:${String(hour >= 23 ? 59 : minute).padStart(2, '0')}`
+            : event.endTime
           await saveTeamPlanningEvent({
             ...event,
             meetingTime,
             // The agenda card's displayed start must follow the first match's kickoff.
-            startTime: firstMatchTime || event.startTime,
+            startTime: nextStartTime,
+            endTime: nextEndTime,
           }, 'update')
         }
       }

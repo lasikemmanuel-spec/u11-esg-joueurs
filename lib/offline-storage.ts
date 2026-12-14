@@ -55,7 +55,10 @@ const LEGACY_DATA_PREFIXES = [
   `${STORAGE_PREFIX}all_lineups`,
 ]
 
-export function liveMatchKey(match: { date: string; team: string; slotColumn: number }) {
+export function liveMatchKey(match: { date: string; team: string; slotColumn: number; tournamentMatchId?: string }) {
+  if (match.tournamentMatchId) {
+    return `tournament_${match.tournamentMatchId}`
+  }
   const normalizedDate = match.date.replace(/[/. ]/g, '-')
   return `${normalizedDate}_${match.team}_${match.slotColumn}`
 }
@@ -149,8 +152,9 @@ export function getOfflineLiveMatch(
   date: string,
   team: string,
   slotColumn: number,
+  tournamentMatchId?: string,
 ): LiveMatchSession | null {
-  const key = scopedKey(LIVE_SESSION_SUFFIX, liveMatchKey({ date, team, slotColumn }))
+  const key = scopedKey(LIVE_SESSION_SUFFIX, liveMatchKey({ date, team, slotColumn, tournamentMatchId }))
   const data = safeGetItem(key)
   if (!data) return null
   try {
@@ -412,11 +416,24 @@ export async function syncAllPendingData(): Promise<{
   const pendingLive = getPendingLiveMatches()
   for (const item of pendingLive) {
     try {
-      const response = await fetch('/api/educators/live-match', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: item.action, session: item.session }),
-      })
+      const isTournament = Boolean(item.session.tournamentId && item.session.tournamentMatchId)
+      const response = await fetch(
+        isTournament ? '/api/educators/tournaments/live' : '/api/educators/live-match',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(
+            isTournament
+              ? {
+                  action: item.action,
+                  tournamentId: item.session.tournamentId,
+                  matchId: item.session.tournamentMatchId,
+                  session: item.session,
+                }
+              : { action: item.action, session: item.session },
+          ),
+        },
+      )
       if (!response.ok) {
         const body = (await response.json().catch(() => ({}))) as { error?: string }
         throw new Error(body.error ?? `Erreur serveur (${response.status})`)

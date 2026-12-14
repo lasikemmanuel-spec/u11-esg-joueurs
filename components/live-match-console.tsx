@@ -23,7 +23,11 @@ import {
 } from 'lucide-react'
 import type { MatchSheetEntry } from '@/lib/match-results'
 import type { PublicPlayer } from '@/lib/players'
-import { getTournamentMaxSubstitutes, type TournamentLiveContext } from '@/lib/tournaments-shared'
+import {
+  getTournamentMaxSubstitutes,
+  type TournamentLiveContext,
+  type TournamentLiveTarget,
+} from '@/lib/tournaments-shared'
 import { LiveMatchEventList } from '@/components/live-match-event-list'
 import { LivePlayerPickerField } from '@/components/live-player-picker'
 import {
@@ -84,7 +88,7 @@ function isTournamentLiveContext(value: unknown): value is TournamentLiveContext
   return typeof context.id === 'string' && typeof context.name === 'string' &&
     (context.surface === 'indoor' || context.surface === 'outdoor') &&
     (context.playersOnPitch === 5 || context.playersOnPitch === 8) &&
-    (context.periods === 2 || context.periods === 3) &&
+    (context.periods === 1 || context.periods === 2 || context.periods === 3) &&
     typeof context.minutesPerPeriod === 'number' && Number.isSafeInteger(context.minutesPerPeriod) &&
     typeof context.matchNumber === 'number' && Number.isSafeInteger(context.matchNumber) &&
     Array.isArray(context.previousPlayerTotals)
@@ -306,6 +310,7 @@ export function LiveMatchConsole({
   players,
   starters,
   substitutes,
+  tournamentTarget = null,
   onClose,
   onFinalized,
 }: {
@@ -313,6 +318,7 @@ export function LiveMatchConsole({
   players: PublicPlayer[]
   starters: number[]
   substitutes: number[]
+  tournamentTarget?: TournamentLiveTarget | null
   onClose: () => void
   onFinalized: () => void
 }) {
@@ -405,7 +411,15 @@ export function LiveMatchConsole({
     }
   }, [soundEnabled])
 
-  const persistSession = useCallback(async (nextSession: LiveMatchSession, action: 'save' | 'finalize' | 'reset' = 'save') => {
+  const persistSession = useCallback(async (rawNextSession: LiveMatchSession, action: 'save' | 'finalize' | 'reset' = 'save') => {
+    const nextSession: LiveMatchSession = tournamentTarget
+      ? {
+          ...rawNextSession,
+          tournamentId: tournamentTarget.tournamentId,
+          tournamentMatchId: tournamentTarget.matchId,
+          slotColumn: 0,
+        }
+      : rawNextSession
     lastLocalMutationAt.current = Date.now()
     setSaving(true)
     setError('')
@@ -423,11 +437,23 @@ export function LiveMatchConsole({
     }
 
     try {
-      const response = await fetch('/api/educators/live-match', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, session: nextSession }),
-      })
+      const response = await fetch(
+        tournamentTarget ? '/api/educators/tournaments/live' : '/api/educators/live-match',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(
+            tournamentTarget
+              ? {
+                  action,
+                  tournamentId: tournamentTarget.tournamentId,
+                  matchId: tournamentTarget.matchId,
+                  session: nextSession,
+                }
+              : { action, session: nextSession },
+          ),
+        },
+      )
       const result = await response.json() as { error?: string; session?: LiveMatchSession }
       if (!response.ok) throw new Error(result.error ?? 'Impossible de sauvegarder le match.')
       if (!result.session) throw new Error('La sauvegarde du match est invalide.')
@@ -456,7 +482,7 @@ export function LiveMatchConsole({
     } finally {
       setSaving(false)
     }
-  }, [])
+  }, [tournamentTarget])
 
   useEffect(() => {
     setMounted(true)
@@ -479,33 +505,49 @@ export function LiveMatchConsole({
 
   useEffect(() => {
     let active = true
-    const offlineCached = getOfflineLiveMatch(match.date, match.team, match.slotColumn)
+    const offlineCached = getOfflineLiveMatch(
+      match.date,
+      match.team,
+      match.slotColumn,
+      tournamentTarget?.matchId,
+    )
 
-    const params = new URLSearchParams({
-      date: match.date,
-      team: match.team,
-      slotColumn: String(match.slotColumn),
-    })
+    const params = tournamentTarget
+      ? new URLSearchParams({
+          tournamentId: tournamentTarget.tournamentId,
+          matchId: tournamentTarget.matchId,
+        })
+      : new URLSearchParams({
+          date: match.date,
+          team: match.team,
+          slotColumn: String(match.slotColumn),
+        })
+    const liveEndpoint = tournamentTarget
+      ? `/api/educators/tournaments/live?${params}`
+      : `/api/educators/live-match?${params}`
+
     const load = async () => {
       try {
         let settings = DEFAULT_LIVE_MATCH_SETTINGS
-        try {
-          const settingsResponse = await fetch('/api/educators/live-match/settings')
-          const settingsResult = await settingsResponse.json() as { error?: string; settings?: unknown }
-          if (settingsResponse.ok && isLiveMatchSettings(settingsResult.settings)) {
-            settings = settingsResult.settings
-          }
-        } catch (settingsLoadError) {
-          console.warn('Impossible de charger les réglages distants, utilisation des formats par défaut:', settingsLoadError)
-          if (typeof navigator !== 'undefined' && !navigator.onLine) {
-            setOfflineNotice(true)
+        if (!tournamentTarget) {
+          try {
+            const settingsResponse = await fetch('/api/educators/live-match/settings')
+            const settingsResult = await settingsResponse.json() as { error?: string; settings?: unknown }
+            if (settingsResponse.ok && isLiveMatchSettings(settingsResult.settings)) {
+              settings = settingsResult.settings
+            }
+          } catch (settingsLoadError) {
+            console.warn('Impossible de charger les réglages distants, utilisation des formats par défaut:', settingsLoadError)
+            if (typeof navigator !== 'undefined' && !navigator.onLine) {
+              setOfflineNotice(true)
+            }
           }
         }
         if (!active) return
         setLiveMatchSettings(settings)
         setDraftFormats(settings.formats.map((format) => ({ ...format })) as LiveMatchSettings['formats'])
 
-        const response = await fetch(`/api/educators/live-match?${params}`, { cache: 'no-store' })
+        const response = await fetch(liveEndpoint, { cache: 'no-store' })
         const result = await response.json() as {
           error?: string
           session?: LiveMatchSession | null
@@ -530,6 +572,11 @@ export function LiveMatchConsole({
         const initial = saved
           ? {
               ...saved,
+              ...(tournamentTarget ? {
+                tournamentId: tournamentTarget.tournamentId,
+                tournamentMatchId: tournamentTarget.matchId,
+                slotColumn: 0,
+              } : {}),
               ...(canRefreshLiveMatchLineup(saved)
                 ? { ...latestLineup, ...(tournamentFormat ? { format: tournamentFormat } : {}) }
                 : {}),
@@ -540,7 +587,11 @@ export function LiveMatchConsole({
           : createLiveMatchSession({
               date: match.date,
               team: match.team,
-              slotColumn: match.slotColumn,
+              slotColumn: tournamentTarget ? 0 : match.slotColumn,
+              ...(tournamentTarget ? {
+                tournamentId: tournamentTarget.tournamentId,
+                tournamentMatchId: tournamentTarget.matchId,
+              } : {}),
               starters: latestLineup.starters,
               substitutes: latestLineup.substitutes,
               format: tournamentFormat ?? settings.formats[0],
@@ -568,10 +619,20 @@ export function LiveMatchConsole({
           const offlineFresh = createLiveMatchSession({
             date: match.date,
             team: match.team,
-            slotColumn: match.slotColumn,
+            slotColumn: tournamentTarget ? 0 : match.slotColumn,
+            ...(tournamentTarget ? {
+              tournamentId: tournamentTarget.tournamentId,
+              tournamentMatchId: tournamentTarget.matchId,
+            } : {}),
             starters,
             substitutes,
-            format: DEFAULT_LIVE_MATCH_FORMAT,
+            format: tournamentTarget
+              ? {
+                  periods: tournamentTarget.periods,
+                  minutesPerPeriod: tournamentTarget.minutesPerPeriod,
+                  playersOnPitch: tournamentTarget.playersOnPitch,
+                }
+              : DEFAULT_LIVE_MATCH_FORMAT,
           })
           setSession(offlineFresh)
           setSelectedFormatId('')
@@ -586,7 +647,7 @@ export function LiveMatchConsole({
     }
     void load()
     return () => { active = false }
-  }, [match.date, match.slotColumn, match.team, starters, substitutes])
+  }, [match.date, match.slotColumn, match.team, starters, substitutes, tournamentTarget])
 
   // Polling léger pour synchroniser les actions effectuées depuis un autre appareil (ex: deux éducateurs en direct)
   useEffect(() => {
@@ -608,12 +669,20 @@ export function LiveMatchConsole({
       }
 
       try {
-        const params = new URLSearchParams({
-          date: match.date,
-          team: match.team,
-          slotColumn: String(match.slotColumn),
-        })
-        const response = await fetch(`/api/educators/live-match?${params}`, { cache: 'no-store' })
+        const params = tournamentTarget
+          ? new URLSearchParams({
+              tournamentId: tournamentTarget.tournamentId,
+              matchId: tournamentTarget.matchId,
+            })
+          : new URLSearchParams({
+              date: match.date,
+              team: match.team,
+              slotColumn: String(match.slotColumn),
+            })
+        const response = await fetch(
+          tournamentTarget ? `/api/educators/tournaments/live?${params}` : `/api/educators/live-match?${params}`,
+          { cache: 'no-store' },
+        )
         if (!response.ok) return
         const result = (await response.json()) as { session?: LiveMatchSession | null; tournamentContext?: unknown }
         if (cancelled || !result.session) return
@@ -654,7 +723,7 @@ export function LiveMatchConsole({
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', onVisibilityChange)
     }
-  }, [loading, match.date, match.slotColumn, match.team, saving, session?.completed])
+  }, [loading, match.date, match.slotColumn, match.team, saving, session?.completed, tournamentTarget])
 
   const elapsedSeconds = session ? getLiveElapsedSeconds(session, now) : 0
   const sessionFormat = session ? getLiveMatchFormat(session) : DEFAULT_LIVE_MATCH_FORMAT
@@ -675,7 +744,7 @@ export function LiveMatchConsole({
     : 0
   const canEndCurrentPeriod = Boolean(
     session &&
-      (session.phase === 'firstHalf' ||
+      ((session.phase === 'firstHalf' && sessionFormat.periods >= 2) ||
         (session.phase === 'secondHalf' && sessionFormat.periods === 3)),
   )
   const periodTitle = !session
@@ -821,39 +890,66 @@ export function LiveMatchConsole({
   const startOrResume = async () => {
     if (!session) return
     unlockAudio()
+    const hadLocalReadyFormat = localReadyFormatRef.current
     localReadyFormatRef.current = false
     let sessionToStart = session
     if (session.phase === 'ready' && typeof navigator !== 'undefined' && !navigator.onLine) {
-      setError('Connexion nécessaire pour vérifier la feuille officielle avant de démarrer le direct.')
+      setError('Connexion nécessaire pour vérifier la composition avant de démarrer le direct.')
       return
     }
     if (session.phase === 'ready') {
       let verifiedLineup: { starters: number[]; substitutes: number[] }
       let verifiedFormat = session.format ?? DEFAULT_LIVE_MATCH_FORMAT
       try {
-        const params = new URLSearchParams({
-          date: match.date,
-          team: match.team,
-          slotColumn: String(match.slotColumn),
-        })
-        const response = await fetch(`/api/educators/live-match?${params}`, { cache: 'no-store' })
-        const result = await response.json() as { error?: string; officialLineup?: unknown; tournamentContext?: unknown }
-        if (!response.ok) throw new Error(result.error ?? 'Impossible de vérifier la feuille officielle.')
-        if (!isOfficialLineup(result.officialLineup)) {
-          throw new Error('Enregistre d’abord les titulaires et remplaçants sur la feuille officielle.')
+        if (tournamentTarget) {
+          const params = new URLSearchParams({
+            tournamentId: tournamentTarget.tournamentId,
+            matchId: tournamentTarget.matchId,
+          })
+          const response = await fetch(`/api/educators/tournaments/live?${params}`, { cache: 'no-store' })
+          const result = await response.json() as { error?: string; officialLineup?: unknown; tournamentContext?: unknown }
+          if (!response.ok) throw new Error(result.error ?? 'Impossible de vérifier le match de tournoi.')
+          const latestTournament = isTournamentLiveContext(result.tournamentContext) ? result.tournamentContext : null
+          setTournamentContext(latestTournament)
+          verifiedLineup = isOfficialLineup(result.officialLineup)
+            ? result.officialLineup
+            : { starters: session.starters, substitutes: session.substitutes }
+          if (verifiedLineup.starters.length === 0) {
+            throw new Error('Sélectionne au moins 1 titulaire avant de démarrer le direct.')
+          }
+          if (latestTournament && verifiedLineup.starters.length > latestTournament.playersOnPitch) {
+            throw new Error(`Ce tournoi autorise ${latestTournament.playersOnPitch} titulaires maximum sur le terrain.`)
+          }
+          verifiedFormat = hadLocalReadyFormat && session.format
+            ? session.format
+            : latestTournament
+              ? { periods: latestTournament.periods, minutesPerPeriod: latestTournament.minutesPerPeriod, playersOnPitch: latestTournament.playersOnPitch }
+              : session.format ?? DEFAULT_LIVE_MATCH_FORMAT
+        } else {
+          const params = new URLSearchParams({
+            date: match.date,
+            team: match.team,
+            slotColumn: String(match.slotColumn),
+          })
+          const response = await fetch(`/api/educators/live-match?${params}`, { cache: 'no-store' })
+          const result = await response.json() as { error?: string; officialLineup?: unknown; tournamentContext?: unknown }
+          if (!response.ok) throw new Error(result.error ?? 'Impossible de vérifier la feuille officielle.')
+          if (!isOfficialLineup(result.officialLineup)) {
+            throw new Error('Enregistre d’abord les titulaires et remplaçants sur la feuille officielle.')
+          }
+          verifiedLineup = result.officialLineup
+          const latestTournament = isTournamentLiveContext(result.tournamentContext) ? result.tournamentContext : null
+          setTournamentContext(latestTournament)
+          if (latestTournament && verifiedLineup.starters.length !== latestTournament.playersOnPitch) {
+            throw new Error(`Le tournoi se joue à ${latestTournament.playersOnPitch} sur le terrain : corrige le nombre de titulaires sur la feuille avant de démarrer.`)
+          }
+          if (latestTournament && verifiedLineup.substitutes.length > getTournamentMaxSubstitutes(latestTournament.surface)) {
+            throw new Error(`Ce tournoi accepte ${getTournamentMaxSubstitutes(latestTournament.surface)} remplaçants maximum : corrige la feuille avant de démarrer.`)
+          }
+          verifiedFormat = latestTournament
+            ? { periods: latestTournament.periods, minutesPerPeriod: latestTournament.minutesPerPeriod, playersOnPitch: latestTournament.playersOnPitch }
+            : session.format ?? DEFAULT_LIVE_MATCH_FORMAT
         }
-        verifiedLineup = result.officialLineup
-        const latestTournament = isTournamentLiveContext(result.tournamentContext) ? result.tournamentContext : null
-        setTournamentContext(latestTournament)
-        if (latestTournament && verifiedLineup.starters.length !== latestTournament.playersOnPitch) {
-          throw new Error(`Le tournoi se joue à ${latestTournament.playersOnPitch} sur le terrain : corrige le nombre de titulaires sur la feuille avant de démarrer.`)
-        }
-        if (latestTournament && verifiedLineup.substitutes.length > getTournamentMaxSubstitutes(latestTournament.surface)) {
-          throw new Error(`Ce tournoi accepte ${getTournamentMaxSubstitutes(latestTournament.surface)} remplaçants maximum : corrige la feuille avant de démarrer.`)
-        }
-        verifiedFormat = latestTournament
-          ? { periods: latestTournament.periods, minutesPerPeriod: latestTournament.minutesPerPeriod, playersOnPitch: latestTournament.playersOnPitch }
-          : session.format ?? DEFAULT_LIVE_MATCH_FORMAT
       } catch (verificationError) {
         setError(verificationError instanceof Error ? verificationError.message : 'Impossible de vérifier la feuille officielle.')
         return
@@ -867,7 +963,7 @@ export function LiveMatchConsole({
       if (
         !sameNumberSet(session.starters, verifiedLineup.starters) ||
         !sameNumberSet(session.substitutes, verifiedLineup.substitutes) ||
-        formatChanged
+        (!tournamentTarget && formatChanged)
       ) {
         const refreshedSession = {
           ...session,
@@ -961,6 +1057,10 @@ export function LiveMatchConsole({
       date: session.date,
       team: session.team,
       slotColumn: session.slotColumn,
+      ...(tournamentTarget ? {
+        tournamentId: tournamentTarget.tournamentId,
+        tournamentMatchId: tournamentTarget.matchId,
+      } : {}),
       starters: session.starters,
       substitutes: session.substitutes,
       format: getLiveMatchFormat(session),
@@ -1181,7 +1281,11 @@ export function LiveMatchConsole({
               )}
             </div>
             <div className="flex items-center gap-2">
-              <p className="truncate text-xs text-white/65">{match.opponent || 'Adversaire à préciser'}</p>
+              <p className="truncate text-xs text-white/65">
+                {tournamentTarget
+                  ? `${tournamentTarget.tournamentName}${tournamentTarget.stage ? ` · ${tournamentTarget.stage}` : ''} · ${match.opponent || 'Adversaire à préciser'}`
+                  : match.opponent || 'Adversaire à préciser'}
+              </p>
               {remoteUpdateNotice && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-sky-400/30 px-2 py-0.5 text-[10px] font-bold text-sky-200 animate-in fade-in duration-200">
                   ↻ Mis à jour par un autre éducateur
@@ -1206,7 +1310,108 @@ export function LiveMatchConsole({
               <p className="text-[10px] font-black uppercase tracking-[0.2em] text-amber-300">
                 {periodTitle}
               </p>
-              {session.phase === 'ready' && (
+              {session.phase === 'ready' && tournamentTarget && (
+                <div className="mx-auto mt-3 flex max-w-xl flex-wrap items-end justify-center gap-3 rounded-2xl border border-white/10 bg-[#101c41]/70 p-3 text-left">
+                  <div>
+                    <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-white/65">Périodes de ce match</p>
+                    <div className="grid grid-cols-3 gap-1 rounded-xl bg-black/25 p-1">
+                      {([1, 2, 3] as const).map((periods) => (
+                        <button
+                          key={periods}
+                          type="button"
+                          disabled={saving}
+                          aria-pressed={sessionFormat.periods === periods}
+                          onClick={() => {
+                            localReadyFormatRef.current = true
+                            setSession({
+                              ...session,
+                              format: {
+                                periods,
+                                minutesPerPeriod: sessionFormat.minutesPerPeriod,
+                                playersOnPitch: tournamentTarget.playersOnPitch,
+                              },
+                            })
+                          }}
+                          className={`min-h-9 rounded-lg px-2.5 text-xs font-black transition ${
+                            sessionFormat.periods === periods
+                              ? 'bg-emerald-400 text-emerald-950'
+                              : 'text-white/75 hover:bg-white/10'
+                          }`}
+                        >
+                          {periods}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <label htmlFor="tournament-live-minutes" className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-white/65">
+                      Min / période
+                    </label>
+                    <div className="flex h-11 items-center gap-1 rounded-xl border border-white/10 bg-black/25 px-1">
+                      <button
+                        type="button"
+                        disabled={saving || sessionFormat.minutesPerPeriod <= 1}
+                        onClick={() => {
+                          localReadyFormatRef.current = true
+                          setSession({
+                            ...session,
+                            format: {
+                              periods: sessionFormat.periods,
+                              minutesPerPeriod: Math.max(1, sessionFormat.minutesPerPeriod - 1),
+                              playersOnPitch: tournamentTarget.playersOnPitch,
+                            },
+                          })
+                        }}
+                        aria-label="Diminuer les minutes par période"
+                        className="grid size-8 place-items-center rounded-lg text-white/80 hover:bg-white/10 disabled:opacity-30"
+                      >
+                        <Minus aria-hidden="true" className="size-4" />
+                      </button>
+                      <input
+                        id="tournament-live-minutes"
+                        type="number"
+                        min={1}
+                        max={60}
+                        value={sessionFormat.minutesPerPeriod}
+                        disabled={saving}
+                        onChange={(event) => {
+                          const minutes = Math.min(60, Math.max(1, Number(event.target.value) || 1))
+                          localReadyFormatRef.current = true
+                          setSession({
+                            ...session,
+                            format: {
+                              periods: sessionFormat.periods,
+                              minutesPerPeriod: minutes,
+                              playersOnPitch: tournamentTarget.playersOnPitch,
+                            },
+                          })
+                        }}
+                        className="h-full w-12 bg-transparent text-center font-mono text-base font-black text-white outline-none"
+                      />
+                      <button
+                        type="button"
+                        disabled={saving || sessionFormat.minutesPerPeriod >= 60}
+                        onClick={() => {
+                          localReadyFormatRef.current = true
+                          setSession({
+                            ...session,
+                            format: {
+                              periods: sessionFormat.periods,
+                              minutesPerPeriod: Math.min(60, sessionFormat.minutesPerPeriod + 1),
+                              playersOnPitch: tournamentTarget.playersOnPitch,
+                            },
+                          })
+                        }}
+                        aria-label="Augmenter les minutes par période"
+                        className="grid size-8 place-items-center rounded-lg text-white/80 hover:bg-white/10 disabled:opacity-30"
+                      >
+                        <Plus aria-hidden="true" className="size-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+              {session.phase === 'ready' && !tournamentTarget && (
                 <div className="mx-auto mt-3 flex max-w-xl flex-wrap items-end justify-center gap-2 text-left">
                   <label className="min-w-52 flex-1 text-xs font-bold text-white/75">
                     Format de ce match
@@ -1237,7 +1442,7 @@ export function LiveMatchConsole({
                   </button>
                 </div>
               )}
-              {settingsOpen && session.phase === 'ready' && (
+              {!tournamentTarget && settingsOpen && session.phase === 'ready' && (
                 <div className="mx-auto mt-3 max-w-2xl overflow-hidden rounded-3xl border border-emerald-200/30 bg-gradient-to-br from-[#10224a] via-[#172b59] to-[#103d3b] p-3 text-left shadow-2xl sm:p-4">
                   <div className="mb-3 flex items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.06] p-3">
                     <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-300 text-emerald-950 shadow-lg shadow-emerald-950/30">
@@ -1353,11 +1558,114 @@ export function LiveMatchConsole({
                   <p className="text-5xl font-black tabular-nums">{summary?.goalsAgainst ?? 0}</p>
                 </div>
               </div>
-              {session.phase === 'ready' && (
+              {session.phase === 'ready' && tournamentTarget && (
+                <div className="mx-auto mt-3 flex max-w-xl flex-wrap items-end justify-center gap-3 rounded-2xl border border-white/10 bg-[#101c41]/70 p-3 text-left">
+                  <div>
+                    <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-white/65">Périodes de ce match</p>
+                    <div className="grid grid-cols-3 gap-1 rounded-xl bg-black/25 p-1">
+                      {([1, 2, 3] as const).map((periods) => (
+                        <button
+                          key={periods}
+                          type="button"
+                          disabled={saving}
+                          aria-pressed={sessionFormat.periods === periods}
+                          onClick={() => {
+                            localReadyFormatRef.current = true
+                            setSession({
+                              ...session,
+                              format: {
+                                periods,
+                                minutesPerPeriod: sessionFormat.minutesPerPeriod,
+                                playersOnPitch: tournamentTarget.playersOnPitch,
+                              },
+                            })
+                          }}
+                          className={`min-h-9 rounded-lg px-2.5 text-xs font-black transition ${
+                            sessionFormat.periods === periods
+                              ? 'bg-emerald-400 text-emerald-950'
+                              : 'text-white/75 hover:bg-white/10'
+                          }`}
+                        >
+                          {periods}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <label htmlFor="tournament-live-minutes" className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-white/65">
+                      Min / période
+                    </label>
+                    <div className="flex h-11 items-center gap-1 rounded-xl border border-white/10 bg-black/25 px-1">
+                      <button
+                        type="button"
+                        disabled={saving || sessionFormat.minutesPerPeriod <= 1}
+                        onClick={() => {
+                          localReadyFormatRef.current = true
+                          setSession({
+                            ...session,
+                            format: {
+                              periods: sessionFormat.periods,
+                              minutesPerPeriod: Math.max(1, sessionFormat.minutesPerPeriod - 1),
+                              playersOnPitch: tournamentTarget.playersOnPitch,
+                            },
+                          })
+                        }}
+                        aria-label="Diminuer les minutes par période"
+                        className="grid size-8 place-items-center rounded-lg text-white/80 hover:bg-white/10 disabled:opacity-30"
+                      >
+                        <Minus aria-hidden="true" className="size-4" />
+                      </button>
+                      <input
+                        id="tournament-live-minutes"
+                        type="number"
+                        min={1}
+                        max={60}
+                        value={sessionFormat.minutesPerPeriod}
+                        disabled={saving}
+                        onChange={(event) => {
+                          const minutes = Math.min(60, Math.max(1, Number(event.target.value) || 1))
+                          localReadyFormatRef.current = true
+                          setSession({
+                            ...session,
+                            format: {
+                              periods: sessionFormat.periods,
+                              minutesPerPeriod: minutes,
+                              playersOnPitch: tournamentTarget.playersOnPitch,
+                            },
+                          })
+                        }}
+                        className="h-full w-12 bg-transparent text-center font-mono text-base font-black text-white outline-none"
+                      />
+                      <button
+                        type="button"
+                        disabled={saving || sessionFormat.minutesPerPeriod >= 60}
+                        onClick={() => {
+                          localReadyFormatRef.current = true
+                          setSession({
+                            ...session,
+                            format: {
+                              periods: sessionFormat.periods,
+                              minutesPerPeriod: Math.min(60, sessionFormat.minutesPerPeriod + 1),
+                              playersOnPitch: tournamentTarget.playersOnPitch,
+                            },
+                          })
+                        }}
+                        aria-label="Augmenter les minutes par période"
+                        className="grid size-8 place-items-center rounded-lg text-white/80 hover:bg-white/10 disabled:opacity-30"
+                      >
+                        <Plus aria-hidden="true" className="size-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+              {session.phase === 'ready' && !tournamentTarget && (
                 <section className="mt-4 rounded-xl border border-emerald-300/25 bg-emerald-300/5 p-3 text-left" aria-label="Composition vérifiée avant le direct">
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-xs font-black text-emerald-100">Titulaires et remplaçants</h3>
-                    <span className="text-[10px] font-semibold text-white/55">Feuille officielle du match</span>
+                    <span className="text-[10px] font-semibold text-white/55">
+                      {tournamentTarget ? 'Composition du tournoi' : 'Feuille officielle du match'}
+                    </span>
                   </div>
                   {lineupRefreshNotice && (
                     <p role="status" className="mb-2 rounded-lg bg-amber-300/15 px-2.5 py-2 text-[11px] font-bold text-amber-100">
@@ -1586,7 +1894,7 @@ export function LiveMatchConsole({
                   >
                     <Play aria-hidden="true" className="size-4" />
                     {session.phase === 'ready'
-                      ? 'Démarrer la période 1'
+                      ? (sessionFormat.periods === 1 ? 'Démarrer le match' : 'Démarrer la période 1')
                       : session.phase === 'halftime'
                         ? 'Démarrer la période 2'
                         : session.phase === 'secondHalftime'
@@ -1637,7 +1945,9 @@ export function LiveMatchConsole({
                 )}
               </div>
               <p className="mt-3 text-[11px] text-white/55">
-                {sessionFormat.periods} périodes de {sessionFormat.minutesPerPeriod} min · {maximumMatchMinute} min au total · sauvegarde automatique
+                {sessionFormat.periods === 1
+                  ? `1 période de ${sessionFormat.minutesPerPeriod} min · sauvegarde automatique`
+                  : `${sessionFormat.periods} périodes de ${sessionFormat.minutesPerPeriod} min · ${maximumMatchMinute} min au total · sauvegarde automatique`}
               </p>
               {offlineNotice && (
                 <div className="mt-3 flex items-center justify-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-400/10 px-3 py-1.5 text-[11px] font-bold text-amber-200">
@@ -1806,7 +2116,7 @@ export function LiveMatchConsole({
                         </button>
                         <button type="button" disabled={saving} onClick={() => void finalize().catch(() => undefined)} className="mt-2 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-amber-300 px-4 text-sm font-black text-amber-950 disabled:opacity-50">
                           <Save aria-hidden="true" className="size-4" />
-                          {saving ? 'Enregistrement…' : 'Valider et remplir la feuille'}
+                          {saving ? 'Enregistrement…' : tournamentTarget ? 'Valider et enregistrer dans le tournoi' : 'Valider et remplir la feuille'}
                         </button>
                       </>
                     )}

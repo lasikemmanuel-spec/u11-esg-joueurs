@@ -5,19 +5,29 @@ import { getMatchLineups } from '@/lib/match-lineups'
 import { getMatchResults } from '@/lib/match-results'
 import { calculateLiveMatchSummary } from '@/lib/live-match-shared'
 import { getSavedLiveMatches } from '@/lib/live-match-store'
+import { getRoster } from '@/lib/players'
 import { getTeamPlanningEvents } from '@/lib/team-planning'
 import {
+  addTournamentMatch,
   addTournamentMatches,
   createTournament,
   deleteTournament,
+  deleteTournamentMatch,
   getTournaments,
+  updateTournament,
+  updateTournamentMatch,
 } from '@/lib/tournaments-store'
 import {
+  getTournamentMatchResultLabel,
   getTournamentPlayersOnPitch,
   isTournamentSurface,
+  normalizePlayerNumberList,
   tournamentMatchKey,
   type Tournament,
   type TournamentMatch,
+  type TournamentMatchProgress,
+  type TournamentMatchShootout,
+  type TournamentPlayerMatchStat,
 } from '@/lib/tournaments-shared'
 
 export const runtime = 'nodejs'
@@ -68,6 +78,62 @@ function isMatchReference(value: unknown): value is Omit<TournamentMatch, 'tourn
     value.slotColumn >= 2 && (value.slotColumn - 2) % 4 === 0
 }
 
+function isValidPeriods(value: unknown): value is 1 | 2 | 3 {
+  return value === 1 || value === 2 || value === 3
+}
+
+function isValidMinutesPerPeriod(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1 && value <= 60
+}
+
+function isValidKickoffTime(value: unknown): value is string {
+  return typeof value === 'string' && (value.trim() === '' || /^([01]\d|2[0-3]):[0-5]\d$/.test(value.trim()))
+}
+
+function parseShootout(value: unknown): TournamentMatchShootout | null {
+  if (value === null || value === undefined) return null
+  if (!isRecord(value)) throw new Error('Le score des tirs au but est invalide.')
+  const goalsFor = Number(value.goalsFor)
+  const goalsAgainst = Number(value.goalsAgainst)
+  if (
+    !Number.isSafeInteger(goalsFor) || goalsFor < 0 || goalsFor > 30 ||
+    !Number.isSafeInteger(goalsAgainst) || goalsAgainst < 0 || goalsAgainst > 30
+  ) {
+    throw new Error('Le score des tirs au but doit contenir des entiers positifs.')
+  }
+  return { goalsFor, goalsAgainst }
+}
+
+function parsePlayerMatchStats(
+  value: unknown,
+  rosterNumbers: Set<number>,
+): TournamentPlayerMatchStat[] {
+  if (value === undefined) return []
+  if (!Array.isArray(value)) throw new Error('Les statistiques joueurs du match sont invalides.')
+  const seen = new Set<number>()
+  const parsed: TournamentPlayerMatchStat[] = []
+  for (const item of value) {
+    if (!isRecord(item)) throw new Error('Statistique joueur invalide.')
+    const number = Number(item.number)
+    const minutes = item.minutes === undefined ? 0 : Number(item.minutes)
+    const goals = item.goals === undefined ? 0 : Number(item.goals)
+    const assists = item.assists === undefined ? 0 : Number(item.assists)
+    if (
+      !Number.isSafeInteger(number) || !rosterNumbers.has(number) || seen.has(number) ||
+      !Number.isSafeInteger(minutes) || minutes < 0 || minutes > 180 ||
+      !Number.isSafeInteger(goals) || goals < 0 || goals > 50 ||
+      !Number.isSafeInteger(assists) || assists < 0 || assists > 50
+    ) {
+      throw new Error('Vérifie les buts, passes et minutes des joueurs.')
+    }
+    seen.add(number)
+    if (minutes > 0 || goals > 0 || assists > 0) {
+      parsed.push({ number, minutes, goals, assists })
+    }
+  }
+  return parsed
+}
+
 async function getDashboard() {
   const [tournaments, results, sessions, planningEvents] = await Promise.all([
     getTournaments(),
@@ -75,14 +141,26 @@ async function getDashboard() {
     getSavedLiveMatches({ cacheForSeconds: 0 }),
     getTeamPlanningEvents(),
   ])
-  const lineups = await getMatchLineups(results.entries, { cacheForSeconds: 0 })
+
+  const hasLegacyLinkedMatches = tournaments.some((tournament) =>
+    tournament.matches.some((match) => match.slotColumn >= 2),
+  )
+  const lineups = hasLegacyLinkedMatches
+    ? await getMatchLineups(results.entries, { cacheForSeconds: 0 })
+    : []
+
   const entryByKey = new Map(results.entries.map((entry) => [
     tournamentMatchKey({ date: normalizeDate(entry.date), team: entry.team, slotColumn: entry.slotColumn }),
     entry,
   ]))
   const lineupByKey = new Map(lineups.map((lineup) => [tournamentMatchKey(lineup), lineup]))
   const sessionByKey = new Map(sessions.map((session) => [tournamentMatchKey(session), session]))
-  const linkedKeys = new Set(tournaments.flatMap((tournament) => tournament.matches.map(tournamentMatchKey)))
+  const linkedKeys = new Set(
+    tournaments.flatMap((tournament) =>
+      tournament.matches.filter((match) => match.slotColumn >= 2).map(tournamentMatchKey),
+    ),
+  )
+
   const agendaTournaments = planningEvents
     .filter((event) => event.type === 'tournament' && (event.team === 'E1' || event.team === 'E2' || event.team === 'both'))
     .filter((event) => {
@@ -98,8 +176,10 @@ async function getDashboard() {
       team: event.team as 'E1' | 'E2' | 'both',
       date: event.date,
       endDate: event.endDate,
+      location: event.location,
       tournamentFormat: event.tournamentFormat,
     }))
+
   const availableMatches = results.entries
     .filter((entry) => entry.date && entry.resultLabel !== 'Annulé' && !linkedKeys.has(tournamentMatchKey({
       date: normalizeDate(entry.date), team: entry.team, slotColumn: entry.slotColumn,
@@ -115,7 +195,78 @@ async function getDashboard() {
 
   const tournamentViews = tournaments.map((tournament) => {
     const playerTotals = new Map<number, { minutes: number; targetMinutes: number; goals: number; assists: number }>()
-    const matches = tournament.matches.flatMap((match) => {
+    for (const number of tournament.convokedPlayers) {
+      playerTotals.set(number, { minutes: 0, targetMinutes: 0, goals: 0, assists: 0 })
+    }
+
+    const matches: TournamentMatchProgress[] = tournament.matches.flatMap((match) => {
+      if (match.slotColumn === 0) {
+        const live = match.liveSession
+        const liveSummary = live ? calculateLiveMatchSummary(live) : null
+        const isLiveInProgress = Boolean(live && !live.completed && live.phase !== 'ready')
+        const isLiveAwaitingValidation = Boolean(live && !live.completed && live.phase === 'finished')
+        const goalsFor = liveSummary && !live?.completed && live?.phase !== 'ready'
+          ? liveSummary.goalsFor
+          : match.goalsFor
+        const goalsAgainst = liveSummary && !live?.completed && live?.phase !== 'ready'
+          ? liveSummary.goalsAgainst
+          : match.goalsAgainst
+        const elapsedSeconds = liveSummary ? liveSummary.elapsedSeconds : match.elapsedSeconds
+        const players = liveSummary ? liveSummary.players : match.players
+        const starters = live ? live.starters : match.starters
+        const substitutes = live ? live.substitutes : match.substitutes
+        const eligiblePlayers = live
+          ? [...live.starters, ...live.substitutes]
+          : match.starters.length > 0 || match.substitutes.length > 0
+            ? [...match.starters, ...match.substitutes]
+            : match.playedPlayers
+
+        const targetPerPlayer = eligiblePlayers.length > 0 && elapsedSeconds > 0
+          ? (elapsedSeconds / 60 * tournament.playersOnPitch) / eligiblePlayers.length
+          : 0
+
+        for (const number of eligiblePlayers) {
+          const total = playerTotals.get(number) ?? { minutes: 0, targetMinutes: 0, goals: 0, assists: 0 }
+          total.targetMinutes += targetPerPlayer
+          playerTotals.set(number, total)
+        }
+        for (const player of players) {
+          const total = playerTotals.get(player.number) ?? { minutes: 0, targetMinutes: 0, goals: 0, assists: 0 }
+          total.minutes += player.minutes
+          total.goals += player.goals
+          total.assists += player.assists
+          playerTotals.set(player.number, total)
+        }
+
+        return [{
+          id: match.id,
+          tournamentId: match.tournamentId,
+          matchNumber: match.matchNumber,
+          date: match.date,
+          team: match.team,
+          slotColumn: 0,
+          stage: match.stage,
+          kickoffTime: match.kickoffTime,
+          opponent: match.opponent,
+          periods: match.periods,
+          minutesPerPeriod: match.minutesPerPeriod,
+          resultLabel: isLiveInProgress && !isLiveAwaitingValidation
+            ? 'En direct'
+            : getTournamentMatchResultLabel(goalsFor, goalsAgainst, match.shootout),
+          goalsFor,
+          goalsAgainst,
+          shootout: match.shootout,
+          starters,
+          substitutes,
+          playedPlayers: match.playedPlayers,
+          elapsedSeconds,
+          mode: match.mode,
+          isLiveInProgress,
+          isLiveAwaitingValidation,
+          players,
+        }]
+      }
+
       const key = tournamentMatchKey(match)
       const entry = entryByKey.get(key)
       if (!entry) return []
@@ -142,23 +293,38 @@ async function getDashboard() {
         playerTotals.set(player.number, total)
       }
       return [{
-        ...match,
+        id: match.id,
+        tournamentId: match.tournamentId,
+        matchNumber: match.matchNumber,
+        date: match.date,
+        team: match.team,
+        slotColumn: match.slotColumn,
+        stage: match.stage,
+        kickoffTime: entry.kickoffTime,
         opponent: entry.opponent,
+        periods: tournament.periods,
+        minutesPerPeriod: tournament.minutesPerPeriod,
         resultLabel: entry.resultLabel,
         goalsFor: entry.goalsFor,
         goalsAgainst: entry.goalsAgainst,
+        shootout: null,
         starters: session?.starters ?? lineup?.starters ?? [],
         substitutes: session?.substitutes ?? lineup?.substitutes ?? [],
+        playedPlayers: eligiblePlayers,
         elapsedSeconds,
+        mode: session ? 'live' : entry.goalsFor !== null ? 'manual' : 'pending',
+        isLiveInProgress: Boolean(session && !session.completed && session.phase !== 'ready'),
+        isLiveAwaitingValidation: Boolean(session && !session.completed && session.phase === 'finished'),
         players: summary?.players ?? [],
       }]
     })
+
     return {
       ...tournament,
       matches,
       playerTotals: [...playerTotals.entries()]
         .map(([number, total]) => ({ number, ...total }))
-        .sort((a, b) => b.minutes - a.minutes || a.number - b.number),
+        .sort((a, b) => b.goals - a.goals || b.minutes - a.minutes || a.number - b.number),
     }
   })
 
@@ -185,7 +351,7 @@ export async function POST(request: Request) {
   if (!isSameOriginRequest(request)) return jsonResponse({ error: 'Requête non autorisée.' }, 403)
   const denied = await authorize(request)
   if (denied.response) return denied.response
-  if (Number(request.headers.get('content-length') ?? 0) > 24_000) {
+  if (Number(request.headers.get('content-length') ?? 0) > 32_000) {
     return jsonResponse({ error: 'Les données du tournoi sont trop volumineuses.' }, 413)
   }
 
@@ -209,9 +375,11 @@ export async function POST(request: Request) {
       }
       const currentTournaments = await getTournaments()
       const surface = event.tournamentFormat === 'football8' ? 'outdoor' : 'indoor'
-      const noteFormat = event.notes.match(/(2|3)\s+périodes?\s+de\s+(\d{1,2})\s+min/i)
+      const noteFormat = event.notes.match(/(1|2|3)\s+périodes?\s+de\s+(\d{1,2})\s+min/i)
       const { entries } = await getMatchResults()
-      const alreadyLinked = new Set(currentTournaments.flatMap((item) => item.matches.map(tournamentMatchKey)))
+      const alreadyLinked = new Set(
+        currentTournaments.flatMap((item) => item.matches.filter((m) => m.slotColumn >= 2).map(tournamentMatchKey)),
+      )
       const teams: Array<'E1' | 'E2'> = event.team === 'both' ? ['E1', 'E2'] : [event.team as 'E1' | 'E2']
       const created: Tournament[] = []
       for (const team of teams) {
@@ -222,11 +390,14 @@ export async function POST(request: Request) {
           name: event.title,
           team,
           surface,
+          location: event.location,
           startDate: event.date,
           endDate: event.endDate,
-          periods: noteFormat ? Number(noteFormat[1]) as 2 | 3 : 2,
-          minutesPerPeriod: noteFormat ? Number(noteFormat[2]) : surface === 'indoor' ? 10 : 25,
+          periods: noteFormat ? Number(noteFormat[1]) as 1 | 2 | 3 : surface === 'indoor' ? 1 : 2,
+          minutesPerPeriod: noteFormat ? Number(noteFormat[2]) : surface === 'indoor' ? 10 : 20,
           playersOnPitch: getTournamentPlayersOnPitch(surface),
+          convokedPlayers: [],
+          finalRanking: '',
           createdAt: new Date().toISOString(),
         }
         await createTournament(tournament)
@@ -253,32 +424,81 @@ export async function POST(request: Request) {
       const name = typeof body.name === 'string' ? body.name.trim() : ''
       const surface = body.surface
       const team = body.team
+      const location = typeof body.location === 'string' ? body.location.trim() : ''
       const startDate = typeof body.startDate === 'string' ? body.startDate : ''
       const endDate = typeof body.endDate === 'string' ? body.endDate : ''
       const periods = body.periods
       const minutesPerPeriod = body.minutesPerPeriod
+      const finalRanking = typeof body.finalRanking === 'string' ? body.finalRanking.trim() : ''
       if (
-        !name || name.length > 100 || !isTournamentSurface(surface) ||
-        (team !== 'E1' && team !== 'E2') || !/^\d{4}-\d{2}-\d{2}$/.test(startDate) ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(endDate) || endDate < startDate ||
-        (periods !== 2 && periods !== 3) || typeof minutesPerPeriod !== 'number' ||
-        !Number.isSafeInteger(minutesPerPeriod) || minutesPerPeriod < 1 || minutesPerPeriod > 60
-      ) return jsonResponse({ error: 'Vérifie le nom, les dates, l’équipe et le format du tournoi.' }, 400)
+        !name || name.length > 100 || location.length > 160 || finalRanking.length > 80 ||
+        !isTournamentSurface(surface) || (team !== 'E1' && team !== 'E2') ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate) ||
+        endDate < startDate || !isValidPeriods(periods) || !isValidMinutesPerPeriod(minutesPerPeriod)
+      ) return jsonResponse({ error: 'Vérifie le nom, le lieu, les dates, l’équipe et le format du tournoi.' }, 400)
+
+      const roster = await getRoster()
+      const rosterNumbers = new Set(roster.players.map((player) => player.number))
+      const convokedPlayers = normalizePlayerNumberList(body.convokedPlayers).filter((n) => rosterNumbers.has(n))
+
       const tournament: Tournament = {
         id: crypto.randomUUID(),
         name,
         surface,
         team,
+        location,
         startDate,
         endDate,
         periods,
         minutesPerPeriod,
         playersOnPitch: getTournamentPlayersOnPitch(surface),
+        convokedPlayers,
+        finalRanking,
         createdAt: new Date().toISOString(),
       }
       await createTournament(tournament)
       revalidateTag('google-sheet', { expire: 0 })
       return jsonResponse({ ok: true, tournament }, 201)
+    }
+
+    if (body.action === 'update') {
+      const tournamentId = typeof body.tournamentId === 'string' ? body.tournamentId : ''
+      const name = typeof body.name === 'string' ? body.name.trim() : ''
+      const surface = body.surface
+      const team = body.team
+      const location = typeof body.location === 'string' ? body.location.trim() : ''
+      const startDate = typeof body.startDate === 'string' ? body.startDate : ''
+      const endDate = typeof body.endDate === 'string' ? body.endDate : ''
+      const periods = body.periods
+      const minutesPerPeriod = body.minutesPerPeriod
+      const finalRanking = typeof body.finalRanking === 'string' ? body.finalRanking.trim() : ''
+      if (
+        !tournamentId || !name || name.length > 100 || location.length > 160 || finalRanking.length > 80 ||
+        !isTournamentSurface(surface) || (team !== 'E1' && team !== 'E2') ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate) ||
+        endDate < startDate || !isValidPeriods(periods) || !isValidMinutesPerPeriod(minutesPerPeriod)
+      ) return jsonResponse({ error: 'Vérifie les informations du tournoi.' }, 400)
+
+      const roster = await getRoster()
+      const rosterNumbers = new Set(roster.players.map((player) => player.number))
+      const convokedPlayers = normalizePlayerNumberList(body.convokedPlayers).filter((n) => rosterNumbers.has(n))
+
+      const updated = await updateTournament(tournamentId, (current) => ({
+        ...current,
+        name,
+        surface,
+        team,
+        location,
+        startDate,
+        endDate,
+        periods,
+        minutesPerPeriod,
+        playersOnPitch: getTournamentPlayersOnPitch(surface),
+        convokedPlayers,
+        finalRanking,
+      }))
+      revalidateTag('google-sheet', { expire: 0 })
+      return jsonResponse({ ok: true, tournament: updated })
     }
 
     if (body.action === 'delete') {
@@ -288,6 +508,156 @@ export async function POST(request: Request) {
       }
       const deleted = await deleteTournament(tournamentId)
       if (!deleted) return jsonResponse({ error: 'Tournoi introuvable. Actualise la page.' }, 404)
+      revalidateTag('google-sheet', { expire: 0 })
+      return jsonResponse({ ok: true })
+    }
+
+    if (body.action === 'addMatch') {
+      const tournamentId = typeof body.tournamentId === 'string' ? body.tournamentId : ''
+      const date = typeof body.date === 'string' ? normalizeDate(body.date) : ''
+      const stage = typeof body.stage === 'string' ? body.stage.trim() : 'Poule'
+      const kickoffTime = typeof body.kickoffTime === 'string' ? body.kickoffTime.trim() : ''
+      const opponent = typeof body.opponent === 'string' ? body.opponent.trim() : ''
+      const periods = body.periods
+      const minutesPerPeriod = body.minutesPerPeriod
+
+      if (
+        !tournamentId || !date || !opponent || opponent.length > 100 || stage.length > 60 ||
+        !isValidKickoffTime(kickoffTime) || !isValidPeriods(periods) || !isValidMinutesPerPeriod(minutesPerPeriod)
+      ) {
+        return jsonResponse({ error: 'Vérifie l’adversaire, la date, la phase et la durée du match.' }, 400)
+      }
+
+      const tournaments = await getTournaments()
+      const tournament = tournaments.find((item) => item.id === tournamentId)
+      if (!tournament) return jsonResponse({ error: 'Tournoi introuvable. Actualise la page.' }, 404)
+      if (date < tournament.startDate || date > tournament.endDate) {
+        return jsonResponse({ error: 'La date du match doit être comprise dans les dates du tournoi.' }, 400)
+      }
+
+      const created = await addTournamentMatch({
+        tournamentId,
+        date,
+        team: tournament.team,
+        stage: stage || 'Poule',
+        kickoffTime,
+        opponent,
+        periods,
+        minutesPerPeriod,
+      })
+      revalidateTag('google-sheet', { expire: 0 })
+      return jsonResponse({ ok: true, match: created }, 201)
+    }
+
+    if (body.action === 'updateMatch') {
+      const tournamentId = typeof body.tournamentId === 'string' ? body.tournamentId : ''
+      const matchId = typeof body.matchId === 'string' ? body.matchId : ''
+      const date = typeof body.date === 'string' ? normalizeDate(body.date) : ''
+      const stage = typeof body.stage === 'string' ? body.stage.trim() : ''
+      const kickoffTime = typeof body.kickoffTime === 'string' ? body.kickoffTime.trim() : ''
+      const opponent = typeof body.opponent === 'string' ? body.opponent.trim() : ''
+      const periods = body.periods
+      const minutesPerPeriod = body.minutesPerPeriod
+      const goalsFor = body.goalsFor === null || body.goalsFor === undefined || body.goalsFor === ''
+        ? null
+        : Number(body.goalsFor)
+      const goalsAgainst = body.goalsAgainst === null || body.goalsAgainst === undefined || body.goalsAgainst === ''
+        ? null
+        : Number(body.goalsAgainst)
+
+      if (
+        !tournamentId || !matchId || !date || !opponent || opponent.length > 100 || stage.length > 60 ||
+        !isValidKickoffTime(kickoffTime) || !isValidPeriods(periods) || !isValidMinutesPerPeriod(minutesPerPeriod)
+      ) {
+        return jsonResponse({ error: 'Vérifie les informations du match.' }, 400)
+      }
+      if ((goalsFor === null) !== (goalsAgainst === null)) {
+        return jsonResponse({ error: 'Saisis les deux scores ou laisse les deux vides.' }, 400)
+      }
+      if (
+        goalsFor !== null &&
+        (!Number.isSafeInteger(goalsFor) || goalsFor < 0 || goalsFor > 99 ||
+          !Number.isSafeInteger(goalsAgainst) || goalsAgainst === null || goalsAgainst < 0 || goalsAgainst > 99)
+      ) {
+        return jsonResponse({ error: 'Le score doit contenir des nombres entiers positifs.' }, 400)
+      }
+
+      const shootout = parseShootout(body.shootout)
+      if (shootout && (goalsFor === null || goalsAgainst === null || goalsFor !== goalsAgainst)) {
+        return jsonResponse({ error: 'Les tirs au but ne s’appliquent qu’en cas de match nul.' }, 400)
+      }
+
+      const roster = await getRoster()
+      const rosterNumbers = new Set(roster.players.map((player) => player.number))
+      const players = parsePlayerMatchStats(body.players, rosterNumbers)
+      const playedPlayers = normalizePlayerNumberList(body.playedPlayers).filter((n) => rosterNumbers.has(n))
+
+      if (goalsFor !== null) {
+        const attributedGoals = players.reduce((sum, player) => sum + player.goals, 0)
+        if (attributedGoals > goalsFor) {
+          return jsonResponse({
+            error: `La somme des buts par joueur (${attributedGoals}) dépasse le score ESG (${goalsFor}).`,
+          }, 400)
+        }
+      }
+
+      const updated = await updateTournamentMatch(tournamentId, matchId, (current, tournament) => {
+        if (date < tournament.startDate || date > tournament.endDate) {
+          throw new Error('La date du match doit être comprise dans les dates du tournoi.')
+        }
+        const isCompletedLive = Boolean(current.liveSession?.completed)
+        if (isCompletedLive) {
+          // If the match was recorded via Live, preserve live stats unless user explicitly switched to manual edit
+          const nextMode = body.editStats === true ? 'manual' : current.mode
+          return {
+            ...current,
+            date,
+            stage: stage || 'Poule',
+            kickoffTime,
+            opponent,
+            periods,
+            minutesPerPeriod,
+            goalsFor,
+            goalsAgainst,
+            shootout,
+            ...(body.editStats === true ? {
+              players,
+              playedPlayers,
+              liveSession: null,
+              mode: goalsFor !== null ? 'manual' : 'pending',
+            } : { mode: nextMode }),
+          }
+        }
+
+        return {
+          ...current,
+          date,
+          stage: stage || 'Poule',
+          kickoffTime,
+          opponent,
+          periods,
+          minutesPerPeriod,
+          goalsFor,
+          goalsAgainst,
+          shootout,
+          playedPlayers,
+          players,
+          mode: goalsFor !== null ? 'manual' : 'pending',
+        }
+      })
+
+      revalidateTag('google-sheet', { expire: 0 })
+      return jsonResponse({ ok: true, match: updated })
+    }
+
+    if (body.action === 'deleteMatch') {
+      const tournamentId = typeof body.tournamentId === 'string' ? body.tournamentId : ''
+      const matchId = typeof body.matchId === 'string' ? body.matchId : ''
+      if (!tournamentId || !matchId) {
+        return jsonResponse({ error: 'Match invalide.' }, 400)
+      }
+      const deleted = await deleteTournamentMatch(tournamentId, matchId)
+      if (!deleted) return jsonResponse({ error: 'Match introuvable. Actualise la page.' }, 404)
       revalidateTag('google-sheet', { expire: 0 })
       return jsonResponse({ ok: true })
     }
@@ -318,6 +688,7 @@ export async function POST(request: Request) {
       revalidateTag('google-sheet', { expire: 0 })
       return jsonResponse({ ok: true, matches: addedMatches })
     }
+
     return jsonResponse({ error: 'Action de tournoi inconnue.' }, 400)
   } catch (error) {
     console.error('Erreur d’enregistrement du tournoi:', error)

@@ -295,7 +295,7 @@ export async function GET(request: Request) {
       name: string
       surface: 'indoor' | 'outdoor'
       playersOnPitch: 5 | 8
-      periods: 2 | 3
+      periods: 1 | 2 | 3
       minutesPerPeriod: number
       matchNumber: number
       previousPlayerTotals: TournamentPlayerTotal[]

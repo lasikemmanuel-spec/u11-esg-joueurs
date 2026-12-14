@@ -1,7 +1,7 @@
 export type LiveMatchTeam = 'E1' | 'E2'
 
 export type LiveMatchFormat = {
-  periods: 2 | 3
+  periods: 1 | 2 | 3
   minutesPerPeriod: number
   playersOnPitch?: 5 | 8
 }
@@ -27,6 +27,8 @@ export type LiveMatchSession = {
   date: string
   team: LiveMatchTeam
   slotColumn: number
+  tournamentId?: string
+  tournamentMatchId?: string
   startedAt?: string
   historyStartedAt?: string
   phase: 'ready' | 'firstHalf' | 'halftime' | 'secondHalf' | 'secondHalftime' | 'thirdPeriod' | 'finished'
@@ -74,7 +76,7 @@ export const DEFAULT_LIVE_MATCH_FORMAT: LiveMatchFormat = {
 export function isLiveMatchFormat(value: unknown): value is LiveMatchFormat {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
   const format = value as Record<string, unknown>
-  return (format.periods === 2 || format.periods === 3) &&
+  return (format.periods === 1 || format.periods === 2 || format.periods === 3) &&
     typeof format.minutesPerPeriod === 'number' &&
     Number.isSafeInteger(format.minutesPerPeriod) &&
     format.minutesPerPeriod >= 1 &&
@@ -293,7 +295,7 @@ export function reassignLiveMatchPlayer(
 
 function elapsedSecondsAtMinute(minute: number, format: LiveMatchFormat) {
   if (minute <= 0) return 0
-  const period = Math.floor((minute - 1) / format.minutesPerPeriod)
+  const period = Math.min(format.periods - 1, Math.floor((minute - 1) / format.minutesPerPeriod))
   const periodMinute = minute - period * format.minutesPerPeriod
   const elapsedMinutes = period === 0
     ? periodMinute
@@ -305,6 +307,8 @@ export function createLiveMatchSession(input: {
   date: string
   team: LiveMatchTeam
   slotColumn: number
+  tournamentId?: string
+  tournamentMatchId?: string
   starters: number[]
   substitutes: number[]
   format?: LiveMatchFormat
@@ -427,6 +431,8 @@ export function areLiveSessionsEqual(
     left.date !== right.date ||
     left.team !== right.team ||
     left.slotColumn !== right.slotColumn ||
+    left.tournamentId !== right.tournamentId ||
+    left.tournamentMatchId !== right.tournamentMatchId ||
     left.phase !== right.phase ||
     left.startedAt !== right.startedAt ||
     left.historyStartedAt !== right.historyStartedAt ||

@@ -16,6 +16,7 @@ import type { MatchSheetEntry, TeamMatchResults } from '@/lib/match-results'
 import type { TrainingAttendanceSession } from '@/lib/training-attendance'
 import type { CohesionDay } from '@/lib/cohesion'
 import type { PlayerStats as PlayerStat } from '@/lib/stats'
+import type { ActiveTournamentLiveMatch, TournamentLiveTarget } from '@/lib/tournaments-shared'
 import { getLegacyPendingOfflineCount, getTotalPendingOfflineCount, setOfflineStorageAccount } from '@/lib/offline-storage'
 
 type TabKey = 'roster' | 'educator' | 'stats' | 'matches' | 'planning' | 'whatsapp' | 'tournaments'
@@ -97,6 +98,39 @@ function isActiveLiveMatch(value: unknown): value is ActiveLiveMatch {
     ['firstHalf', 'halftime', 'secondHalf', 'secondHalftime', 'thirdPeriod', 'finished'].includes(String(liveMatch.phase))
 }
 
+function isActiveTournamentLiveMatch(value: unknown): value is ActiveTournamentLiveMatch {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
+  const item = value as Record<string, unknown>
+  return item.kind === 'tournament' &&
+    typeof item.tournamentId === 'string' &&
+    typeof item.matchId === 'string' &&
+    typeof item.tournamentName === 'string' &&
+    (item.team === 'E1' || item.team === 'E2') &&
+    typeof item.date === 'string' &&
+    ['firstHalf', 'halftime', 'secondHalf', 'secondHalftime', 'thirdPeriod', 'finished'].includes(String(item.phase))
+}
+
+function toTournamentLiveTarget(item: ActiveTournamentLiveMatch): TournamentLiveTarget {
+  return {
+    tournamentId: item.tournamentId,
+    matchId: item.matchId,
+    tournamentName: item.tournamentName,
+    stage: item.stage,
+    location: item.location,
+    surface: item.surface,
+    playersOnPitch: item.playersOnPitch,
+    periods: item.periods,
+    minutesPerPeriod: item.minutesPerPeriod,
+    matchNumber: item.matchNumber,
+    date: item.date,
+    team: item.team,
+    opponent: item.opponent,
+    kickoffTime: item.kickoffTime,
+    starters: [],
+    substitutes: [],
+  }
+}
+
 export function DashboardTabs({
   players,
   teamTrainingRate,
@@ -145,7 +179,10 @@ export function DashboardTabs({
   const [rosterFocusNumber, setRosterFocusNumber] = useState<number | null>(null)
   const matchCalendarRef = useRef<HTMLDivElement | null>(null)
   const [liveMatches, setLiveMatches] = useState<ActiveLiveMatch[]>([])
+  const [liveTournamentMatches, setLiveTournamentMatches] = useState<ActiveTournamentLiveMatch[]>([])
   const [liveMatchToOpen, setLiveMatchToOpen] = useState<MatchSheetEntry | null>(null)
+  const [liveTournamentToOpen, setLiveTournamentToOpen] = useState<TournamentLiveTarget | null>(null)
+  const [tournamentLiveRefreshToken, setTournamentLiveRefreshToken] = useState(0)
   const [liveMatchError, setLiveMatchError] = useState('')
   const matchFocusSequence = useRef(0)
   const [returnToMatchesAfterLogin, setReturnToMatchesAfterLogin] = useState(false)
@@ -228,23 +265,33 @@ export function DashboardTabs({
   useEffect(() => {
     if (educatorAccess !== 'authenticated') {
       setLiveMatches([])
+      setLiveTournamentMatches([])
       setLiveMatchError('')
       return
     }
 
     let active = true
     const loadLiveMatches = () => {
-      fetch('/api/educators/live-match?active=1', { cache: 'no-store' })
-        .then(async (response) => {
+      Promise.all([
+        fetch('/api/educators/live-match?active=1', { cache: 'no-store' }).then(async (response) => {
           const result = await response.json() as { error?: string; matches?: unknown }
           if (!response.ok) throw new Error(result.error ?? 'Impossible de charger les matchs en direct.')
           if (!Array.isArray(result.matches) || !result.matches.every(isActiveLiveMatch)) {
             throw new Error('La liste des matchs en direct reçue est invalide.')
           }
-          if (active) {
-            setLiveMatches(result.matches)
-            setLiveMatchError('')
-          }
+          return result.matches
+        }),
+        fetch('/api/educators/tournaments/live?active=1', { cache: 'no-store' }).then(async (response) => {
+          if (!response.ok) return [] as ActiveTournamentLiveMatch[]
+          const result = await response.json() as { matches?: unknown }
+          return Array.isArray(result.matches) ? result.matches.filter(isActiveTournamentLiveMatch) : []
+        }),
+      ])
+        .then(([sheetMatches, tournamentMatches]) => {
+          if (!active) return
+          setLiveMatches(sheetMatches)
+          setLiveTournamentMatches(tournamentMatches)
+          setLiveMatchError('')
         })
         .catch((error: unknown) => {
           if (!active) return
@@ -258,7 +305,7 @@ export function DashboardTabs({
       active = false
       window.clearInterval(interval)
     }
-  }, [educatorAccess])
+  }, [educatorAccess, tournamentLiveRefreshToken])
 
   const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -694,7 +741,13 @@ export function DashboardTabs({
           )
         )}
         {activeTab === 'tournaments' && (educatorIdentity?.role === 'admin' || educatorIdentity?.role === 'educator') && (
-          <TournamentManager players={rosterPlayers} onOpenMatches={() => setActiveTab('matches')} />
+          <TournamentManager
+            players={rosterPlayers}
+            convocations={convocations}
+            liveRefreshToken={tournamentLiveRefreshToken}
+            onOpenMatches={() => setActiveTab('matches')}
+            onLaunchLive={(target) => setLiveTournamentToOpen(target)}
+          />
         )}
         {activeTab === 'whatsapp' && educatorIdentity && (
           <WhatsAppMessageCenter prefill={whatsAppPrefill} />
@@ -815,8 +868,45 @@ export function DashboardTabs({
         </div>
       </nav>
 
-      {liveMatches.length > 0 && (
+      {(liveMatches.length > 0 || liveTournamentMatches.length > 0) && (
         <div className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-3 z-40 flex max-w-[calc(100vw-1.5rem)] flex-col items-end gap-2 xl:bottom-6">
+          {liveTournamentMatches.map((item) => {
+            const isE1 = item.team === 'E1'
+            const phaseLabel = item.phase === 'finished'
+              ? 'Récapitulatif à valider'
+              : item.phase === 'halftime' || item.phase === 'secondHalftime'
+                ? 'Reprendre après la pause'
+                : 'Reprendre le direct'
+            return (
+              <button
+                key={`live-tournament-${item.matchId}`}
+                type="button"
+                onClick={() => setLiveTournamentToOpen(toTournamentLiveTarget(item))}
+                aria-label={`${phaseLabel} · Tournoi ${item.tournamentName} contre ${item.opponent || 'adversaire'}`}
+                className={[
+                  'inline-flex min-h-11 max-w-full items-center gap-2 rounded-full border px-3 py-2 text-left text-white shadow-xl transition hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white',
+                  isE1
+                    ? 'border-sky-300/70 bg-gradient-to-r from-[#172554] to-blue-900'
+                    : 'border-amber-300/70 bg-gradient-to-r from-[#422006] to-amber-800',
+                ].join(' ')}
+              >
+                <span className={[
+                  'flex size-7 shrink-0 items-center justify-center rounded-full',
+                  isE1 ? 'bg-sky-300/20 text-sky-200' : 'bg-amber-300/20 text-amber-200',
+                ].join(' ')}>
+                  <Trophy aria-hidden="true" className="size-4" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-[10px] font-black uppercase tracking-wide">
+                    Tournoi · {item.stage || `Match ${item.matchNumber}`}
+                  </span>
+                  <span className="block max-w-52 truncate text-[10px] font-semibold text-white/75">
+                    {item.opponent || 'Adversaire'} · {phaseLabel}
+                  </span>
+                </span>
+              </button>
+            )
+          })}
           {liveMatches.map(({ match, phase }) => {
             const entry = match
             const isE1 = entry.team === 'E1'
@@ -857,10 +947,42 @@ export function DashboardTabs({
           })}
         </div>
       )}
-      {liveMatchError && educatorAccess === 'authenticated' && !liveMatchToOpen && (
+      {liveMatchError && educatorAccess === 'authenticated' && !liveMatchToOpen && !liveTournamentToOpen && (
         <p role="status" className="fixed right-3 bottom-[calc(9rem+env(safe-area-inset-bottom))] z-40 max-w-[calc(100vw-1.5rem)] rounded-lg bg-rose-950 px-3 py-2 text-xs font-semibold text-white shadow-lg xl:bottom-20">
           {liveMatchError}
         </p>
+      )}
+      {liveTournamentToOpen && (
+        <LiveMatchConsole
+          match={{
+            team: liveTournamentToOpen.team,
+            slotColumn: 0,
+            date: liveTournamentToOpen.date,
+            opponent: liveTournamentToOpen.opponent,
+            competition: liveTournamentToOpen.tournamentName,
+            homeAway: 'Terrain neutre',
+            kickoffTime: liveTournamentToOpen.kickoffTime,
+            venueAddress: liveTournamentToOpen.location,
+            resultLabel: '',
+            goalsFor: null,
+            goalsAgainst: null,
+          }}
+          players={rosterPlayers}
+          starters={liveTournamentToOpen.starters}
+          substitutes={liveTournamentToOpen.substitutes}
+          tournamentTarget={liveTournamentToOpen}
+          onClose={() => {
+            setLiveTournamentToOpen(null)
+            setTournamentLiveRefreshToken((token) => token + 1)
+          }}
+          onFinalized={() => {
+            setLiveTournamentMatches((current) =>
+              current.filter((item) => item.matchId !== liveTournamentToOpen.matchId),
+            )
+            setLiveTournamentToOpen(null)
+            setTournamentLiveRefreshToken((token) => token + 1)
+          }}
+        />
       )}
       {liveMatchToOpen && (
         <LiveMatchConsole

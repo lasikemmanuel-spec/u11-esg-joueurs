@@ -81,8 +81,8 @@ function normalizeDate(value: string) {
   return ''
 }
 
-function teamLabel(team: 'E1' | 'E2') {
-  return team === 'E1' ? 'Équipe 1' : 'Équipe 2'
+function teamLabel(team: 'E1' | 'E2' | 'both') {
+  return team === 'E1' ? 'Équipe 1' : team === 'E2' ? 'Équipe 2' : 'Groupe U11 · E1 + E2'
 }
 
 export function TournamentManager({
@@ -105,7 +105,7 @@ export function TournamentManager({
   const [name, setName] = useState('')
   const [location, setLocation] = useState('')
   const [surface, setSurface] = useState<'indoor' | 'outdoor'>('indoor')
-  const [team, setTeam] = useState<'E1' | 'E2'>('E1')
+  const [team, setTeam] = useState<'E1' | 'E2' | 'both'>('E1')
   const [startDate, setStartDate] = useState(todayKey)
   const [endDate, setEndDate] = useState(todayKey)
   const [periods, setPeriods] = useState<1 | 2 | 3>(1)
@@ -239,7 +239,7 @@ export function TournamentManager({
     for (const player of convocations) {
       const entry = player.matches.find((match) => {
         const key = normalizeDate(match.date)
-        return key >= startDate && key <= endDate && (match.status === 'called' || match.status === 'present') && (!match.team || match.team.includes(team))
+        return key >= startDate && key <= endDate && (match.status === 'called' || match.status === 'present') && (!match.team || team === 'both' || match.team.includes(team))
       })
       if (entry) calledNumbers.push(player.number)
     }
@@ -331,6 +331,7 @@ export function TournamentManager({
     tournamentId: string,
     payload: {
       matchId?: string
+      team: 'E1' | 'E2'
       date: string
       stage: string
       kickoffTime: string
@@ -357,6 +358,7 @@ export function TournamentManager({
           body: JSON.stringify({
             action: 'addMatch',
             tournamentId,
+            team: payload.team,
             date: payload.date,
             stage: payload.stage,
             kickoffTime: payload.kickoffTime,
@@ -535,7 +537,7 @@ export function TournamentManager({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'importAgenda', eventId }),
       })
-      const result = (await response.json()) as { error?: string; tournaments?: Array<{ team: 'E1' | 'E2' }> }
+      const result = (await response.json()) as { error?: string; tournaments?: Array<{ team: 'E1' | 'E2' | 'both' }> }
       if (!response.ok) throw new Error(result.error ?? 'Impossible d’ajouter le tournoi depuis l’Agenda.')
       await load()
       const count = result.tournaments?.length ?? 1
@@ -746,6 +748,7 @@ export function TournamentManager({
               >
                 <option value="E1">Équipe 1</option>
                 <option value="E2">Équipe 2</option>
+                <option value="both">Groupe U11 · E1 + E2</option>
               </select>
             </label>
             <label className="grid gap-1 text-xs font-bold">
@@ -965,7 +968,7 @@ export function TournamentManager({
             )
             const addableLegacy = data.availableMatches.filter(
               (match) =>
-                match.team === tournament.team &&
+                (tournament.team === 'both' || match.team === tournament.team) &&
                 match.date >= tournament.startDate &&
                 match.date <= tournament.endDate &&
                 !linkedKeys.has(`${match.date}|${match.team}|${match.slotColumn}`),
@@ -1109,6 +1112,11 @@ export function TournamentManager({
                                     <span className="rounded-md bg-[#172554]/10 px-2 py-0.5 text-[10px] font-black uppercase text-[#172554] dark:bg-sky-400/15 dark:text-sky-200">
                                       {match.stage || `Match ${match.matchNumber}`}
                                     </span>
+                                    {tournament.team === 'both' && (
+                                      <span className="rounded-md bg-sky-500/10 px-2 py-0.5 text-[10px] font-black text-sky-800 dark:text-sky-200">
+                                        {teamLabel(match.team)}
+                                      </span>
+                                    )}
                                     <span className="text-[11px] font-semibold text-muted-foreground">
                                       Match {match.matchNumber} · {displayShortDate(match.date)}
                                       {match.kickoffTime ? ` · ${match.kickoffTime}` : ''}

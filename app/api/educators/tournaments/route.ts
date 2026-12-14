@@ -166,7 +166,7 @@ async function getDashboard() {
     .filter((event) => {
       const eventTeams = event.team === 'both' ? ['E1', 'E2'] : [event.team]
       return !eventTeams.every((team) => tournaments.some((tournament) =>
-        tournament.team === team && tournament.startDate === event.date &&
+        (tournament.team === team || tournament.team === 'both') && tournament.startDate === event.date &&
         tournament.endDate === event.endDate && tournament.name.toLocaleLowerCase('fr-FR') === event.title.toLocaleLowerCase('fr-FR'),
       ))
     })
@@ -380,10 +380,10 @@ export async function POST(request: Request) {
       const alreadyLinked = new Set(
         currentTournaments.flatMap((item) => item.matches.filter((m) => m.slotColumn >= 2).map(tournamentMatchKey)),
       )
-      const teams: Array<'E1' | 'E2'> = event.team === 'both' ? ['E1', 'E2'] : [event.team as 'E1' | 'E2']
+      const teams: Array<'E1' | 'E2' | 'both'> = event.team === 'both' ? ['both'] : [event.team as 'E1' | 'E2']
       const created: Tournament[] = []
       for (const team of teams) {
-        if (currentTournaments.some((item) => item.team === team && item.startDate === event.date &&
+        if (currentTournaments.some((item) => (item.team === team || item.team === 'both') && item.startDate === event.date &&
           item.endDate === event.endDate && item.name.toLocaleLowerCase('fr-FR') === event.title.toLocaleLowerCase('fr-FR'))) continue
         const tournament: Tournament = {
           id: crypto.randomUUID(),
@@ -402,7 +402,7 @@ export async function POST(request: Request) {
         }
         await createTournament(tournament)
         const matchesInAgendaWindow = entries
-          .filter((match) => match.team === team && match.resultLabel !== 'Annulé' &&
+          .filter((match) => (team === 'both' || match.team === team) && match.resultLabel !== 'Annulé' &&
             normalizeDate(match.date) >= tournament.startDate && normalizeDate(match.date) <= tournament.endDate)
           .map((match) => ({ date: normalizeDate(match.date), team: match.team, slotColumn: match.slotColumn }))
           .filter((match) => !alreadyLinked.has(tournamentMatchKey(match)))
@@ -432,7 +432,7 @@ export async function POST(request: Request) {
       const finalRanking = typeof body.finalRanking === 'string' ? body.finalRanking.trim() : ''
       if (
         !name || name.length > 100 || location.length > 160 || finalRanking.length > 80 ||
-        !isTournamentSurface(surface) || (team !== 'E1' && team !== 'E2') ||
+        !isTournamentSurface(surface) || (team !== 'E1' && team !== 'E2' && team !== 'both') ||
         !/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate) ||
         endDate < startDate || !isValidPeriods(periods) || !isValidMinutesPerPeriod(minutesPerPeriod)
       ) return jsonResponse({ error: 'Vérifie le nom, le lieu, les dates, l’équipe et le format du tournoi.' }, 400)
@@ -474,7 +474,7 @@ export async function POST(request: Request) {
       const finalRanking = typeof body.finalRanking === 'string' ? body.finalRanking.trim() : ''
       if (
         !tournamentId || !name || name.length > 100 || location.length > 160 || finalRanking.length > 80 ||
-        !isTournamentSurface(surface) || (team !== 'E1' && team !== 'E2') ||
+        !isTournamentSurface(surface) || (team !== 'E1' && team !== 'E2' && team !== 'both') ||
         !/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate) ||
         endDate < startDate || !isValidPeriods(periods) || !isValidMinutesPerPeriod(minutesPerPeriod)
       ) return jsonResponse({ error: 'Vérifie les informations du tournoi.' }, 400)
@@ -537,6 +537,7 @@ export async function POST(request: Request) {
 
     if (body.action === 'addMatch') {
       const tournamentId = typeof body.tournamentId === 'string' ? body.tournamentId : ''
+      const requestedTeam = body.team === 'E1' || body.team === 'E2' ? body.team : null
       const date = typeof body.date === 'string' ? normalizeDate(body.date) : ''
       const stage = typeof body.stage === 'string' ? body.stage.trim() : 'Poule'
       const kickoffTime = typeof body.kickoffTime === 'string' ? body.kickoffTime.trim() : ''
@@ -554,6 +555,10 @@ export async function POST(request: Request) {
       const tournaments = await getTournaments()
       const tournament = tournaments.find((item) => item.id === tournamentId)
       if (!tournament) return jsonResponse({ error: 'Tournoi introuvable. Actualise la page.' }, 404)
+      const team = requestedTeam ?? (tournament.team === 'both' ? null : tournament.team)
+      if (!team || (tournament.team !== 'both' && team !== tournament.team)) {
+        return jsonResponse({ error: 'Choisis l’équipe du match.' }, 400)
+      }
       if (date < tournament.startDate || date > tournament.endDate) {
         return jsonResponse({ error: 'La date du match doit être comprise dans les dates du tournoi.' }, 400)
       }
@@ -561,7 +566,7 @@ export async function POST(request: Request) {
       const created = await addTournamentMatch({
         tournamentId,
         date,
-        team: tournament.team,
+        team,
         stage: stage || 'Poule',
         kickoffTime,
         opponent,
@@ -698,7 +703,7 @@ export async function POST(request: Request) {
         ...value,
         date: normalizeDate(value.date),
       })) as Array<{ date: string; team: 'E1' | 'E2'; slotColumn: number }>
-      if (references.some((item) => item.team !== tournament.team || item.date < tournament.startDate || item.date > tournament.endDate)) {
+      if (references.some((item) => (tournament.team !== 'both' && item.team !== tournament.team) || item.date < tournament.startDate || item.date > tournament.endDate)) {
         return jsonResponse({ error: 'Les matchs doivent appartenir à la même équipe et aux dates du tournoi.' }, 400)
       }
       const availableKeys = new Set(entries

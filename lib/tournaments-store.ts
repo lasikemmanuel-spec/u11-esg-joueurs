@@ -110,7 +110,7 @@ function parseTournament(row: string[]): Tournament | null {
   const minutesPerPeriod = Number(cell(row, 7))
   const playersOnPitch = Number(cell(row, 8))
   if (
-    !id || !name || (team !== 'E1' && team !== 'E2') || (surface !== 'indoor' && surface !== 'outdoor') ||
+    !id || !name || (team !== 'E1' && team !== 'E2' && team !== 'both') || (surface !== 'indoor' && surface !== 'outdoor') ||
     !/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate) ||
     (periods !== 1 && periods !== 2 && periods !== 3) || !Number.isSafeInteger(minutesPerPeriod) ||
     minutesPerPeriod < 1 || minutesPerPeriod > 60 || playersOnPitch !== getTournamentPlayersOnPitch(surface)
@@ -402,8 +402,12 @@ export async function addTournamentMatch(input: {
     getTournaments(),
     getTable(TOURNAMENT_MATCHES_TAB, TOURNAMENT_MATCH_HEADERS, LEGACY_TOURNAMENT_MATCH_HEADERS),
   ])
-  if (!tournaments.some((tournament) => tournament.id === input.tournamentId)) {
+  const tournament = tournaments.find((item) => item.id === input.tournamentId)
+  if (!tournament) {
     throw new Error('Tournoi introuvable. Actualise la page.')
+  }
+  if (tournament.team !== 'both' && tournament.team !== input.team) {
+    throw new Error('Ce match doit appartenir à l’équipe du tournoi.')
   }
   const tournamentDefaults = new Map(tournaments.map((item) => [item.id, item]))
   const existing = table.rows.slice(1).flatMap((row) => {

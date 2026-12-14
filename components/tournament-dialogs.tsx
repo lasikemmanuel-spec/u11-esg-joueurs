@@ -138,6 +138,7 @@ export function TournamentMatchFormDialog({
   onClose: () => void
   onSave: (payload: {
     matchId?: string
+    team: 'E1' | 'E2'
     date: string
     stage: string
     kickoffTime: string
@@ -160,6 +161,7 @@ export function TournamentMatchFormDialog({
   const playerMap = useMemo(() => new Map(players.map((p) => [p.number, p])), [players])
 
   const [stage, setStage] = useState(match?.stage || 'Poule')
+  const [team, setTeam] = useState<'E1' | 'E2'>(match?.team ?? (tournament.team === 'E2' ? 'E2' : 'E1'))
   const [date, setDate] = useState(match?.date || tournament.startDate)
   const [kickoffTime, setKickoffTime] = useState(match?.kickoffTime || '')
   const [opponent, setOpponent] = useState(match?.opponent || '')
@@ -319,6 +321,7 @@ export function TournamentMatchFormDialog({
     try {
       await onSave({
         ...(match ? { matchId: match.id } : {}),
+        team,
         date,
         stage: stage.trim() || 'Poule',
         kickoffTime: kickoffTime.trim(),
@@ -398,6 +401,15 @@ export function TournamentMatchFormDialog({
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
+            {tournament.team === 'both' && (
+              <label className="grid gap-1 text-xs font-bold">
+                Équipe
+                <select value={team} onChange={(event) => setTeam(event.target.value as 'E1' | 'E2')} className="h-10 rounded-lg border border-border bg-background px-3 text-sm font-semibold">
+                  <option value="E1">Équipe 1</option>
+                  <option value="E2">Équipe 2</option>
+                </select>
+              </label>
+            )}
             <label className="grid gap-1 text-xs font-bold">
               Adversaire
               <input

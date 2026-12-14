@@ -15,7 +15,7 @@ export const TOURNAMENT_STAGE_PRESETS = [
 export type Tournament = {
   id: string
   name: string
-  team: 'E1' | 'E2'
+  team: 'E1' | 'E2' | 'both'
   surface: TournamentSurface
   location: string
   startDate: string

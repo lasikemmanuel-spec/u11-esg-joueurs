@@ -126,6 +126,7 @@ export function TournamentManager({
   } | null>(null)
   const [convocationDialogTournament, setConvocationDialogTournament] = useState<TournamentItem | null>(null)
   const [selectedMatchesByTournament, setSelectedMatchesByTournament] = useState<Record<string, string[]>>({})
+  const [openTournamentId, setOpenTournamentId] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -616,9 +617,16 @@ export function TournamentManager({
       )}
 
       {formOpen && (
-        <form onSubmit={(event) => void submitTournament(event)} className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="tournament-form-title"
+          onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) resetForm() }}
+          className="fixed inset-0 z-[100] flex items-end justify-center bg-[#07102a]/75 p-2 backdrop-blur-sm sm:items-center sm:p-4"
+        >
+        <form onSubmit={(event) => void submitTournament(event)} className="max-h-[92dvh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-border bg-card p-4 shadow-2xl sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-base font-black">
+            <h3 id="tournament-form-title" className="text-base font-black">
               {editingTournamentId ? 'Modifier le tournoi' : 'Créer un tournoi'}
             </h3>
             <button
@@ -629,6 +637,7 @@ export function TournamentManager({
               Annuler
             </button>
           </div>
+          {error && <p role="alert" className="mt-3 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm font-semibold text-destructive">{error}</p>}
 
           <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <label className="grid gap-1 text-xs font-bold sm:col-span-2">
@@ -883,6 +892,7 @@ export function TournamentManager({
             </button>
           </div>
         </form>
+        </div>
       )}
 
       {loading && !data ? (
@@ -891,7 +901,14 @@ export function TournamentManager({
         </p>
       ) : data?.tournaments.length ? (
         <div className="space-y-4">
-          {data.tournaments.map((tournament) => {
+          {data.tournaments.map((tournament, tournamentIndex) => {
+            const isOpen = openTournamentId === tournament.id
+            const accentClasses = [
+              'border-l-sky-400 bg-sky-500/[0.04]',
+              'border-l-emerald-400 bg-emerald-500/[0.04]',
+              'border-l-violet-400 bg-violet-500/[0.04]',
+              'border-l-amber-400 bg-amber-500/[0.04]',
+            ][tournamentIndex % 4]
             const linkedKeys = new Set(
               tournament.matches.filter((m) => m.slotColumn >= 2).map((match) => `${match.date}|${match.team}|${match.slotColumn}`),
             )
@@ -911,8 +928,8 @@ export function TournamentManager({
             const hasPlayedMatch = tournament.matches.some((m) => m.goalsFor !== null)
 
             return (
-              <article key={tournament.id} className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-                <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border bg-muted/30 p-4">
+              <article key={tournament.id} className={`overflow-hidden rounded-2xl border border-border border-l-4 bg-card shadow-sm transition-shadow hover:shadow-md ${accentClasses}`}>
+                <header className="flex flex-wrap items-center justify-between gap-3 p-4">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="text-lg font-black">{tournament.name}</h3>
@@ -938,17 +955,23 @@ export function TournamentManager({
                         </span>
                       )}
                     </div>
-                    {hasPlayedMatch && (
-                      <p className="text-xs font-bold text-foreground">
-                        Bilan : {wins}V · {draws}N · {losses}D · {totalFor} but{totalFor > 1 ? 's' : ''} marqué{totalFor > 1 ? 's' : ''} / {totalAgainst} encaissé{totalAgainst > 1 ? 's' : ''}
-                      </p>
-                    )}
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold text-muted-foreground">
+                      <span>{tournament.matches.length} match{tournament.matches.length === 1 ? '' : 's'}</span>
+                      <span>{tournament.convokedPlayers.length} joueur{tournament.convokedPlayers.length === 1 ? '' : 's'} convoqué{tournament.convokedPlayers.length === 1 ? '' : 's'}</span>
+                      {hasPlayedMatch && <span className="font-bold text-foreground">Bilan {wins}V · {draws}N · {losses}D</span>}
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-full border border-amber-400/40 bg-amber-300/15 px-3 py-1 text-xs font-black text-amber-800 dark:text-amber-200">
-                      {tournament.matches.length} match{tournament.matches.length === 1 ? '' : 's'}
-                    </span>
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      onClick={() => setOpenTournamentId(isOpen ? null : tournament.id)}
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#172554] px-3 text-xs font-black text-amber-300 hover:bg-blue-900"
+                    >
+                      {isOpen ? 'Fermer' : 'Gérer'}
+                      {isOpen ? <ChevronUp aria-hidden="true" className="size-4" /> : <ChevronDown aria-hidden="true" className="size-4" />}
+                    </button>
                     <button
                       type="button"
                       onClick={() => startEdit(tournament)}
@@ -971,6 +994,7 @@ export function TournamentManager({
                   </div>
                 </header>
 
+                {isOpen && <div className="border-t border-border">
                 <div className="border-b border-border bg-muted/15 px-4 py-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="inline-flex items-center gap-1.5 text-xs font-black">
@@ -1261,6 +1285,7 @@ export function TournamentManager({
                     )}
                   </div>
                 </div>
+                </div>}
               </article>
             )
           })}

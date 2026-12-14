@@ -901,7 +901,17 @@ export function TournamentManager({
         </p>
       ) : data?.tournaments.length ? (
         <div className="space-y-4">
-          {data.tournaments.map((tournament, tournamentIndex) => {
+          {[...data.tournaments]
+            .sort((a, b) => {
+              const today = todayKey()
+              const aUpcoming = a.endDate >= today
+              const bUpcoming = b.endDate >= today
+              if (aUpcoming !== bUpcoming) return aUpcoming ? -1 : 1
+              return aUpcoming
+                ? a.startDate.localeCompare(b.startDate)
+                : b.endDate.localeCompare(a.endDate)
+            })
+            .map((tournament, tournamentIndex) => {
             const isOpen = openTournamentId === tournament.id
             const accentClasses = [
               'border-l-sky-400 bg-sky-500/[0.04]',
@@ -1288,7 +1298,7 @@ export function TournamentManager({
                 </div>}
               </article>
             )
-          })}
+            })}
         </div>
       ) : !loading ? (
         <div className="rounded-2xl border border-dashed border-border p-8 text-center">

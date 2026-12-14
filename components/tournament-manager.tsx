@@ -95,8 +95,6 @@ export function TournamentManager({
   const [data, setData] = useState<TournamentDashboardData | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [importingAgendaId, setImportingAgendaId] = useState('')
-  const [agendaFeedback, setAgendaFeedback] = useState<{ eventId: string; kind: 'success' | 'error'; message: string } | null>(null)
   const [error, setError] = useState('')
 
   // Form state for create / edit tournament
@@ -526,39 +524,6 @@ export function TournamentManager({
     }
   }
 
-  const importAgendaTournament = async (eventId: string) => {
-    setImportingAgendaId(eventId)
-    setAgendaFeedback(null)
-    setSaving(true)
-    setError('')
-    try {
-      const response = await fetch('/api/educators/tournaments', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'importAgenda', eventId }),
-      })
-      const result = (await response.json()) as { error?: string; tournaments?: Array<{ team: 'E1' | 'E2' | 'both' }> }
-      if (!response.ok) throw new Error(result.error ?? 'Impossible d’ajouter le tournoi depuis l’Agenda.')
-      await load()
-      const count = result.tournaments?.length ?? 1
-      setAgendaFeedback({
-        eventId,
-        kind: 'success',
-        message:
-          count === 2
-            ? 'Tournoi ajouté pour les équipes 1 et 2. Tu peux maintenant sélectionner les joueurs convoqués et ajouter les matchs.'
-            : 'Tournoi ajouté. Tu peux maintenant sélectionner les joueurs convoqués et ajouter les matchs.',
-      })
-    } catch (importError) {
-      const message = importError instanceof Error ? importError.message : 'Impossible d’ajouter le tournoi depuis l’Agenda.'
-      setAgendaFeedback({ eventId, kind: 'error', message })
-      await load()
-    } finally {
-      setImportingAgendaId('')
-      setSaving(false)
-    }
-  }
-
   const removeTournament = async (tournament: TournamentItem) => {
     const teamName = teamLabel(tournament.team)
     const matchWarning = tournament.matches.length
@@ -644,62 +609,11 @@ export function TournamentManager({
         </div>
       </header>
 
-      {agendaFeedback && (
-        <div
-          role={agendaFeedback.kind === 'error' ? 'alert' : 'status'}
-          className={`fixed inset-x-3 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-[120] mx-auto flex max-w-xl items-center justify-between gap-3 rounded-xl border p-3 text-sm font-bold shadow-xl ${
-            agendaFeedback.kind === 'error'
-              ? 'border-destructive/30 bg-background text-destructive'
-              : 'border-emerald-500/30 bg-background text-emerald-800 dark:text-emerald-200'
-          }`}
-        >
-          <span>{agendaFeedback.message}</span>
-          <button type="button" onClick={() => setAgendaFeedback(null)} className="shrink-0 rounded-lg px-2 py-1 text-xs underline">
-            Fermer
-          </button>
-        </div>
-      )}
-
       {error && (
         <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm font-semibold text-destructive">
           {error}
         </p>
       )}
-
-      {data?.agendaTournaments.length ? (
-        <section className="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4 sm:p-5" aria-labelledby="agenda-tournaments-title">
-          <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-            <div>
-              <p className="text-[10px] font-black uppercase tracking-wide text-emerald-700 dark:text-emerald-300">Déjà planifiés</p>
-              <h3 id="agenda-tournaments-title" className="text-base font-black">Tournois présents dans l’Agenda</h3>
-            </div>
-            <p className="text-xs text-muted-foreground">Importe un tournoi de l’Agenda pour gérer les convoqués et les matchs ici.</p>
-          </div>
-          <ul className="grid gap-2 sm:grid-cols-2">
-            {data.agendaTournaments.map((event) => (
-              <li key={event.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-3">
-                <div>
-                  <p className="text-sm font-black">{event.title}</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    {event.team === 'both' ? 'Équipes 1 et 2' : teamLabel(event.team)} · {event.tournamentFormat === 'football8' ? 'Extérieur · 8v8' : event.tournamentFormat === 'futsal' ? 'Salle · 5v5' : 'Format à préciser'} · {displayDate(event.date)}
-                    {event.endDate !== event.date ? ` – ${displayDate(event.endDate)}` : ''}
-                    {event.location ? ` · ${event.location}` : ''}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void importAgendaTournament(event.id)}
-                  disabled={saving}
-                  className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-emerald-700 px-3 text-xs font-black text-white hover:bg-emerald-800 disabled:opacity-60"
-                >
-                  {importingAgendaId === event.id && <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />}
-                  {importingAgendaId === event.id ? 'Ajout…' : 'Ajouter aux tournois'}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
 
       {formOpen && (
         <form onSubmit={(event) => void submitTournament(event)} className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">

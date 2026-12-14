@@ -693,22 +693,10 @@ export function TournamentManager({
                 <option value="2">2 équipes</option>
               </select>
             </label>
-            {team === 'both' ? (
+            {team === 'both' && (
               <p className="flex min-h-10 items-center rounded-lg border border-sky-500/25 bg-sky-500/10 px-3 text-sm font-bold text-sky-900 dark:text-sky-100">
                 Équipes : Équipe 1 + Équipe 2
               </p>
-            ) : (
-              <label className="grid gap-1 text-xs font-bold">
-                Dans quelle équipe ?
-                <select
-                  value={team}
-                  onChange={(event) => setTeam(event.target.value as 'E1' | 'E2')}
-                  className="h-10 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-sm font-semibold"
-                >
-                  <option value="E1">Équipe 1</option>
-                  <option value="E2">Équipe 2</option>
-                </select>
-              </label>
             )}
             <label className="grid gap-1 text-xs font-bold">
               Terrain

@@ -344,7 +344,7 @@ export async function createTournament(tournament: Tournament): Promise<void> {
   }
   const targetRow = Math.max(rows.length + 1, 2)
   await updateAuthenticatedSheetValues([{
-    range: `'${escapeTab(sheetTitle)}'!A${targetRow}:M${targetRow}`,
+    range: `'${escapeTab(sheetTitle)}'!A${targetRow}:${columnName(TOURNAMENT_HEADERS.length - 1)}${targetRow}`,
     values: [serializeTournamentRow(tournament)],
   }])
 }
@@ -365,7 +365,7 @@ export async function updateTournament(
   const next = updater(current)
   const rowNumber = rowIndex + 1
   await updateAuthenticatedSheetValues([{
-    range: `'${escapeTab(sheetTitle)}'!A${rowNumber}:M${rowNumber}`,
+    range: `'${escapeTab(sheetTitle)}'!A${rowNumber}:${columnName(TOURNAMENT_HEADERS.length - 1)}${rowNumber}`,
     values: [serializeTournamentRow(next)],
   }])
   return next

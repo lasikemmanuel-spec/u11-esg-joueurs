@@ -1,5 +1,6 @@
 import 'server-only'
 import {
+  clearAuthenticatedSheetValues,
   ensureAuthenticatedSheetTab,
   getAuthenticatedSheetRows,
   updateAuthenticatedSheetValues,
@@ -133,6 +134,27 @@ export async function createTournament(tournament: Tournament): Promise<void> {
     range: `'${sheetTitle.replace(/'/g, "''")}'!A${targetRow}:J${targetRow}`,
     values,
   }])
+}
+
+export async function deleteTournament(tournamentId: string): Promise<boolean> {
+  const [tournamentTable, matchTable] = await Promise.all([
+    getTable(TOURNAMENTS_TAB, TOURNAMENT_HEADERS),
+    getTable(TOURNAMENT_MATCHES_TAB, TOURNAMENT_MATCH_HEADERS),
+  ])
+  const tournamentRowIndex = tournamentTable.rows.findIndex((row, index) => index > 0 && cell(row, 0) === tournamentId)
+  if (tournamentRowIndex < 1) return false
+
+  const matchRanges = matchTable.rows.flatMap((row, index) =>
+    index > 0 && cell(row, 0) === tournamentId
+      ? [`'${matchTable.sheetTitle.replace(/'/g, "''")}'!A${index + 1}:E${index + 1}`]
+      : [],
+  )
+  await Promise.all(matchRanges.map((range) => clearAuthenticatedSheetValues(range)))
+  const rowNumber = tournamentRowIndex + 1
+  await clearAuthenticatedSheetValues(
+    `'${tournamentTable.sheetTitle.replace(/'/g, "''")}'!A${rowNumber}:J${rowNumber}`,
+  )
+  return true
 }
 
 export async function addTournamentMatches(

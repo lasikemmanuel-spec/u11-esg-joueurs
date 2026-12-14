@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { LoaderCircle, Plus, RefreshCw, Trophy } from 'lucide-react'
+import { LoaderCircle, Plus, RefreshCw, Trash2, Trophy } from 'lucide-react'
 import type { PublicPlayer } from '@/lib/players'
 import type { TournamentDashboardData } from '@/lib/tournaments-shared'
 
@@ -19,6 +19,10 @@ function displayDate(value: string) {
   return new Date(parts[0], parts[1] - 1, parts[2], 12).toLocaleDateString('fr-FR', {
     day: 'numeric', month: 'short', year: 'numeric',
   })
+}
+
+function teamLabel(team: 'E1' | 'E2') {
+  return team === 'E1' ? 'Équipe 1' : 'Équipe 2'
 }
 
 export function TournamentManager({ players, onOpenMatches }: Props) {
@@ -198,6 +202,31 @@ export function TournamentManager({ players, onOpenMatches }: Props) {
     }
   }
 
+  const removeTournament = async (tournament: TournamentDashboardData['tournaments'][number]) => {
+    const team = teamLabel(tournament.team)
+    const matchWarning = tournament.matches.length
+      ? ` Ses ${tournament.matches.length} association(s) de match seront aussi supprimées; les feuilles de match resteront dans l’onglet Matchs.`
+      : ''
+    if (!window.confirm(`Supprimer « ${tournament.name} » pour ${team} ?${matchWarning}`)) return
+
+    setSaving(true)
+    setError('')
+    try {
+      const response = await fetch('/api/educators/tournaments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'delete', tournamentId: tournament.id }),
+      })
+      const result = await response.json() as { error?: string }
+      if (!response.ok) throw new Error(result.error ?? 'Impossible de supprimer ce tournoi.')
+      await load()
+    } catch (deleteError) {
+      setError(deleteError instanceof Error ? deleteError.message : 'Impossible de supprimer ce tournoi.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   const createableMatches = (data?.availableMatches ?? []).filter((match) =>
     match.team === team && match.date >= startDate && match.date <= endDate,
   )
@@ -358,7 +387,12 @@ export function TournamentManager({ players, onOpenMatches }: Props) {
                       {tournament.team === 'E1' ? 'Équipe 1' : 'Équipe 2'} · {tournament.surface === 'indoor' ? 'Salle · 5 sur le terrain' : 'Extérieur · 8 sur le terrain'} · {tournament.periods} × {tournament.minutesPerPeriod} min · {displayDate(tournament.startDate)}{tournament.endDate !== tournament.startDate ? ` – ${displayDate(tournament.endDate)}` : ''}
                     </p>
                   </div>
-                  <span className="rounded-full border border-amber-400/40 bg-amber-300/15 px-3 py-1 text-xs font-black text-amber-800 dark:text-amber-200">{tournament.matches.length} match{tournament.matches.length === 1 ? '' : 's'}</span>
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-full border border-amber-400/40 bg-amber-300/15 px-3 py-1 text-xs font-black text-amber-800 dark:text-amber-200">{tournament.matches.length} match{tournament.matches.length === 1 ? '' : 's'}</span>
+                    <button type="button" onClick={() => void removeTournament(tournament)} disabled={saving} aria-label={`Supprimer ${tournament.name} · ${teamLabel(tournament.team)}`} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-destructive/30 px-2.5 text-xs font-bold text-destructive hover:bg-destructive/10 disabled:opacity-50">
+                      <Trash2 aria-hidden="true" className="size-3.5" /> Supprimer
+                    </button>
+                  </div>
                 </header>
 
                 <div className="grid gap-4 p-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(280px,0.7fr)]">

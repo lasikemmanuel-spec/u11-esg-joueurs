@@ -9,6 +9,7 @@ import { getTeamPlanningEvents } from '@/lib/team-planning'
 import {
   addTournamentMatches,
   createTournament,
+  deleteTournament,
   getTournaments,
 } from '@/lib/tournaments-store'
 import {
@@ -278,6 +279,17 @@ export async function POST(request: Request) {
       await createTournament(tournament)
       revalidateTag('google-sheet', { expire: 0 })
       return jsonResponse({ ok: true, tournament }, 201)
+    }
+
+    if (body.action === 'delete') {
+      const tournamentId = typeof body.tournamentId === 'string' ? body.tournamentId : ''
+      if (!/^[0-9a-f-]{36}$/i.test(tournamentId)) {
+        return jsonResponse({ error: 'Tournoi invalide.' }, 400)
+      }
+      const deleted = await deleteTournament(tournamentId)
+      if (!deleted) return jsonResponse({ error: 'Tournoi introuvable. Actualise la page.' }, 404)
+      revalidateTag('google-sheet', { expire: 0 })
+      return jsonResponse({ ok: true })
     }
 
     if (body.action === 'addMatches') {

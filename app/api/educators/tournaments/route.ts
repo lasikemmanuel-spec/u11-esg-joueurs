@@ -90,6 +90,60 @@ function isValidKickoffTime(value: unknown): value is string {
   return typeof value === 'string' && (value.trim() === '' || /^([01]\d|2[0-3]):[0-5]\d$/.test(value.trim()))
 }
 
+function normalizedTournamentName(value: string) {
+  return value
+    .replace(/\s*\([^)]*\)/g, '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLocaleLowerCase('fr-FR')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+}
+
+function findTournamentPlanningEvent(
+  events: Awaited<ReturnType<typeof getTeamPlanningEvents>>,
+  tournament: Tournament,
+) {
+  const candidates = events.filter((event) =>
+    event.type === 'tournament' &&
+    event.date === tournament.startDate &&
+    event.endDate === tournament.endDate &&
+    (event.team === tournament.team || event.team === 'both' || tournament.team === 'both'),
+  )
+  return candidates.find((event) => normalizedTournamentName(event.title) === normalizedTournamentName(tournament.name)) ??
+    (candidates.length === 1 ? candidates[0] : undefined)
+}
+
+async function syncTournamentFirstKickoff(
+  tournament: Tournament,
+  kickoffTime: string,
+  preferredEventId = '',
+  meetingTime?: string,
+) {
+  if (!kickoffTime && meetingTime === undefined) return
+  const events = await getTeamPlanningEvents({ cacheForSeconds: 0 })
+  const event = events.find((item) => item.id === preferredEventId && item.type === 'tournament') ??
+    findTournamentPlanningEvent(events, tournament)
+  if (!event) return
+  const startTime = kickoffTime || event.startTime
+  const [hour, minute] = startTime.split(':').map(Number)
+  const endTime = event.date === event.endDate && event.endTime <= startTime
+    ? `${String(Math.min(23, hour + 1)).padStart(2, '0')}:${String(hour >= 23 ? 59 : minute).padStart(2, '0')}`
+    : event.endTime
+  await saveTeamPlanningEvent({
+    ...event,
+    startTime,
+    endTime,
+    ...(meetingTime !== undefined ? { meetingTime } : {}),
+  }, 'update')
+  revalidateTag('google-sheet', { expire: 0 })
+}
+
+function isFirstTournamentMatch(tournament: Tournament & { matches: TournamentMatch[] }, matchId: string) {
+  const firstMatch = [...tournament.matches].sort((a, b) => a.date.localeCompare(b.date) || a.matchNumber - b.matchNumber)[0]
+  return firstMatch?.id === matchId
+}
+
 function parseShootout(value: unknown): TournamentMatchShootout | null {
   if (value === null || value === undefined) return null
   if (!isRecord(value)) throw new Error('Le score des tirs au but est invalide.')
@@ -319,13 +373,7 @@ async function getDashboard() {
       }]
     })
 
-    const planningEvent = planningEvents.find((event) =>
-      event.type === 'tournament' &&
-      event.team === tournament.team &&
-      event.date === tournament.startDate &&
-      event.endDate === tournament.endDate &&
-      event.title.toLocaleLowerCase('fr-FR') === tournament.name.toLocaleLowerCase('fr-FR'),
-    )
+    const planningEvent = findTournamentPlanningEvent(planningEvents, tournament)
 
     return {
       ...tournament,
@@ -536,22 +584,8 @@ export async function POST(request: Request) {
           return { ...current, kickoffTime: firstMatchTime }
         })
       }
-      if (agendaEventId) {
-        const event = (await getTeamPlanningEvents({ cacheForSeconds: 0 })).find((item) => item.id === agendaEventId && item.type === 'tournament')
-        if (event) {
-          const nextStartTime = firstMatchTime || event.startTime
-          const [hour, minute] = nextStartTime.split(':').map(Number)
-          const nextEndTime = event.date === event.endDate && event.endTime <= nextStartTime
-            ? `${String(Math.min(23, hour + 1)).padStart(2, '0')}:${String(hour >= 23 ? 59 : minute).padStart(2, '0')}`
-            : event.endTime
-          await saveTeamPlanningEvent({
-            ...event,
-            meetingTime,
-            // The agenda card's displayed start must follow the first match's kickoff.
-            startTime: nextStartTime,
-            endTime: nextEndTime,
-          }, 'update')
-        }
+      if (agendaEventId || meetingTime || firstMatchTime) {
+        await syncTournamentFirstKickoff(updated, firstMatchTime, agendaEventId, meetingTime)
       }
       revalidateTag('google-sheet', { expire: 0 })
       return jsonResponse({ ok: true, tournament: updated })
@@ -629,6 +663,10 @@ export async function POST(request: Request) {
         periods,
         minutesPerPeriod,
       })
+      const tournamentAfterAdd = (await getTournaments({ cacheForSeconds: 0 })).find((item) => item.id === tournamentId)
+      if (tournamentAfterAdd && isFirstTournamentMatch(tournamentAfterAdd, created.id)) {
+        await syncTournamentFirstKickoff(tournamentAfterAdd, created.kickoffTime)
+      }
       revalidateTag('google-sheet', { expire: 0 })
       return jsonResponse({ ok: true, match: created }, 201)
     }
@@ -729,6 +767,11 @@ export async function POST(request: Request) {
           mode: goalsFor !== null ? 'manual' : 'pending',
         }
       })
+
+      const tournamentAfterUpdate = (await getTournaments({ cacheForSeconds: 0 })).find((item) => item.id === tournamentId)
+      if (tournamentAfterUpdate && isFirstTournamentMatch(tournamentAfterUpdate, matchId)) {
+        await syncTournamentFirstKickoff(tournamentAfterUpdate, updated.kickoffTime)
+      }
 
       revalidateTag('google-sheet', { expire: 0 })
       return jsonResponse({ ok: true, match: updated })

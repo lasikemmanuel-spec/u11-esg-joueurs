@@ -5,7 +5,7 @@ import { LoaderCircle, Plus, RefreshCw, Trophy } from 'lucide-react'
 import type { PublicPlayer } from '@/lib/players'
 import type { TournamentDashboardData } from '@/lib/tournaments-shared'
 
-type Props = { players: PublicPlayer[] }
+type Props = { players: PublicPlayer[]; onOpenMatches: () => void }
 
 function todayKey() {
   const date = new Date()
@@ -21,7 +21,7 @@ function displayDate(value: string) {
   })
 }
 
-export function TournamentManager({ players }: Props) {
+export function TournamentManager({ players, onOpenMatches }: Props) {
   const [data, setData] = useState<TournamentDashboardData | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -218,6 +218,17 @@ export function TournamentManager({ players }: Props) {
         </button>
       </header>
 
+      <section className="rounded-2xl border border-sky-500/25 bg-sky-500/5 p-4 sm:p-5" aria-labelledby="tournament-how-title">
+        <h3 id="tournament-how-title" className="text-sm font-black">Comment suivre un tournoi ?</h3>
+        <ol className="mt-2 grid gap-2 text-xs leading-relaxed text-muted-foreground sm:grid-cols-2 lg:grid-cols-4">
+          <li><strong className="text-foreground">1. Prépare les rencontres</strong><br />Dans Matchs, renseigne chaque adversaire à la date du tournoi.</li>
+          <li><strong className="text-foreground">2. Associe-les ici</strong><br />Coche les rencontres prévues dans la carte du tournoi.</li>
+          <li><strong className="text-foreground">3. Prépare l’équipe</strong><br />Choisis titulaires et remplaçants dans la feuille du match.</li>
+          <li><strong className="text-foreground">4. Lance le direct</strong><br />Saisis buts, passeurs et changements : le temps de jeu se calcule automatiquement.</li>
+        </ol>
+        <button type="button" onClick={onOpenMatches} className="mt-3 min-h-10 rounded-lg bg-[#172554] px-4 text-xs font-black text-white hover:bg-blue-900">Ouvrir les matchs à préparer</button>
+      </section>
+
       {agendaFeedback && (
         <div role={agendaFeedback.kind === 'error' ? 'alert' : 'status'} className={`fixed inset-x-3 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-[120] mx-auto flex max-w-xl items-center justify-between gap-3 rounded-xl border p-3 text-sm font-bold shadow-xl ${agendaFeedback.kind === 'error' ? 'border-destructive/30 bg-background text-destructive' : 'border-emerald-500/30 bg-background text-emerald-800 dark:text-emerald-200'}`}>
           <span>{agendaFeedback.message}</span>
@@ -354,7 +365,10 @@ export function TournamentManager({ players }: Props) {
                   <div>
                     <h4 className="mb-2 text-sm font-black">Historique des rencontres</h4>
                     {tournament.matches.length === 0 ? (
-                      <p className="rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground">Aucun match associé pour le moment.</p>
+                      <div className="rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground">
+                        <p>Aucune rencontre n’est encore reliée à ce tournoi. Renseigne d’abord les adversaires dans Matchs, puis reviens ici pour les associer.</p>
+                        <button type="button" onClick={onOpenMatches} className="mt-2 font-black text-blue-800 underline underline-offset-2 dark:text-blue-300">Aller aux matchs</button>
+                      </div>
                     ) : (
                       <ol className="space-y-2">
                         {tournament.matches.map((match) => (
@@ -375,6 +389,7 @@ export function TournamentManager({ players }: Props) {
                     {addable.length > 0 && (
                       <fieldset className="mt-3 rounded-xl border border-border p-3">
                         <legend className="px-1 text-xs font-black">Ajouter des matchs prévus</legend>
+                        <p className="mb-2 text-[10px] text-muted-foreground">Sélectionne les feuilles de match déjà créées dans Matchs pour les rattacher à ce tournoi.</p>
                         <div className="grid gap-2 sm:grid-cols-2">
                           {addable.map((match) => {
                             const key = `${match.date}|${match.team}|${match.slotColumn}`
@@ -420,7 +435,7 @@ export function TournamentManager({ players }: Props) {
         <div className="rounded-2xl border border-dashed border-border p-8 text-center">
           <Trophy aria-hidden="true" className="mx-auto size-8 text-amber-500" />
           <p className="mt-2 text-sm font-black">Aucun tournoi enregistré</p>
-          <p className="mt-1 text-xs text-muted-foreground">Crée un tournoi ci-dessus, puis associe les rencontres de l’équipe concernée.</p>
+          <p className="mt-1 text-xs text-muted-foreground">Crée le tournoi, prépare les adversaires dans Matchs, puis associe ces rencontres ici pour activer le suivi en direct.</p>
         </div>
       ) : null}
     </section>

@@ -694,7 +694,7 @@ export function DashboardTabs({
           )
         )}
         {activeTab === 'tournaments' && (educatorIdentity?.role === 'admin' || educatorIdentity?.role === 'educator') && (
-          <TournamentManager players={rosterPlayers} />
+          <TournamentManager players={rosterPlayers} onOpenMatches={() => setActiveTab('matches')} />
         )}
         {activeTab === 'whatsapp' && educatorIdentity && (
           <WhatsAppMessageCenter prefill={whatsAppPrefill} />

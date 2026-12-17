@@ -388,13 +388,13 @@ export async function deleteTournament(tournamentId: string): Promise<boolean> {
 
   const matchRanges = matchTable.rows.flatMap((row, index) =>
     index > 0 && cell(row, 0) === tournamentId
-      ? [`'${escapeTab(matchTable.sheetTitle)}'!A${index + 1}:N${index + 1}`]
+      ? [`'${escapeTab(matchTable.sheetTitle)}'!A${index + 1}:${columnName(TOURNAMENT_MATCH_HEADERS.length - 1)}${index + 1}`]
       : [],
   )
   await Promise.all(matchRanges.map((range) => clearAuthenticatedSheetValues(range)))
   const rowNumber = tournamentRowIndex + 1
   await clearAuthenticatedSheetValues(
-    `'${escapeTab(tournamentTable.sheetTitle)}'!A${rowNumber}:M${rowNumber}`,
+    `'${escapeTab(tournamentTable.sheetTitle)}'!A${rowNumber}:${columnName(TOURNAMENT_HEADERS.length - 1)}${rowNumber}`,
   )
   return true
 }

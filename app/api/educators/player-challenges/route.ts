@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server'
-import { revalidateTag } from 'next/cache'
 import { getEducatorSession, hasEducatorAccess, isSameOriginRequest } from '@/lib/educator-auth'
 import { getRoster } from '@/lib/players'
 import { getPlayerJugglingSessions, savePlayerJugglingSession } from '@/lib/player-juggling-challenge'
@@ -64,7 +63,6 @@ export async function POST(request: Request) {
       note: input.note.trim(),
       recordedBy: educator.username,
     })
-    revalidateTag('google-sheet', { expire: 0 })
     logSecurityEvent({ event: 'player_challenge_saved', username: educator.username, ip: getClientIp(request), userAgent: getUserAgent(request), role: educator.role, detail: `player=${player.number} date=${date} best=${saved.sessionBest}` })
     return response({ ok: true, session: saved })
   } catch (error) {

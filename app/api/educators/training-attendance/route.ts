@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server'
-import { revalidateTag } from 'next/cache'
 import { getEducatorSession, hasEducatorAccess, isSameOriginRequest } from '@/lib/educator-auth'
 import { getRoster } from '@/lib/players'
 import { getTrainingCancellations } from '@/lib/training-cancellations'
@@ -109,7 +108,6 @@ export async function POST(request: Request) {
     }
 
     const saved = await saveTrainingAttendance(date, entries)
-    revalidateTag('google-sheet', { expire: 0 })
     logSecurityEvent({
       event: 'training_attendance_saved',
       username: educator.username,

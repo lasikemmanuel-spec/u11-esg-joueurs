@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server'
-import { revalidateTag } from 'next/cache'
 import { getEducatorSession, hasEducatorAccess, isSameOriginRequest } from '@/lib/educator-auth'
 import { deleteEducatorDirectoryEntry, getEducatorDirectory, saveEducatorDirectoryEntry } from '@/lib/educator-directory'
 
@@ -61,7 +60,6 @@ async function save(request: Request, editing: boolean) {
 
   try {
     const saved = await saveEducatorDirectoryEntry({ id: editing ? id as string : undefined, name, licenseNumber, phone })
-    revalidateTag('google-sheet', { expire: 0 })
     return response({ ok: true, ...saved })
   } catch (error) {
     console.error('Erreur d’enregistrement de l’annuaire des éducateurs:', error)
@@ -101,7 +99,6 @@ export async function DELETE(request: Request) {
 
   try {
     await deleteEducatorDirectoryEntry(input.id)
-    revalidateTag('google-sheet', { expire: 0 })
     return response({ ok: true })
   } catch (error) {
     console.error('Erreur de suppression d’une fiche éducateur:', error)

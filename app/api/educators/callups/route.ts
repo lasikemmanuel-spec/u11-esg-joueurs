@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server'
-import { revalidateTag } from 'next/cache'
 import { getRoster } from '@/lib/players'
 import { getEducatorSession, hasEducatorAccess, isSameOriginRequest } from '@/lib/educator-auth'
 import { writeCallupSchedule, type CallupSelection, type EditableCallupStatus } from '@/lib/convocation-management'
@@ -139,7 +138,6 @@ export async function POST(request: Request) {
     }
 
     const saved = await writeCallupSchedule(date, selections)
-    revalidateTag('google-sheet', { expire: 0 })
     try {
       await syncMatchLineupsWithCallups(date, matches.entries, selections)
     } catch (syncError) {
@@ -149,7 +147,6 @@ export async function POST(request: Request) {
         callupsSaved: true,
       }, 500)
     }
-    revalidateTag('google-sheet', { expire: 0 })
     logSecurityEvent({
       event: 'callup_saved',
       username: educator.username,

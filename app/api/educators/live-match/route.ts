@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server'
-import { revalidateTag } from 'next/cache'
 import { getEducatorSession, hasEducatorAccess, isSameOriginRequest } from '@/lib/educator-auth'
 import { getMatchResults } from '@/lib/match-results'
 import { getRoster } from '@/lib/players'
@@ -402,7 +401,6 @@ export async function POST(request: Request) {
       } else {
         await saveLiveMatchSession(session)
       }
-      revalidateTag('google-sheet', { expire: 0 })
       logSecurityEvent({
         event: 'live_match_modified',
         username: access.educator.username,
@@ -489,7 +487,6 @@ export async function POST(request: Request) {
         return jsonResponse({ error: 'Termine le chronomètre avant de valider le match.' }, 400)
       }
       await saveLiveMatchSession(session)
-      revalidateTag('google-sheet', { expire: 0 })
       logSecurityEvent({
         event: 'live_match_modified',
         username: access.educator.username,
@@ -514,7 +511,6 @@ export async function POST(request: Request) {
       kickoffTime: match.kickoffTime,
     })
     await saveLiveMatchSession(completedSession)
-    revalidateTag('google-sheet', { expire: 0 })
     logSecurityEvent({
       event: 'live_match_modified',
       username: access.educator.username,
@@ -584,7 +580,6 @@ export async function PATCH(request: Request) {
     const summary = calculateLiveMatchSummary(correctedSession)
     const correctedEntry: LiveMatchHistoryEntry = { ...entry, session: correctedSession }
     await updateLiveMatchHistoryEntry(correctedEntry)
-    revalidateTag('google-sheet', { expire: 0 })
 
     logSecurityEvent({
       event: 'live_match_modified',

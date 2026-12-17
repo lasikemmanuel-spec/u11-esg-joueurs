@@ -1,6 +1,5 @@
 import crypto from 'node:crypto'
 import { NextResponse } from 'next/server'
-import { revalidateTag } from 'next/cache'
 import { getEducatorSession, hasEducatorAccess, isSameOriginRequest, type EducatorSession } from '@/lib/educator-auth'
 import {
   getTeamPlanningEvents,
@@ -145,7 +144,6 @@ export async function POST(request: Request) {
   }))
   try {
     await saveTeamPlanningEvents(events)
-    revalidateTag('google-sheet', { expire: 0 })
     logSecurityEvent({
       event: 'team_planning_event_created',
       username: authorization.educator.username,
@@ -179,7 +177,6 @@ export async function PUT(request: Request) {
     try {
       const events = await updateTeamPlanningSeries(input.seriesId, fields)
       if (events.length === 0) return response({ error: 'Cette série n’existe plus. Actualise le planning.' }, 404)
-      revalidateTag('google-sheet', { expire: 0 })
       logSecurityEvent({
         event: 'team_planning_event_updated',
         username: authorization.educator.username,
@@ -216,7 +213,6 @@ export async function PUT(request: Request) {
   try {
     const updated = await saveTeamPlanningEvent(event, 'update')
     if (!updated) return response({ error: 'Cet événement n’existe plus. Actualise le planning.' }, 404)
-    revalidateTag('google-sheet', { expire: 0 })
     logSecurityEvent({
       event: 'team_planning_event_updated',
       username: authorization.educator.username,
@@ -265,7 +261,6 @@ export async function DELETE(request: Request) {
     if (event.date < today) return response({ error: 'Seuls les événements futurs peuvent être supprimés.' }, 400)
     const deletedEvent = await deleteTeamPlanningEvent(input.id)
     if (!deletedEvent) return response({ error: 'Cet événement n’existe plus. Actualise le planning.' }, 404)
-    revalidateTag('google-sheet', { expire: 0 })
     logSecurityEvent({
       event: 'team_planning_event_deleted',
       username: authorization.educator.username,

@@ -1,8 +1,62 @@
 import crypto from 'node:crypto'
+import { revalidateTag } from 'next/cache'
 import { parseCsv } from '@/lib/csv'
 
 export const SHEET_ID =
   process.env.GOOGLE_SHEET_ID || '1zDC6a-hTSKFV2E5JHvj382q6eW9-xURii-5r5O_L4n4'
+
+/**
+ * Étiquettes du cache des lectures Google Sheets.
+ *
+ * Toutes les lectures portent SHEET_CACHE_TAG, que le bouton « Actualiser » invalide en bloc.
+ * Elles portent aussi l'étiquette de leur groupe, seule invalidée après une écriture :
+ * - les onglets administratifs sans formule liée aux autres onglets ont chacun la leur ;
+ * - tous les autres onglets (données sportives) partagent la même, car « 📊 Stats Générales »
+ *   est calculé par formules à partir des présences, convocations et matchs.
+ * Ajouter ici un onglet seulement s'il n'alimente aucune formule d'un autre onglet.
+ */
+export const SHEET_CACHE_TAG = 'google-sheet'
+const SPORT_DATA_CACHE_TAG = 'google-sheet:donnees-sportives'
+const METADATA_CACHE_TAG = 'google-sheet:onglets'
+const ISOLATED_TABS: Array<{ match: string; tag: string }> = [
+  { match: 'comptes educateurs', tag: 'google-sheet:comptes' },
+  { match: 'configuration whatsapp', tag: 'google-sheet:whatsapp' },
+  { match: 'telephones educateurs', tag: 'google-sheet:telephones' },
+  { match: 'annuaire educateurs', tag: 'google-sheet:annuaire' },
+  { match: 'photos profils educateurs', tag: 'google-sheet:photos' },
+  { match: 'journal modifications', tag: 'google-sheet:journal' },
+  { match: 'reglages match direct', tag: 'google-sheet:reglages-match' },
+]
+
+function normalizeSheetTitle(value: string) {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('fr-FR')
+}
+
+function sheetGroupTag(sheetTitle: string) {
+  const normalized = normalizeSheetTitle(sheetTitle)
+  return ISOLATED_TABS.find((tab) => normalized.includes(tab.match))?.tag ?? SPORT_DATA_CACHE_TAG
+}
+
+export function sheetCacheTags(sheetTitle: string | null) {
+  return [SHEET_CACHE_TAG, sheetTitle === null ? SPORT_DATA_CACHE_TAG : sheetGroupTag(sheetTitle)]
+}
+
+/** Extrait le nom d'onglet d'une plage A1 (« 'Mon onglet'!A2 », « Onglet!A:B », « 'Onglet' »). */
+export function sheetTitleFromRange(range: string): string | null {
+  const trimmed = range.trim()
+  if (trimmed.startsWith("'")) {
+    const match = /^'((?:[^']|'')*)'(?:!|$)/.exec(trimmed)
+    return match ? match[1].replace(/''/g, "'") : null
+  }
+  const separator = trimmed.indexOf('!')
+  return separator > 0 ? trimmed.slice(0, separator) : null
+}
+
+/** Invalide le cache du groupe de l'onglet modifié ; sans onglet identifiable, tout le cache. */
+function invalidateSheetCache(sheetTitles: Array<string | null>) {
+  const tags = new Set(sheetTitles.map((title) => title === null ? SHEET_CACHE_TAG : sheetGroupTag(title)))
+  for (const tag of tags) revalidateTag(tag, { expire: 0 })
+}
 
 let cachedAccessToken: { token: string; expiresAt: number } | null = null
 const SHEET_METADATA_CACHE_MS = 60_000
@@ -263,6 +317,7 @@ export async function getSheetRows(tabName?: string): Promise<string[][]> {
   // 1. Appel API Google Sheets v4 authentifié si un token d'accès est disponible
   if (accessToken) {
     try {
+      let sheetTitle: string | null = tabName ?? null
       let range = tabName ? `'${tabName.replace(/'/g, "''")}'` : ''
 
       // Si aucun onglet n'est spécifié (cas du roster), on recherche le premier onglet
@@ -271,7 +326,7 @@ export async function getSheetRows(tabName?: string): Promise<string[][]> {
           `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}?fields=sheets.properties.title`,
           {
             headers: { Authorization: `Bearer ${accessToken}` },
-            next: { revalidate: 300, tags: ['google-sheet'] },
+            next: { revalidate: 300, tags: [SHEET_CACHE_TAG, METADATA_CACHE_TAG] },
           }
         )
         if (!metaRes.ok) {
@@ -282,6 +337,7 @@ export async function getSheetRows(tabName?: string): Promise<string[][]> {
         }
         const firstTitle = meta.sheets?.[0]?.properties?.title
         if (firstTitle) {
+          sheetTitle = firstTitle
           range = `'${firstTitle.replace(/'/g, "''")}'`
         }
       }
@@ -296,7 +352,7 @@ export async function getSheetRows(tabName?: string): Promise<string[][]> {
 
       const res = await fetchGoogleSheetsApi(apiUrl, {
         headers: { Authorization: `Bearer ${accessToken}` },
-        next: { revalidate: 300, tags: ['google-sheet'] },
+        next: { revalidate: 300, tags: sheetCacheTags(sheetTitle) },
       })
 
       if (res.ok) {
@@ -337,7 +393,7 @@ export async function getSheetRows(tabName?: string): Promise<string[][]> {
 
   const res = await fetchWithTimeout(fallbackUrl, {
     headers,
-    next: { revalidate: 300, tags: ['google-sheet'] },
+    next: { revalidate: 300, tags: sheetCacheTags(tabName ?? null) },
   })
 
   if (!res.ok) {
@@ -363,11 +419,9 @@ export async function getAuthenticatedSheetRows(
   if (!accessToken) throw new Error('Authentification Google indisponible pour les coordonnées éducateurs.')
 
   const metadata = await getSpreadsheetMetadata(accessToken)
-  const normalizeTitle = (value: string) =>
-    value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('fr-FR')
   const sheetTitle = tabName
     ? metadata.sheets?.find((sheet) =>
-        normalizeTitle(sheet.properties?.title ?? '').includes(normalizeTitle(tabName)),
+        normalizeSheetTitle(sheet.properties?.title ?? '').includes(normalizeSheetTitle(tabName)),
       )?.properties?.title
     : metadata.sheets?.[0]?.properties?.title
   if (!sheetTitle) throw new Error('Aucun onglet Google Sheets trouvé.')
@@ -381,7 +435,7 @@ export async function getAuthenticatedSheetRows(
     {
       headers: { Authorization: `Bearer ${accessToken}` },
       ...(cacheForSeconds > 0
-        ? { next: { revalidate: cacheForSeconds, tags: ['google-sheet'] } }
+        ? { next: { revalidate: cacheForSeconds, tags: sheetCacheTags(sheetTitle) } }
         : { cache: 'no-store' as const }),
     },
   )
@@ -425,6 +479,8 @@ export async function ensureAuthenticatedSheetTab(title: string) {
     throw new Error(`Impossible de créer l’onglet protégé (${response.status}).`)
   }
   invalidateSpreadsheetMetadataCache()
+  revalidateTag(METADATA_CACHE_TAG, { expire: 0 })
+  invalidateSheetCache([title])
 }
 
 export async function ensureAuthenticatedSheetColumnCount(sheetTitle: string, minimumColumns: number) {
@@ -482,6 +538,7 @@ export async function updateAuthenticatedSheetValues(
   if (!response.ok) {
     throw new Error(`Impossible de mettre à jour l’onglet protégé (${response.status}).`)
   }
+  invalidateSheetCache(updates.map((update) => sheetTitleFromRange(update.range)))
 }
 
 export async function setAuthenticatedSheetDropdownValues(
@@ -527,6 +584,7 @@ export async function setAuthenticatedSheetDropdownValues(
     },
   )
   if (!response.ok) throw new Error(`Impossible de mettre à jour les listes de résultats dans « ${sheetTitle} » (${response.status}).`)
+  invalidateSheetCache([sheetTitle])
 }
 
 export async function clearAuthenticatedSheetValues(range: string) {
@@ -544,4 +602,5 @@ export async function clearAuthenticatedSheetValues(range: string) {
   if (!response.ok) {
     throw new Error(`Impossible d’effacer les cellules protégées (${response.status}).`)
   }
+  invalidateSheetCache([sheetTitleFromRange(range)])
 }

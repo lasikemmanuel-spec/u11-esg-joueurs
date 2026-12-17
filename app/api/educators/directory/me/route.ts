@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server'
-import { revalidateTag } from 'next/cache'
 import { getEducatorSession, isSameOriginRequest } from '@/lib/educator-auth'
 import { saveOwnEducatorDirectoryEntry } from '@/lib/educator-directory'
 import { getClientIp, getUserAgent, logSecurityEvent } from '@/lib/security-logger'
@@ -48,7 +47,6 @@ export async function PUT(request: Request) {
       licenseNumber: input.licenseNumber,
       phone: input.phone,
     })
-    revalidateTag('google-sheet', { expire: 0 })
     logSecurityEvent({
       event: 'directory_modified',
       username: educator.username,

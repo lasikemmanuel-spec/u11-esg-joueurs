@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server'
-import { revalidateTag } from 'next/cache'
 import { getEducatorSession, hasEducatorAccess, isSameOriginRequest } from '@/lib/educator-auth'
 import { deleteMatchDay, deleteMatchResult, writeMatchResult } from '@/lib/match-results'
 import { MATCH_RESULT_LABELS, MATCH_RESULT_STATUSES } from '@/lib/match-result-options'
@@ -149,7 +148,6 @@ async function save(request: Request, editing: boolean) {
       goalsFor: hasNoScore ? null : goalsFor as number,
       goalsAgainst: hasNoScore ? null : goalsAgainst as number,
     })
-    revalidateTag('google-sheet', { expire: 0 })
     logSecurityEvent({
       event: 'match_modified',
       username: educator.username,
@@ -240,7 +238,6 @@ export async function DELETE(request: Request) {
     const deleted = scope === 'match'
       ? await deleteMatchResult({ team: team as 'E1' | 'E2', date, slotColumn: slotColumn as number })
       : await deleteMatchDay(date)
-    revalidateTag('google-sheet', { expire: 0 })
     logSecurityEvent({
       event: 'match_modified',
       username: educator.username,

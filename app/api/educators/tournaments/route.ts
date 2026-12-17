@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server'
-import { revalidateTag } from 'next/cache'
 import { getEducatorSession, hasEducatorAccess, isSameOriginRequest } from '@/lib/educator-auth'
 import { getMatchLineups } from '@/lib/match-lineups'
 import { getMatchResults } from '@/lib/match-results'
@@ -136,7 +135,6 @@ async function syncTournamentFirstKickoff(
     endTime,
     ...(meetingTime !== undefined ? { meetingTime } : {}),
   }, 'update')
-  revalidateTag('google-sheet', { expire: 0 })
 }
 
 function isFirstTournamentMatch(tournament: Tournament & { matches: TournamentMatch[] }, matchId: string) {
@@ -478,7 +476,6 @@ export async function POST(request: Request) {
       if (created.length === 0) {
         return jsonResponse({ error: 'Ce tournoi est déjà présent dans l’onglet Tournois.' }, 409)
       }
-      revalidateTag('google-sheet', { expire: 0 })
       return jsonResponse({ ok: true, tournaments: created }, 201)
     }
 
@@ -526,7 +523,6 @@ export async function POST(request: Request) {
         createdAt: new Date().toISOString(),
       }
       await createTournament(tournament)
-      revalidateTag('google-sheet', { expire: 0 })
       return jsonResponse({ ok: true, tournament }, 201)
     }
 
@@ -587,7 +583,6 @@ export async function POST(request: Request) {
       if (agendaEventId || meetingTime || firstMatchTime) {
         await syncTournamentFirstKickoff(updated, firstMatchTime, agendaEventId, meetingTime)
       }
-      revalidateTag('google-sheet', { expire: 0 })
       return jsonResponse({ ok: true, tournament: updated })
     }
 
@@ -610,7 +605,6 @@ export async function POST(request: Request) {
         ...current,
         convokedPlayers: numbers as number[],
       }))
-      revalidateTag('google-sheet', { expire: 0 })
       return jsonResponse({ ok: true, tournament: updated })
     }
 
@@ -621,7 +615,6 @@ export async function POST(request: Request) {
       }
       const deleted = await deleteTournament(tournamentId)
       if (!deleted) return jsonResponse({ error: 'Tournoi introuvable. Actualise la page.' }, 404)
-      revalidateTag('google-sheet', { expire: 0 })
       return jsonResponse({ ok: true })
     }
 
@@ -667,7 +660,6 @@ export async function POST(request: Request) {
       if (tournamentAfterAdd && isFirstTournamentMatch(tournamentAfterAdd, created.id)) {
         await syncTournamentFirstKickoff(tournamentAfterAdd, created.kickoffTime)
       }
-      revalidateTag('google-sheet', { expire: 0 })
       return jsonResponse({ ok: true, match: created }, 201)
     }
 
@@ -773,7 +765,6 @@ export async function POST(request: Request) {
         await syncTournamentFirstKickoff(tournamentAfterUpdate, updated.kickoffTime)
       }
 
-      revalidateTag('google-sheet', { expire: 0 })
       return jsonResponse({ ok: true, match: updated })
     }
 
@@ -785,7 +776,6 @@ export async function POST(request: Request) {
       }
       const deleted = await deleteTournamentMatch(tournamentId, matchId)
       if (!deleted) return jsonResponse({ error: 'Match introuvable. Actualise la page.' }, 404)
-      revalidateTag('google-sheet', { expire: 0 })
       return jsonResponse({ ok: true })
     }
 
@@ -812,7 +802,6 @@ export async function POST(request: Request) {
         return jsonResponse({ error: 'Un match sélectionné n’existe plus dans le calendrier. Actualise la page.' }, 409)
       }
       const addedMatches = await addTournamentMatches(tournamentId, references)
-      revalidateTag('google-sheet', { expire: 0 })
       return jsonResponse({ ok: true, matches: addedMatches })
     }
 

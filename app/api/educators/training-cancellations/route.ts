@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server'
-import { revalidateTag } from 'next/cache'
 import { getEducatorSession, hasEducatorAccess, isSameOriginRequest } from '@/lib/educator-auth'
 import { getTrainingCancellations, removeTrainingCancellation, saveTrainingCancellation } from '@/lib/training-cancellations'
 import { isTrainingCancellationDate, isTrainingCancellationReason } from '@/lib/training-cancellations-shared'
@@ -76,7 +75,6 @@ export async function POST(request: Request) {
   try {
     const cancelledAt = new Date().toISOString()
     await saveTrainingCancellation(input.date, input.reason, access.educator.username, cancelledAt)
-    revalidateTag('google-sheet', { expire: 0 })
     logSecurityEvent({
       event: 'training_session_cancelled',
       username: access.educator.username,
@@ -107,7 +105,6 @@ export async function DELETE(request: Request) {
     if (!await removeTrainingCancellation(date)) {
       return response({ error: 'Aucune annulation enregistrée à cette date.' }, 404)
     }
-    revalidateTag('google-sheet', { expire: 0 })
     logSecurityEvent({
       event: 'training_session_reinstated',
       username: access.educator.username,

@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server'
-import { revalidateTag } from 'next/cache'
 import { getEducatorSession, hasEducatorAccess, isSameOriginRequest } from '@/lib/educator-auth'
 import { getMatchResults } from '@/lib/match-results'
 import { getConvocations } from '@/lib/convocations'
@@ -169,7 +168,6 @@ export async function POST(request: Request) {
       calledPlayerNumbers,
       roster.players.map((player) => player.number),
     )
-    revalidateTag('google-sheet', { expire: 0 })
     logSecurityEvent({
       event: 'lineup_saved',
       username: access.educator.username,

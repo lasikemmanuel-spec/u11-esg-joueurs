@@ -1,6 +1,5 @@
 import 'server-only'
 import crypto from 'node:crypto'
-import { revalidateTag } from 'next/cache'
 import {
   ensureAuthenticatedSheetTab,
   getAuthenticatedSheetRows,
@@ -187,7 +186,6 @@ async function readEducatorAccounts(): Promise<EducatorAccount[]> {
     await updateAuthenticatedSheetValues([
       { range: `'${sheet.sheetTitle}'!A1:A2`, values: [[ACCOUNT_HEADER], [encryptAccounts(accounts)]] },
     ])
-    revalidateTag('google-sheet', { expire: 0 })
     return accounts
   }
 
@@ -200,7 +198,6 @@ async function readEducatorAccounts(): Promise<EducatorAccount[]> {
     await updateAuthenticatedSheetValues([
       { range: `'${sheet.sheetTitle}'!A2`, values: [[encryptAccounts(accounts)]] },
     ])
-    revalidateTag('google-sheet', { expire: 0 })
     return accounts
   }
   if (!encrypted.startsWith('accounts:v1:')) {
@@ -218,7 +215,6 @@ export async function saveEducatorAccounts(accounts: EducatorAccount[]) {
   await updateAuthenticatedSheetValues([
     { range: `'${sheet.sheetTitle.replace(/'/g, "''")}'!A2`, values: [[encryptAccounts(validatedAccounts)]] },
   ])
-  revalidateTag('google-sheet', { expire: 0 })
   cachedAccounts = null
   pendingAccountRead = null
 }

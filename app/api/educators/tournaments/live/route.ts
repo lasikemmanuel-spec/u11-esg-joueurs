@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server'
-import { revalidateTag } from 'next/cache'
 import { getEducatorSession, hasEducatorAccess, isSameOriginRequest } from '@/lib/educator-auth'
 import {
   calculateLiveMatchSummary,
@@ -328,7 +327,6 @@ export async function POST(request: Request) {
         }
       })
 
-      revalidateTag('google-sheet', { expire: 0 })
       return jsonResponse({ ok: true, match: updated })
     }
 
@@ -383,7 +381,6 @@ export async function POST(request: Request) {
         substitutes: session.substitutes,
         liveSession: session,
       }))
-      revalidateTag('google-sheet', { expire: 0 })
       logSecurityEvent({
         event: 'live_match_modified',
         username: access.educator!.username,
@@ -420,7 +417,6 @@ export async function POST(request: Request) {
         mode: session.phase === 'ready' ? current.mode : 'live',
         liveSession: session,
       }))
-      revalidateTag('google-sheet', { expire: 0 })
       return jsonResponse({ ok: true, session, match: updated })
     }
 
@@ -444,7 +440,6 @@ export async function POST(request: Request) {
       mode: 'live',
       liveSession: completedSession,
     }))
-    revalidateTag('google-sheet', { expire: 0 })
     logSecurityEvent({
       event: 'live_match_modified',
       username: access.educator!.username,

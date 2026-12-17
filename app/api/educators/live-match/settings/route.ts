@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server'
-import { revalidateTag } from 'next/cache'
 import { getEducatorSession, hasEducatorAccess, isSameOriginRequest } from '@/lib/educator-auth'
 import { isLiveMatchSettings } from '@/lib/live-match-settings'
 import { getSavedLiveMatchSettings, saveLiveMatchSettings } from '@/lib/live-match-settings-store'
@@ -77,7 +76,6 @@ export async function POST(request: Request) {
 
   try {
     await saveLiveMatchSettings(settings)
-    revalidateTag('google-sheet', { expire: 0 })
     return jsonResponse({ ok: true, settings })
   } catch (error) {
     console.error('Erreur d’enregistrement des réglages du match en direct:', error)

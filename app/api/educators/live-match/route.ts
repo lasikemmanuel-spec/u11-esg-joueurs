@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getEducatorSession, hasEducatorAccess, isSameOriginRequest } from '@/lib/educator-auth'
 import { getMatchResults } from '@/lib/match-results'
+import { withSheetReadBatching } from '@/lib/google-sheets'
 import { getRoster } from '@/lib/players'
 import { getMatchLineups } from '@/lib/match-lineups'
 import { getTournaments } from '@/lib/tournaments-store'
@@ -204,7 +205,13 @@ function validateEventTimeline(session: LiveMatchSession) {
   calculateLiveMatchSummary(session)
 }
 
-export async function GET(request: Request) {
+// Les onglets lus ensemble pendant une même requête partent en un seul appel Google Sheets :
+// cette route est interrogée régulièrement par chaque éducateur pendant un match.
+export function GET(request: Request) {
+  return withSheetReadBatching(() => readLiveMatch(request))
+}
+
+async function readLiveMatch(request: Request) {
   const access = await authorize(request)
   if (access.response) return access.response
   const params = new URL(request.url).searchParams
@@ -237,8 +244,10 @@ export async function GET(request: Request) {
 
   if (params.get('active') === '1') {
     try {
-      const results = await getMatchResults()
-      const sessions = await getSavedLiveMatches({ cacheForSeconds: 30 })
+      const [results, sessions] = await Promise.all([
+        getMatchResults(),
+        getSavedLiveMatches({ cacheForSeconds: 30 }),
+      ])
       const matches = sessions.flatMap((session) => {
         if (!isLiveSession(session)) throw new Error('Les données sauvegardées d’un match en direct sont invalides.')
         if (session.completed || session.phase === 'ready') return []

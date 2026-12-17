@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import crypto from 'node:crypto'
 import { revalidateTag } from 'next/cache'
 import { parseCsv } from '@/lib/csv'
@@ -306,6 +307,126 @@ export async function getGoogleAccessToken(): Promise<string | null> {
   return null
 }
 
+type SheetValuesResult = { ok: true; values?: unknown[][] } | { ok: false; status: number }
+
+type PendingSheetRead = {
+  sheetTitle: string
+  cacheForSeconds: number
+  resolve: (result: SheetValuesResult) => void
+  reject: (error: unknown) => void
+}
+
+type SheetReadBatch = { accessToken: string; reads: PendingSheetRead[] }
+
+/** Délai pendant lequel les lectures lancées ensemble sont regroupées en un seul appel Google. */
+const SHEET_READ_BATCH_WINDOW_MS = 10
+const sheetReadBatchScope = new AsyncLocalStorage<{ batch: SheetReadBatch | null }>()
+
+/**
+ * Regroupe en appels `values:batchGet` les lectures mises en cache lancées dans `load`.
+ * Le regroupement reste limité à cet appel : les lectures de deux requêtes ne sont jamais mélangées.
+ */
+export function withSheetReadBatching<T>(load: () => Promise<T>): Promise<T> {
+  return sheetReadBatchScope.run({ batch: null }, load)
+}
+
+function sheetValuesUrl(sheetTitle: string) {
+  return `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/${encodeURIComponent(
+    `'${sheetTitle.replace(/'/g, "''")}'`,
+  )}?valueRenderOption=FORMATTED_VALUE`
+}
+
+function sheetValuesCacheOptions(sheetTitles: string[], cacheForSeconds: number): GoogleSheetsRequestInit {
+  return cacheForSeconds > 0
+    ? { next: { revalidate: cacheForSeconds, tags: [...new Set(sheetTitles.flatMap(sheetCacheTags))] } }
+    : { cache: 'no-store' }
+}
+
+async function fetchSheetValues(
+  accessToken: string,
+  sheetTitle: string,
+  cacheForSeconds: number,
+): Promise<SheetValuesResult> {
+  const response = await fetchGoogleSheetsApi(sheetValuesUrl(sheetTitle), {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    ...sheetValuesCacheOptions([sheetTitle], cacheForSeconds),
+  })
+  if (!response.ok) {
+    await response.body?.cancel()
+    return { ok: false, status: response.status }
+  }
+  const data = (await response.json()) as { values?: unknown[][] }
+  return { ok: true, values: data.values }
+}
+
+async function fetchBatchedSheetValues(accessToken: string, sheetTitles: string[], cacheForSeconds: number) {
+  const ranges = sheetTitles
+    .map((title) => `ranges=${encodeURIComponent(`'${title.replace(/'/g, "''")}'`)}`)
+    .join('&')
+  const response = await fetchGoogleSheetsApi(
+    `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values:batchGet?${ranges}&valueRenderOption=FORMATTED_VALUE`,
+    {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      ...sheetValuesCacheOptions(sheetTitles, cacheForSeconds),
+    },
+  )
+  if (!response.ok) {
+    await response.body?.cancel()
+    throw new Error(`Lecture groupée refusée par Google Sheets (${response.status}).`)
+  }
+  const data = (await response.json()) as { valueRanges?: Array<{ values?: unknown[][] }> }
+  if (data.valueRanges?.length !== sheetTitles.length) {
+    throw new Error('Réponse groupée de Google Sheets incomplète.')
+  }
+  return new Map(sheetTitles.map((title, index) => [title, data.valueRanges![index].values]))
+}
+
+async function flushSheetReadBatch({ accessToken, reads }: SheetReadBatch) {
+  // Titres triés : la même série d'onglets donne la même URL, donc le même cache.
+  const sheetTitles = [...new Set(reads.map((read) => read.sheetTitle))].sort()
+  const cacheForSeconds = Math.min(...reads.map((read) => read.cacheForSeconds))
+
+  if (sheetTitles.length > 1) {
+    try {
+      const valuesByTitle = await fetchBatchedSheetValues(accessToken, sheetTitles, cacheForSeconds)
+      for (const read of reads) read.resolve({ ok: true, values: valuesByTitle.get(read.sheetTitle) })
+      return
+    } catch (error) {
+      // Un onglet absent ou renommé fait échouer tout le lot : on relit chaque onglet séparément
+      // pour que seule la donnée concernée soit en erreur, comme sans regroupement.
+      console.warn('Lecture groupée Google Sheets impossible, lecture onglet par onglet:', error)
+    }
+  }
+
+  const singleReads = new Map<string, Promise<SheetValuesResult>>()
+  for (const read of reads) {
+    let result = singleReads.get(read.sheetTitle)
+    if (!result) {
+      result = fetchSheetValues(accessToken, read.sheetTitle, cacheForSeconds)
+      singleReads.set(read.sheetTitle, result)
+    }
+    result.then(read.resolve, read.reject)
+  }
+}
+
+/** Lit un onglet, regroupé avec les lectures voisines dans un `withSheetReadBatching`. */
+function readSheetValues(accessToken: string, sheetTitle: string, cacheForSeconds: number) {
+  const scope = sheetReadBatchScope.getStore()
+  if (!scope || cacheForSeconds <= 0) return fetchSheetValues(accessToken, sheetTitle, cacheForSeconds)
+
+  return new Promise<SheetValuesResult>((resolve, reject) => {
+    if (!scope.batch || scope.batch.accessToken !== accessToken) {
+      const batch: SheetReadBatch = { accessToken, reads: [] }
+      scope.batch = batch
+      setTimeout(() => {
+        if (scope.batch === batch) scope.batch = null
+        void flushSheetReadBatch(batch)
+      }, SHEET_READ_BATCH_WINDOW_MS)
+    }
+    scope.batch.reads.push({ sheetTitle, cacheForSeconds, resolve, reject })
+  })
+}
+
 /**
  * Récupère les lignes d'un onglet de la feuille Google Sheet sous forme de tableau 2D (string[][]).
  * 1. Tente d'utiliser l'API officielle Google Sheets v4 avec le token d'accès authentifié.
@@ -342,27 +463,30 @@ export async function getSheetRows(tabName?: string): Promise<string[][]> {
         }
       }
 
-      if (!range) {
-        range = 'A1:Z500'
+      let res: SheetValuesResult
+      if (sheetTitle !== null) {
+        res = await readSheetValues(accessToken, sheetTitle, 300)
+      } else {
+        const response = await fetchGoogleSheetsApi(
+          `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/${encodeURIComponent(range || 'A1:Z500')}?valueRenderOption=FORMATTED_VALUE`,
+          {
+            headers: { Authorization: `Bearer ${accessToken}` },
+            next: { revalidate: 300, tags: sheetCacheTags(null) },
+          },
+        )
+        res = response.ok
+          ? { ok: true, values: ((await response.json()) as { values?: unknown[][] }).values }
+          : { ok: false, status: response.status }
       }
 
-      const apiUrl = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/${encodeURIComponent(
-        range
-      )}?valueRenderOption=FORMATTED_VALUE`
-
-      const res = await fetchGoogleSheetsApi(apiUrl, {
-        headers: { Authorization: `Bearer ${accessToken}` },
-        next: { revalidate: 300, tags: sheetCacheTags(sheetTitle) },
-      })
-
       if (res.ok) {
-        const data = (await res.json()) as { values?: unknown[][] }
-        if (data.values && Array.isArray(data.values)) {
+        const values = res.values
+        if (values && Array.isArray(values)) {
           const maxCols = Math.max(
-            ...data.values.map((r) => (Array.isArray(r) ? r.length : 0)),
+            ...values.map((r) => (Array.isArray(r) ? r.length : 0)),
             40
           )
-          return data.values.map((row) => {
+          return values.map((row) => {
             const cells = (Array.isArray(row) ? row : []).map((c) =>
               c !== null && c !== undefined ? String(c) : ''
             )
@@ -426,25 +550,15 @@ export async function getAuthenticatedSheetRows(
     : metadata.sheets?.[0]?.properties?.title
   if (!sheetTitle) throw new Error('Aucun onglet Google Sheets trouvé.')
 
-  const range = `'${sheetTitle.replace(/'/g, "''")}'`
   const cacheForSeconds = Number.isSafeInteger(options.cacheForSeconds)
     ? Math.max(0, Math.min(60, options.cacheForSeconds ?? 0))
     : 0
-  const response = await fetchGoogleSheetsApi(
-    `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/${encodeURIComponent(range)}?valueRenderOption=FORMATTED_VALUE`,
-    {
-      headers: { Authorization: `Bearer ${accessToken}` },
-      ...(cacheForSeconds > 0
-        ? { next: { revalidate: cacheForSeconds, tags: sheetCacheTags(sheetTitle) } }
-        : { cache: 'no-store' as const }),
-    },
-  )
+  const response = await readSheetValues(accessToken, sheetTitle, cacheForSeconds)
   if (!response.ok) {
     throw new Error(`Impossible de lire l’onglet protégé (${response.status}).`)
   }
 
-  const data = (await response.json()) as { values?: unknown[][] }
-  const rows = data.values ?? []
+  const rows = response.values ?? []
   const maxColumns = Math.max(...rows.map((row) => row.length), 40)
   return {
     sheetTitle,

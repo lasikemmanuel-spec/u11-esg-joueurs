@@ -5,6 +5,7 @@ import { ScrollToTopButton } from '@/components/scroll-to-top-button'
 import Link from 'next/link'
 import { headers } from 'next/headers'
 import { getEducatorSession } from '@/lib/educator-auth'
+import { withSheetReadBatching } from '@/lib/google-sheets'
 import { getRoster, isDateSuspicious, type MatchDayPlayer, type PublicPlayer, type Roster } from '@/lib/players'
 import { getStats, type StatsData } from '@/lib/stats'
 import { getConvocations, type ConvocationsData } from '@/lib/convocations'
@@ -58,7 +59,8 @@ export default async function Page() {
   } catch (error) {
     console.error('Impossible de vérifier la session éducateur:', error)
   }
-  const [rosterResult, statsResult, convocationsResult, matchResultsResult, cohesionResult, trainingAttendanceResult, tournamentEventsResult] = await Promise.all([
+  // Les onglets lus ensemble partent en un seul appel Google Sheets (values:batchGet).
+  const [rosterResult, statsResult, convocationsResult, matchResultsResult, cohesionResult, trainingAttendanceResult, tournamentEventsResult] = await withSheetReadBatching(() => Promise.all([
     educator ? getRoster().then((data) => ({ data, error: false })).catch((error) => {
       console.error('Impossible de charger l’effectif:', error)
       return { data: fallbackRoster, error: true }
@@ -90,7 +92,7 @@ export default async function Page() {
       console.error('Impossible de charger les tournois planifiés:', error)
       return { data: [] as PlanningEvent[], error: true }
     }) : { data: [] as PlanningEvent[], error: false },
-  ])
+  ]))
   const roster = rosterResult.data
   const trainingAttendance = trainingAttendanceResult.data
   const hasTrainingCancellation = trainingAttendance.some((session) => session.cancellation)

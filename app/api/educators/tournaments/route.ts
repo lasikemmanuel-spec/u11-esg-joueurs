@@ -31,6 +31,14 @@ import {
 
 export const runtime = 'nodejs'
 
+/** Saisie refusée : renvoyée telle quelle à l'éducateur, sans être journalisée comme une panne. */
+class TournamentInputError extends Error {
+  constructor(message: string, readonly status: 400 | 409 = 400) {
+    super(message)
+    this.name = 'TournamentInputError'
+  }
+}
+
 function jsonResponse(body: object, status = 200) {
   return NextResponse.json(body, {
     status,
@@ -144,14 +152,14 @@ function isFirstTournamentMatch(tournament: Tournament & { matches: TournamentMa
 
 function parseShootout(value: unknown): TournamentMatchShootout | null {
   if (value === null || value === undefined) return null
-  if (!isRecord(value)) throw new Error('Le score des tirs au but est invalide.')
+  if (!isRecord(value)) throw new TournamentInputError('Le score des tirs au but est invalide.')
   const goalsFor = Number(value.goalsFor)
   const goalsAgainst = Number(value.goalsAgainst)
   if (
     !Number.isSafeInteger(goalsFor) || goalsFor < 0 || goalsFor > 30 ||
     !Number.isSafeInteger(goalsAgainst) || goalsAgainst < 0 || goalsAgainst > 30
   ) {
-    throw new Error('Le score des tirs au but doit contenir des entiers positifs.')
+    throw new TournamentInputError('Le score des tirs au but doit contenir des entiers positifs.')
   }
   return { goalsFor, goalsAgainst }
 }
@@ -161,11 +169,11 @@ function parsePlayerMatchStats(
   rosterNumbers: Set<number>,
 ): TournamentPlayerMatchStat[] {
   if (value === undefined) return []
-  if (!Array.isArray(value)) throw new Error('Les statistiques joueurs du match sont invalides.')
+  if (!Array.isArray(value)) throw new TournamentInputError('Les statistiques joueurs du match sont invalides.')
   const seen = new Set<number>()
   const parsed: TournamentPlayerMatchStat[] = []
   for (const item of value) {
-    if (!isRecord(item)) throw new Error('Statistique joueur invalide.')
+    if (!isRecord(item)) throw new TournamentInputError('Statistique joueur invalide.')
     const number = Number(item.number)
     const minutes = item.minutes === undefined ? 0 : Number(item.minutes)
     const goals = item.goals === undefined ? 0 : Number(item.goals)
@@ -176,7 +184,7 @@ function parsePlayerMatchStats(
       !Number.isSafeInteger(goals) || goals < 0 || goals > 50 ||
       !Number.isSafeInteger(assists) || assists < 0 || assists > 50
     ) {
-      throw new Error('Vérifie les buts, passes et minutes des joueurs.')
+      throw new TournamentInputError('Vérifie les buts, passes et minutes des joueurs.')
     }
     seen.add(number)
     if (minutes > 0 || goals > 0 || assists > 0) {
@@ -575,7 +583,7 @@ export async function POST(request: Request) {
       if (firstMatchId) {
         await updateTournamentMatch(tournamentId, firstMatchId, (current) => {
           if (current.mode !== 'pending') {
-            throw new Error('L’heure ne peut plus être modifiée après le début du match.')
+            throw new TournamentInputError('L’heure ne peut plus être modifiée après le début du match.', 409)
           }
           return { ...current, kickoffTime: firstMatchTime }
         })
@@ -717,7 +725,7 @@ export async function POST(request: Request) {
 
       const updated = await updateTournamentMatch(tournamentId, matchId, (current, tournament) => {
         if (date < tournament.startDate || date > tournament.endDate) {
-          throw new Error('La date du match doit être comprise dans les dates du tournoi.')
+          throw new TournamentInputError('La date du match doit être comprise dans les dates du tournoi.')
         }
         const isCompletedLive = Boolean(current.liveSession?.completed)
         if (isCompletedLive) {
@@ -807,6 +815,9 @@ export async function POST(request: Request) {
 
     return jsonResponse({ error: 'Action de tournoi inconnue.' }, 400)
   } catch (error) {
+    if (error instanceof TournamentInputError) {
+      return jsonResponse({ error: error.message }, error.status)
+    }
     console.error('Erreur d’enregistrement du tournoi:', error)
     const rateLimited = error instanceof Error && error.message.includes('(429)')
     return jsonResponse({

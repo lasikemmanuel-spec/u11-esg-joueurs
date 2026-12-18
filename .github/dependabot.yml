@@ -1,0 +1,21 @@
+version: 2
+updates:
+  # Bibliothèques de l'application : une PR groupée par semaine pour les mises à jour mineures,
+  # une PR à part pour chaque changement de version majeure (à relire avant de fusionner).
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "07:00"
+      timezone: Europe/Paris
+    open-pull-requests-limit: 5
+    groups:
+      mineures:
+        update-types: [minor, patch]
+
+  # Actions utilisées par la vérification GitHub.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

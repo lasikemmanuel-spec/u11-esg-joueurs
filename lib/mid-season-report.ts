@@ -55,6 +55,8 @@ export type MidSeasonCohesionMoment = {
   title: string
   location: string
   presentCount: number | null
+  /** Journée à venir : enfants déjà notés présents dans le Sheet, hors moyennes. */
+  registeredCount: number | null
   rate: number | null
   upcoming: boolean
 }
@@ -367,6 +369,7 @@ function buildCohesion(
       title: event.title,
       location: event.location,
       presentCount: null,
+      registeredCount: null,
       rate: null,
       upcoming: event.date > today,
     })
@@ -377,17 +380,21 @@ function buildCohesion(
     if (!date || !inRange(date)) continue
     // Une colonne préparée mais pas encore remplie compte 0 présent : ce n’est pas un moment vécu.
     const presentCount = date <= today && day.presentCount > 0 ? day.presentCount : null
+    const registeredCount = date > today && day.presentCount > 0 ? day.presentCount : null
     const existing = moments.get(date)
     if (existing) {
       if (presentCount !== null) existing.presentCount = presentCount
+      if (registeredCount !== null) existing.registeredCount = registeredCount
+      if (!existing.title && day.title) existing.title = day.title
       continue
     }
     if (presentCount === null && date <= today) continue
     moments.set(date, {
       date,
-      title: 'Journée de cohésion',
+      title: day.title || 'Journée de cohésion',
       location: '',
       presentCount,
+      registeredCount,
       rate: null,
       upcoming: date > today,
     })

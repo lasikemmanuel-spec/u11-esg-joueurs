@@ -257,7 +257,7 @@ export async function exportMidSeasonReportPdf(report: MidSeasonReport) {
     text(moment.title, 125, y + 6.5, 10, BLUE)
     text([capitalize(formatReportDate(moment.date, true)), moment.location].filter(Boolean).join(' · '), 125, y + 11.5, 7.5, BLUE_SOFT, { bold: false })
     const participation = moment.upcoming
-      ? 'À venir'
+      ? moment.registeredCount === null ? 'À venir' : `À venir · ${moment.registeredCount} inscrits`
       : moment.presentCount === null
         ? 'Présences non saisies'
         : `${moment.presentCount} enfants · ${formatReportPercent(moment.rate)}`

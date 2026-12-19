@@ -12,11 +12,14 @@ import {
   describeMatchDayTeams,
   formatReportShortDate,
   formatReportDate,
+  formatReportDayMonth,
   formatReportDecimal,
+  formatReportIre,
   formatReportPercent,
 } from '@/lib/mid-season-report'
 import type { PublicPlayer } from '@/lib/players'
 import type { MidSeasonMatchTypes } from '@/lib/mid-season-report'
+import type { PlayerStats } from '@/lib/stats-shared'
 import type { PlanningEvent } from '@/lib/team-planning-shared'
 import type { TrainingAttendanceSession } from '@/lib/training-attendance-shared'
 
@@ -65,6 +68,7 @@ export function MidSeasonReport({
   cohesionDays,
   cohesionEvents,
   matchTypes,
+  playerStats,
 }: {
   rosterPlayers: PublicPlayer[]
   trainingAttendance: TrainingAttendanceSession[]
@@ -72,6 +76,7 @@ export function MidSeasonReport({
   cohesionDays: CohesionDay[]
   cohesionEvents: PlanningEvent[]
   matchTypes: MidSeasonMatchTypes
+  playerStats: PlayerStats[]
 }) {
   const report = useMemo(() => buildMidSeasonReport({
     rosterPlayers,
@@ -80,12 +85,20 @@ export function MidSeasonReport({
       cohesionDays,
     cohesionEvents,
     matchTypes,
+    playerStats,
     today: todayInParis(),
-  }), [rosterPlayers, trainingAttendance, convocations, cohesionDays, cohesionEvents, matchTypes])
+  }), [rosterPlayers, trainingAttendance, convocations, cohesionDays, cohesionEvents, matchTypes, playerStats])
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState('')
   const { training, matches, cohesion } = report
   const { distribution } = training
+  const { ire } = report
+  const ireLevels = [
+    { key: 'fair', label: 'Équilibrés (0,90 à 1,10)', count: ire.fair, color: 'bg-[#b8860b] dark:bg-amber-300' },
+    { key: 'under', label: 'Moins convoqués (< 0,90)', count: ire.under, color: 'bg-[#a9b8e3] dark:bg-slate-400' },
+    { key: 'over', label: 'Plus convoqués (> 1,10)', count: ire.over, color: 'bg-[#1e3a8a] dark:bg-sky-400' },
+  ]
+  const ireMeasured = ire.fair + ire.under + ire.over
   const distributionTotal = distribution.high + distribution.medium + distribution.low
 
   const keyFigures = [
@@ -202,63 +215,92 @@ export function MidSeasonReport({
         </div>
 
         <div className="rounded-2xl border border-border/70 bg-muted/30 p-3 sm:p-4">
-          <h3 className="text-sm font-extrabold text-foreground">Matchs · présents et absents sur l’effectif</h3>
-          <p className="mb-3 mt-1 text-xs text-muted-foreground">
-            {report.rosterSize} joueurs dans le groupe. Chaque équipe part à 11 joueurs en championnat et à 12 en amical.
-            {matches.daysWithNeed > 0 && ` Effectif complet ${matches.completeDays} fois sur ${matches.daysWithNeed}.`}
-          </p>
-          <ul aria-hidden="true" className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-semibold text-muted-foreground">
-            <li className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-[#1e3a8a] dark:bg-amber-300" />Présents</li>
-            <li className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-[#c7d2ee] dark:bg-slate-600" />Absents</li>
-            <li className="flex items-center gap-1.5"><span className="h-3 w-0.5 rounded-full bg-[#b8860b] dark:bg-white" />Joueurs nécessaires</li>
-          </ul>
+          <h3 className="text-sm font-extrabold text-foreground">Matchs · présents journée par journée</h3>
+          <dl className="mt-3 grid grid-cols-3 gap-2">
+            {[
+              { label: 'Présents en moyenne', value: `${formatReportDecimal(matches.averagePresent)} / ${report.rosterSize}` },
+              { label: 'Effectif complet', value: matches.daysWithNeed > 0 ? `${matches.completeDays} / ${matches.daysWithNeed}` : '—' },
+              { label: 'Plus forte mobilisation', value: matches.bestDay ? `${matches.bestDay.present} · ${formatReportDayMonth(matches.bestDay.date)}` : '—' },
+            ].map(({ label, value }) => (
+              <div key={label} className="rounded-xl border border-border/70 bg-card p-2.5">
+                <dt className="text-[10px] font-semibold leading-tight text-muted-foreground">{label}</dt>
+                <dd className="mt-1 font-mono text-base font-black tabular-nums text-foreground sm:text-lg">{value}</dd>
+              </div>
+            ))}
+          </dl>
           {matches.days.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Aucune journée de match enregistrée sur la période.</p>
+            <p className="mt-3 text-sm text-muted-foreground">Aucune journée de match enregistrée sur la période.</p>
           ) : (
-            <ul aria-label="Présents et absents par journée de match" className="flex flex-col gap-3">
-              {matches.days.map((day) => {
-                const coverage = describeMatchDayCoverage(day)
-                const need = describeMatchDayNeed(day)
-                return (
-                  <li key={day.date} className="grid grid-cols-[6.5rem_1fr_3.5rem] items-center gap-x-3 gap-y-1">
-                    <span className="min-w-0">
-                      <span className="block text-sm font-bold text-foreground">{formatReportShortDate(day.date)}</span>
-                      <span className="block truncate text-[10px] text-muted-foreground">{describeMatchDayTeams(day)}</span>
-                    </span>
-                    <span
-                      role="img"
-                      aria-label={`${day.present} présents et ${day.absent} absents sur ${report.rosterSize} joueurs${day.needed === null ? '' : `, ${day.needed} nécessaires`}`}
-                      title={`${day.present} présents · ${day.absent} absents${day.needed === null ? '' : ` · ${day.needed} nécessaires`}`}
-                      className="relative flex h-3 gap-0.5 rounded-full"
-                    >
-                      <span className="h-full rounded-l-full bg-[#1e3a8a] dark:bg-amber-300" style={{ width: `${(day.present / Math.max(1, report.rosterSize)) * 100}%` }} />
-                      <span className="h-full flex-1 rounded-r-full bg-[#c7d2ee] dark:bg-slate-600" />
-                      {day.needed !== null && (
-                        <span
-                          className="absolute -top-1 h-5 w-0.5 -translate-x-1/2 rounded-full bg-[#b8860b] dark:bg-white"
-                          style={{ left: `${Math.min(100, (day.needed / Math.max(1, report.rosterSize)) * 100)}%` }}
-                        />
-                      )}
-                    </span>
-                    <span className="text-right font-mono text-base font-black tabular-nums text-foreground">
-                      {day.present}<span className="text-xs text-muted-foreground">/{report.rosterSize}</span>
-                    </span>
-                    <span className="col-start-2 col-end-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                      <span><strong className="text-foreground">{day.present}</strong> présents · <strong className="text-foreground">{day.absent}</strong> absents</span>
-                      {need && <span>· {need}</span>}
-                      {coverage && (
-                        <span className={day.missing === 0
-                          ? 'rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-900 dark:bg-emerald-400/15 dark:text-emerald-200'
-                          : 'rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900 dark:bg-amber-400/15 dark:text-amber-200'}
-                        >
-                          {coverage}
+            <>
+              <ul aria-hidden="true" className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-semibold text-muted-foreground">
+                <li className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-[#1e3a8a] dark:bg-amber-300" />Présents</li>
+                <li className="flex items-center gap-1.5"><span className="h-0.5 w-3 rounded-full bg-[#b8860b] dark:bg-white" />Joueurs nécessaires (11 par équipe en championnat, 12 en amical)</li>
+              </ul>
+              <div
+                role="img"
+                aria-label={matches.days.map((day) => `${formatReportShortDate(day.date)} : ${day.present} présents sur ${report.rosterSize}${day.needed === null ? '' : `, ${day.needed} nécessaires`}`).join(' ; ')}
+                className="mt-2"
+              >
+                <div className="flex h-44 items-end gap-1 border-b border-border pt-5 sm:gap-2">
+                  {matches.days.map((day) => {
+                    const scale = (value: number) => `${(Math.min(value, report.rosterSize) / Math.max(1, report.rosterSize)) * 100}%`
+                    const labelLevel = Math.max(day.present, day.needed ?? 0)
+                    return (
+                      <div
+                        key={day.date}
+                        title={[formatReportShortDate(day.date), describeMatchDayTeams(day), `${day.present} présents · ${day.absent} absents`, describeMatchDayNeed(day), describeMatchDayCoverage(day)].filter(Boolean).join(' · ')}
+                        className="relative flex h-full flex-1 justify-center"
+                      >
+                        <span className="absolute bottom-0 w-full max-w-7 rounded-t-md bg-[#1e3a8a] dark:bg-amber-300" style={{ height: scale(day.present) }} />
+                        {day.needed !== null && (
+                          <span className="absolute h-0.5 w-[calc(100%+4px)] max-w-9 rounded-full bg-[#b8860b] dark:bg-white" style={{ bottom: scale(day.needed) }} />
+                        )}
+                        <span className="absolute font-mono text-[10px] font-black tabular-nums text-foreground sm:text-xs" style={{ bottom: `calc(${scale(labelLevel)} + 3px)` }}>
+                          {day.present}
                         </span>
-                      )}
-                    </span>
-                  </li>
-                )
-              })}
-            </ul>
+                      </div>
+                    )
+                  })}
+                </div>
+                <div className="mt-1 flex gap-1 sm:gap-2">
+                  {matches.days.map((day) => (
+                    <span key={day.date} className="flex-1 text-center text-[9px] text-muted-foreground sm:text-[10px]">{formatReportDayMonth(day.date)}</span>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+
+        <div className="rounded-2xl border border-border/70 bg-muted/30 p-3 sm:p-4">
+          <h3 className="text-sm font-extrabold text-foreground">Équité des convocations · suivi IRE</h3>
+          <p className="mt-1 text-xs text-muted-foreground">
+            IRE = taux de convocation ÷ taux de présence aux entraînements. Entre 0,90 et 1,10, l’équilibre est respecté.
+          </p>
+          <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {ireLevels.map(({ key, label, count, color }) => (
+              <div key={key} className="rounded-xl border border-border/70 bg-card p-2.5">
+                <dt className="flex items-center gap-1.5 text-[10px] font-semibold leading-tight text-muted-foreground">
+                  <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${color}`} />
+                  {label}
+                </dt>
+                <dd className="mt-1 font-mono text-lg font-black tabular-nums text-foreground">{plural(count, 'joueur')}</dd>
+              </div>
+            ))}
+            <div className="rounded-xl border border-border/70 bg-card p-2.5">
+              <dt className="text-[10px] font-semibold leading-tight text-muted-foreground">IRE moyen du groupe</dt>
+              <dd className="mt-1 font-mono text-lg font-black tabular-nums text-foreground">{formatReportIre(ire.average)}</dd>
+            </div>
+          </dl>
+          {ireMeasured > 0 && (
+            <div aria-hidden="true" className="mt-3 flex h-3 gap-0.5 overflow-hidden rounded-full bg-muted">
+              {ireLevels.map(({ key, count, color }) => count > 0 && (
+                <span key={key} className={color} style={{ width: `${(count / ireMeasured) * 100}%` }} />
+              ))}
+            </div>
+          )}
+          {ire.none > 0 && (
+            <p className="mt-2 text-[11px] text-muted-foreground">{plural(ire.none, 'joueur')} sans IRE (pas encore assez de données).</p>
           )}
         </div>
 
@@ -300,7 +342,7 @@ export function MidSeasonReport({
 
         <p className="text-[11px] leading-relaxed text-muted-foreground">
           Entraînements : présents ÷ (présents + absences justifiées + injustifiées). Les blessés, les exemptés et les séances annulées ne sont pas comptés.
-          Matchs : présents et absents comptés sur tout l’effectif ; joueurs nécessaires : 11 par équipe en championnat, 12 en amical. Effectif : {plural(report.rosterSize, 'joueur')}.
+          Matchs : un joueur « Convoqué » compte comme présent, un « Convoqué absent » comme absent ; pas d’effectif fixe en tournoi. Effectif : {plural(report.rosterSize, 'joueur')}.
         </p>
       </div>
     </section>

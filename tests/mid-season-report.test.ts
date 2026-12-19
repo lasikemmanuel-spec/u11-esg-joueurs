@@ -8,7 +8,9 @@ import {
   describeMatchDayCoverage,
   describeMatchDayNeed,
   formatReportDate,
+  formatReportDayMonth,
   formatReportDecimal,
+  formatReportIre,
   formatReportPercent,
   getMidSeasonMonths,
   toSeasonIsoDate,
@@ -188,6 +190,7 @@ describe('buildMidSeasonReport · matchs', () => {
       { date: '2026-10-17', teams: ['E1', 'E2'], competitions: ['Tournoi'], present: 14, absent: 13, needed: null, neededPerTeam: [], missing: null },
     ])
     expect(report.matches).toMatchObject({ daysWithNeed: 2, completeDays: 1 })
+    expect(report.matches.bestDay?.date).toBe('2026-10-10')
     expect(report.matches.days.map(describeMatchDayNeed)).toEqual([
       'Besoin : 22 joueurs (2 équipes × 11)',
       'Besoin : 23 joueurs (12 + 11)',
@@ -249,12 +252,35 @@ describe('buildMidSeasonReport · cohésion', () => {
   })
 })
 
+describe('buildMidSeasonReport · IRE', () => {
+  const stats = (number: number, ire: number | null, matchesCalled: number | null = 5) => ({
+    number, name: '', trainingRate: null, matchesCalled, callUpRate: null, starts: null, subs: null,
+    minutes: null, goals: null, assists: null, ire,
+  })
+
+  it('groups players by convocation balance and averages the measured IRE', () => {
+    const report = buildMidSeasonReport({
+      ...emptyInput,
+      playerStats: [stats(1, 1), stats(2, 0.9), stats(3, 1.1), stats(4, 0.75), stats(5, 1.3), stats(6, null), stats(7, 1.2, 0)],
+    })
+
+    expect(report.ire).toEqual({ fair: 3, under: 1, over: 1, none: 2, average: 1.01 })
+  })
+
+  it('has no average without measured players', () => {
+    expect(buildMidSeasonReport(emptyInput).ire).toEqual({ fair: 0, under: 0, over: 0, none: 0, average: null })
+  })
+})
+
 describe('formats du bilan', () => {
   it('writes French numbers and dates', () => {
     expect(formatReportPercent(71)).toBe('71 %')
     expect(formatReportPercent(null)).toBe('—')
     expect(formatReportDecimal(2.3)).toBe('2,3')
     expect(formatReportDecimal(12)).toBe('12')
+    expect(formatReportIre(1.054)).toBe('1,05')
+    expect(formatReportIre(null)).toBe('—')
+    expect(formatReportDayMonth('2026-09-05')).toBe('5/09')
     expect(formatReportDate('2026-10-24')).toBe('24 octobre 2026')
     expect(formatReportDate('2026-10-24', true)).toBe('samedi 24 octobre 2026')
   })

@@ -666,6 +666,7 @@ export function DashboardTabs({
                 cohesionDays={cohesionDays}
                 cohesionEvents={cohesionEvents}
                 matchTypes={matchResults.matchTypes}
+                playerStats={players}
               />
             )}
           </div>

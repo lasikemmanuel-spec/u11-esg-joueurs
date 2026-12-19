@@ -64,6 +64,7 @@ type MatchHistoryRow = {
   date: string
   key: string
   kind: 'match' | 'cohesion' | 'combined-tournament'
+  title?: string
   values: { equipe1: number; equipe2: number; presents: number }
   formats: {
     E1: ReturnType<typeof getMatchFormat>
@@ -131,6 +132,7 @@ export function MatchCallupBreakdown({
       date: day.date,
       key: `cohesion-${day.date}-${index}`,
       kind: 'cohesion',
+      title: day.title,
       values: { equipe1: 0, equipe2: 0, presents: day.presentCount },
       formats: { E1: null, E2: null },
     })
@@ -362,13 +364,13 @@ export function MatchCallupBreakdown({
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {rows.map(({ date, key, kind, values, formats }, index) => (
+                {rows.map(({ date, key, kind, title, values, formats }, index) => (
                   <tr key={key} className={`${index % 2 === 0 ? 'bg-card' : 'bg-secondary/25'} transition-colors hover:bg-accent/10`}>
                     <th scope="row" className="px-1.5 py-2 text-left sm:px-3">
                       <time className="block whitespace-nowrap font-mono text-[10px] font-bold text-primary sm:text-xs">{date}</time>
                       {kind !== 'match' && (
                         <span className="mt-0.5 block text-[8px] font-semibold uppercase leading-tight text-muted-foreground sm:text-[10px]">
-                          {kind === 'cohesion' ? 'Journée cohésion' : 'Tournoi · E1 + E2'}
+                          {kind === 'cohesion' ? title || 'Journée cohésion' : 'Tournoi · E1 + E2'}
                         </span>
                       )}
                     </th>

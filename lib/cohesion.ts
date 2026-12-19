@@ -4,6 +4,8 @@ const TAB = '🎗️ Journée Cohesion'
 
 export type CohesionDay = {
   date: string
+  /** Titre saisi au-dessus de la date dans le Sheet (« Laser game », « Goûter de Noël »…). */
+  title?: string
   presentCount: number
 }
 
@@ -33,7 +35,8 @@ export async function getCohesionDays(): Promise<CohesionDay[]> {
         if (status.includes('présent') || status.includes('present')) presentCount += 1
       }
 
-      days.push({ date, presentCount })
+      const title = rows[rowIndex - 1]?.[column]?.trim()
+      days.push({ date, ...(title ? { title } : {}), presentCount })
     }
   }
 

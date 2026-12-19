@@ -231,9 +231,9 @@ describe('buildMidSeasonReport · cohésion', () => {
       ...emptyInput,
       cohesionDays: [
         { date: '24/10/2026', presentCount: 3 },
-        { date: '14/11/2026', presentCount: 4 },
+        { date: '14/11/2026', title: 'Laser game', presentCount: 4 },
         { date: '05/12/2026', presentCount: 0 },
-        { date: '20/12/2026', presentCount: 0 },
+        { date: '20/12/2026', presentCount: 5 },
       ],
       cohesionEvents: [
         cohesionEvent({}),
@@ -244,9 +244,9 @@ describe('buildMidSeasonReport · cohésion', () => {
     })
 
     expect(report.cohesion.moments).toEqual([
-      { date: '2026-10-24', title: 'Sortie bowling', location: 'Bowling de Lesquin', presentCount: 3, rate: 75, upcoming: false },
-      { date: '2026-11-14', title: 'Journée de cohésion', location: '', presentCount: 4, rate: 100, upcoming: false },
-      { date: '2026-12-20', title: 'Goûter de Noël', location: 'Club-house', presentCount: null, rate: null, upcoming: true },
+      { date: '2026-10-24', title: 'Sortie bowling', location: 'Bowling de Lesquin', presentCount: 3, registeredCount: null, rate: 75, upcoming: false },
+      { date: '2026-11-14', title: 'Laser game', location: '', presentCount: 4, registeredCount: null, rate: 100, upcoming: false },
+      { date: '2026-12-20', title: 'Goûter de Noël', location: 'Club-house', presentCount: null, registeredCount: 5, rate: null, upcoming: true },
     ])
     expect(report.cohesion).toMatchObject({ held: 2, totalParticipations: 7, averagePresent: 3.5, averageRate: 88 })
   })

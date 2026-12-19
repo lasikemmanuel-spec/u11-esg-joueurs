@@ -324,7 +324,14 @@ export function MidSeasonReport({
                   </span>
                   <span className="shrink-0 text-right">
                     {moment.upcoming ? (
-                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900 dark:bg-amber-300/20 dark:text-amber-200">À venir</span>
+                      <>
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900 dark:bg-amber-300/20 dark:text-amber-200">À venir</span>
+                        {moment.registeredCount !== null && (
+                          <span className="mt-1 block text-[11px] text-muted-foreground">
+                            <span className="font-mono font-black tabular-nums text-foreground">{moment.registeredCount}</span> inscrits
+                          </span>
+                        )}
+                      </>
                     ) : moment.presentCount === null ? (
                       <span className="text-[11px] text-muted-foreground">Présences non saisies</span>
                     ) : (

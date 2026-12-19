@@ -60,7 +60,7 @@ export default async function Page() {
     console.error('Impossible de vérifier la session éducateur:', error)
   }
   // Les onglets lus ensemble partent en un seul appel Google Sheets (values:batchGet).
-  const [rosterResult, statsResult, convocationsResult, matchResultsResult, cohesionResult, trainingAttendanceResult, tournamentEventsResult] = await withSheetReadBatching(() => Promise.all([
+  const [rosterResult, statsResult, convocationsResult, matchResultsResult, cohesionResult, trainingAttendanceResult, planningEventsResult] = await withSheetReadBatching(() => Promise.all([
     educator ? getRoster().then((data) => ({ data, error: false })).catch((error) => {
       console.error('Impossible de charger l’effectif:', error)
       return { data: fallbackRoster, error: true }
@@ -86,14 +86,16 @@ export default async function Page() {
       return { data: fallbackTrainingAttendance, error: true }
     }) : { data: fallbackTrainingAttendance, error: false },
     educator ? getTeamPlanningEvents({ cacheForSeconds: 30 }).then((events) => ({
-      data: events.filter((event) => event.type === 'tournament'),
+      data: events.filter((event) => event.type === 'tournament' || event.type === 'cohesion'),
       error: false,
     })).catch((error) => {
-      console.error('Impossible de charger les tournois planifiés:', error)
+      console.error('Impossible de charger les tournois et journées de cohésion planifiés:', error)
       return { data: [] as PlanningEvent[], error: true }
     }) : { data: [] as PlanningEvent[], error: false },
   ]))
   const roster = rosterResult.data
+  const tournamentEvents = planningEventsResult.data.filter((event) => event.type === 'tournament')
+  const cohesionEvents = planningEventsResult.data.filter((event) => event.type === 'cohesion')
   const trainingAttendance = trainingAttendanceResult.data
   const hasTrainingCancellation = trainingAttendance.some((session) => session.cancellation)
   const stats = hasTrainingCancellation
@@ -177,10 +179,11 @@ export default async function Page() {
         convocationDates={convocations.matchDates}
         presentCounts={convocations.presentCounts}
         matchResults={matchResults}
-        tournamentEvents={tournamentEventsResult.data}
+        tournamentEvents={tournamentEvents}
         trainingAttendance={trainingAttendance}
         trainingAttendanceError={trainingAttendanceResult.error}
         cohesionDays={cohesionResult.data}
+        cohesionEvents={cohesionEvents}
         matchDataErrors={matchDataErrors}
         dataLoadErrors={dataLoadErrors}
         updatedAt={updatedAt}

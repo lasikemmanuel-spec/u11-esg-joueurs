@@ -21,7 +21,7 @@ import type { ActiveTournamentLiveMatch, TournamentLiveTarget } from '@/lib/tour
 import { getLegacyPendingOfflineCount, getTotalPendingOfflineCount, setOfflineStorageAccount } from '@/lib/offline-storage'
 
 type TabKey = 'roster' | 'educator' | 'stats' | 'matches' | 'planning' | 'whatsapp' | 'tournaments'
-type StatsSection = 'players' | 'dynamics' | 'matches'
+type StatsSection = 'players' | 'dynamics' | 'matches' | 'midSeason'
 type MatchFocus = {
   date: string
   team: 'E1' | 'E2'
@@ -45,6 +45,9 @@ const MatchCallupBreakdown = dynamic(() => import('@/components/match-callup-bre
 })
 const TeamFormDynamics = dynamic(() => import('@/components/team-form-dynamics').then((module) => module.TeamFormDynamics), {
   loading: () => <p role="status" className="p-4 text-sm text-muted-foreground">Chargement de la dynamique d’équipe…</p>,
+})
+const MidSeasonReport = dynamic(() => import('@/components/mid-season-report').then((module) => module.MidSeasonReport), {
+  loading: () => <p role="status" className="p-4 text-sm text-muted-foreground">Chargement du focus mi-saison…</p>,
 })
 const PlayerStats = dynamic(() => import('@/components/player-stats').then((module) => module.PlayerStats), {
   loading: () => <p role="status" className="p-4 text-sm text-muted-foreground">Chargement des statistiques joueurs…</p>,
@@ -146,6 +149,7 @@ export function DashboardTabs({
   trainingAttendance,
   trainingAttendanceError,
   cohesionDays,
+  cohesionEvents,
   matchDataErrors,
   dataLoadErrors,
   updatedAt,
@@ -164,6 +168,7 @@ export function DashboardTabs({
   trainingAttendance: TrainingAttendanceSession[]
   trainingAttendanceError: boolean
   cohesionDays: CohesionDay[]
+  cohesionEvents: PlanningEvent[]
   matchDataErrors: string[]
   dataLoadErrors: string[]
   updatedAt: string | null
@@ -603,11 +608,12 @@ export function DashboardTabs({
         )}
         {activeTab === 'stats' && (
           <div className="flex flex-col gap-4">
-            <nav aria-label="Statistiques" className="flex gap-2 rounded-xl border border-accent/50 bg-muted/50 p-1.5">
+            <nav aria-label="Statistiques" className="grid grid-cols-2 gap-2 sm:flex rounded-xl border border-accent/50 bg-muted/50 p-1.5">
               {([
                 { key: 'players' as const, label: 'Joueurs' },
                 { key: 'dynamics' as const, label: 'Forme & Équipes' },
                 { key: 'matches' as const, label: 'Événements & Convocations' },
+                { key: 'midSeason' as const, label: 'Focus mi-saison' },
               ]).map(({ key, label }) => (
                 <button
                   key={key}
@@ -654,6 +660,17 @@ export function DashboardTabs({
                 cohesionDays={cohesionDays}
                 invitedCount={rosterPlayers.length}
                 dataErrors={matchDataErrors}
+              />
+            )}
+            {statsSection === 'midSeason' && (
+              <MidSeasonReport
+                rosterPlayers={rosterPlayers}
+                trainingAttendance={trainingAttendance}
+                convocations={convocations}
+                presentCounts={presentCounts}
+                cohesionDays={cohesionDays}
+                cohesionEvents={cohesionEvents}
+                matchTypes={matchResults.matchTypes}
               />
             )}
           </div>

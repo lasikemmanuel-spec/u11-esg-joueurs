@@ -1,10 +1,8 @@
 import {
-  describeMatchDayCoverage,
-  describeMatchDayNeed,
-  describeMatchDayTeams,
   formatReportDate,
-  formatReportShortDate,
+  formatReportDayMonth,
   formatReportDecimal,
+  formatReportIre,
   formatReportPercent,
   type MidSeasonReport,
 } from '@/lib/mid-season-report'
@@ -17,7 +15,7 @@ const GOLD: Rgb = [212, 175, 55]
 const GOLD_LIGHT: Rgb = [244, 206, 72]
 const WHITE: Rgb = [255, 255, 255]
 const MUTED: Rgb = [203, 213, 225]
-const MATCH_DAYS_PER_PAGE = 12
+const PAGE_COUNT = 6
 
 const capitalize = (value: string) => value.charAt(0).toLocaleUpperCase('fr-FR') + value.slice(1)
 
@@ -41,12 +39,6 @@ export async function exportMidSeasonReportPdf(report: MidSeasonReport) {
   const { jsPDF } = await import('jspdf')
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
   const logo = await loadLogo()
-  const matchPages: MidSeasonReport['matches']['days'][] = []
-  for (let index = 0; index < report.matches.days.length; index += MATCH_DAYS_PER_PAGE) {
-    matchPages.push(report.matches.days.slice(index, index + MATCH_DAYS_PER_PAGE))
-  }
-  if (matchPages.length === 0) matchPages.push([])
-  const pageCount = 4 + matchPages.length
   const period = `De septembre à décembre 2026 · données au ${formatReportDate(report.dataUntil)}`
 
   const text = (value: string | string[], x: number, y: number, size: number, color: Rgb = WHITE, options: { bold?: boolean; align?: 'left' | 'center' | 'right' } = {}) => {
@@ -71,7 +63,7 @@ export async function exportMidSeasonReportPdf(report: MidSeasonReport) {
     text('Toujours ensemble, allez l’ESG', 52, 153, 9, BLUE, { align: 'center' })
     text(title, 118, 22, 20)
     text(subtitle, 118, 29, 11, GOLD_LIGHT)
-    text(`ES GENECH · U11 · Focus mi-saison · ${pageNumber}/${pageCount}`, 286, 202, 8, GOLD_LIGHT, { align: 'right' })
+    text(`ES GENECH · U11 · Focus mi-saison · ${pageNumber}/${PAGE_COUNT}`, 286, 202, 8, GOLD_LIGHT, { align: 'right' })
   }
 
   const sectionTitle = (title: string, y: number) => {
@@ -166,53 +158,92 @@ export async function exportMidSeasonReportPdf(report: MidSeasonReport) {
   })), 48)
   note('Calcul : présents ÷ (présents + absences justifiées + absences injustifiées). Les blessés, les exemptés et les séances annulées ne sont pas comptés.', 186)
 
-  // Pages matchs — une ligne par journée : présents et absents sur l’effectif, repère du besoin
-  matchPages.forEach((days, pageIndex) => {
-    addPage(pageIndex === 0 ? 'Matchs' : 'Matchs (suite)', `Présents et absents sur ${report.rosterSize} joueurs · 11 par équipe en championnat, 12 en amical`, 4 + pageIndex)
-    sectionTitle('Journée par journée', 38)
-    if (days.length === 0) {
-      text('Aucune journée de match enregistrée sur la période.', 118, 52, 10, WHITE, { bold: false })
-      return
-    }
+  // Page 4 — matchs : trois chiffres et une colonne par journée
+  addPage('Matchs', `Présents sur ${report.rosterSize} joueurs, journée par journée`, 4)
+  const { bestDay } = matches
+  card(118, 40, 52, 30, 'Présents en moyenne', `${formatReportDecimal(matches.averagePresent)} / ${report.rosterSize}`, `sur ${matches.matchDays} journées`)
+  card(176, 40, 52, 30, 'Effectif complet', matches.daysWithNeed > 0 ? `${matches.completeDays} / ${matches.daysWithNeed}` : '—', 'journées de championnat ou d’amical')
+  card(234, 40, 52, 30, 'Plus forte mobilisation', bestDay ? `${bestDay.present}` : '—', bestDay ? `le ${formatReportDate(bestDay.date)}` : '')
+  if (matches.days.length === 0) {
+    text('Aucune journée de match enregistrée sur la période.', 118, 92, 10, WHITE, { bold: false })
+  } else {
     // Légende
     doc.setFillColor(...GOLD_LIGHT)
-    doc.rect(146, 44.5, 4, 3, 'F')
-    text('Présents', 151, 47, 7.5, WHITE, { bold: false })
-    doc.setFillColor(...BLUE_SOFT)
-    doc.rect(170, 44.5, 4, 3, 'F')
-    text('Absents', 175, 47, 7.5, WHITE, { bold: false })
+    doc.rect(118, 80, 4, 3, 'F')
+    text('Présents', 124, 82.6, 7.5, WHITE, { bold: false })
     doc.setFillColor(...WHITE)
-    doc.rect(195, 43.5, 0.8, 5, 'F')
-    text('Joueurs nécessaires', 198, 47, 7.5, WHITE, { bold: false })
+    doc.rect(142, 81.1, 6, 0.9, 'F')
+    text('Joueurs nécessaires (11 par équipe en championnat, 12 en amical)', 150, 82.6, 7.5, WHITE, { bold: false })
 
-    const barLeft = 146
-    const barWidth = 110
+    const chart = { left: 122, right: 284, top: 94, bottom: 168 }
     const roster = Math.max(1, report.rosterSize)
-    days.forEach((day, index) => {
-      const y = 54 + index * 11
-      text(formatReportShortDate(day.date), 118, y + 4, 9)
-      const presentWidth = (day.present / roster) * barWidth
-      doc.setFillColor(...BLUE_SOFT)
-      doc.roundedRect(barLeft, y, barWidth, 4.5, 1.2, 1.2, 'F')
-      if (presentWidth > 0) {
+    const y = (value: number) => chart.bottom - (Math.min(value, roster) / roster) * (chart.bottom - chart.top)
+    doc.setDrawColor(...BLUE_SOFT)
+    doc.setLineWidth(0.3)
+    doc.line(chart.left, chart.top, chart.right, chart.top)
+    text(`${report.rosterSize} joueurs`, chart.right, chart.top - 1.5, 6.5, MUTED, { bold: false, align: 'right' })
+    doc.setDrawColor(...MUTED)
+    doc.line(chart.left, chart.bottom, chart.right, chart.bottom)
+
+    const slot = (chart.right - chart.left) / matches.days.length
+    const barWidth = Math.min(8, slot * 0.6)
+    matches.days.forEach((day, index) => {
+      const center = chart.left + slot * (index + 0.5)
+      const top = y(day.present)
+      if (day.present > 0) {
         doc.setFillColor(...GOLD_LIGHT)
-        doc.roundedRect(barLeft, y, Math.max(2.4, presentWidth), 4.5, 1.2, 1.2, 'F')
+        doc.roundedRect(center - barWidth / 2, top, barWidth, chart.bottom - top, 1, 1, 'F')
+        doc.rect(center - barWidth / 2, chart.bottom - 1, barWidth, 1, 'F')
       }
       if (day.needed !== null) {
         doc.setFillColor(...WHITE)
-        doc.rect(barLeft + Math.min(1, day.needed / roster) * barWidth - 0.4, y - 1.2, 0.8, 6.9, 'F')
+        doc.rect(center - barWidth / 2 - 1.2, y(day.needed) - 0.45, barWidth + 2.4, 0.9, 'F')
       }
-      text(`${day.present} / ${report.rosterSize}`, 286, y + 3.8, 10, WHITE, { align: 'right' })
-      const detail = [describeMatchDayTeams(day), `${day.present} présents · ${day.absent} absents`, describeMatchDayNeed(day), describeMatchDayCoverage(day)].filter(Boolean).join(' · ')
-      text(detail, barLeft, y + 8.5, 6.5, day.missing ? GOLD_LIGHT : MUTED, { bold: false })
+      const labelY = Math.min(top, day.needed === null ? top : y(day.needed)) - 2
+      text(`${day.present}`, center, labelY, 8, WHITE, { align: 'center' })
+      text(formatReportDayMonth(day.date), center, chart.bottom + 5, 6.5, MUTED, { bold: false, align: 'center' })
     })
-    if (pageIndex === matchPages.length - 1 && matches.daysWithNeed > 0) {
-      note(`Effectif complet ${matches.completeDays} fois sur ${matches.daysWithNeed} journées de championnat ou d’amical. Les absents sont comptés sur tout l’effectif.`, 192)
-    }
-  })
+  }
+  note('Un joueur « Convoqué » compte comme présent, un « Convoqué absent » comme absent. Pas d’effectif fixe en tournoi.', 186)
 
-  // Page 5 — cohésion
-  addPage('Moments de cohésion', 'Ce que le groupe a partagé en dehors du terrain', pageCount)
+  // Page 5 — équité des convocations (IRE)
+  addPage('Équité des convocations', `Suivi IRE · état au ${formatReportDate(report.dataUntil)}`, 5)
+  sectionTitle('Où en est le groupe', 38)
+  const { ire } = report
+  card(118, 46, 52, 34, 'Équilibrés (0,90 à 1,10)', `${ire.fair}`, 'joueurs')
+  card(176, 46, 52, 34, 'Moins convoqués (< 0,90)', `${ire.under}`, 'joueurs')
+  card(234, 46, 52, 34, 'Plus convoqués (> 1,10)', `${ire.over}`, 'joueurs')
+  const measured = ire.fair + ire.under + ire.over
+  if (measured > 0) {
+    const segments: { label: string; value: number; color: Rgb }[] = [
+      { label: 'Équilibrés', value: ire.fair, color: GOLD_LIGHT },
+      { label: 'Moins convoqués', value: ire.under, color: MUTED },
+      { label: 'Plus convoqués', value: ire.over, color: [120, 146, 214] },
+    ]
+    segments.forEach((segment, index) => {
+      doc.setFillColor(...segment.color)
+      doc.rect(118 + index * 40, 99.5, 3, 3, 'F')
+      text(segment.label, 123 + index * 40, 102, 7.5, WHITE, { bold: false })
+    })
+    let x = 118
+    for (const segment of segments) {
+      if (segment.value === 0) continue
+      const width = (segment.value / measured) * 168
+      doc.setFillColor(...segment.color)
+      doc.rect(x, 90, Math.max(0, width - 0.6), 6, 'F')
+      x += width
+    }
+    text(`${Math.round((ire.fair / measured) * 100)} % des joueurs convoqués sont à l’équilibre`, 118, 112, 11)
+  }
+  card(118, 122, 80, 32, 'IRE moyen du groupe', formatReportIre(ire.average), 'l’équilibre parfait est 1,00')
+  note([
+    'IRE = taux de convocation ÷ taux de présence aux entraînements.',
+    'Plus un enfant vient à l’entraînement, plus il est convoqué : entre 0,90 et 1,10, l’équilibre est respecté.',
+    ire.none > 0 ? `${ire.none} joueur${ire.none > 1 ? 's' : ''} sans IRE (pas encore assez de données).` : '',
+  ].filter(Boolean).join(' '), 170)
+
+  // Page 6 — cohésion
+  addPage('Moments de cohésion', 'Ce que le groupe a partagé en dehors du terrain', 6)
   sectionTitle('Les moments partagés', 38)
   if (cohesion.moments.length === 0) {
     text('Aucun moment de cohésion enregistré sur la période.', 118, 52, 10, WHITE, { bold: false })

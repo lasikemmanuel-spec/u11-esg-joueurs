@@ -3,6 +3,7 @@ import type { Convocation, MatchStatus } from '@/lib/convocations'
 import { isAttendedMatchStatus } from '@/lib/match-attendance'
 import { MATCH_SEASON_END, MATCH_SEASON_START } from '@/lib/match-season'
 import type { PublicPlayer } from '@/lib/players'
+import { ireStatus, type PlayerStats } from '@/lib/stats-shared'
 import type { PlanningEvent } from '@/lib/team-planning-shared'
 import { isCountedTrainingStatus } from '@/lib/training-attendance-metrics'
 import type { TrainingAttendanceSession } from '@/lib/training-attendance-shared'
@@ -81,8 +82,17 @@ export type MidSeasonReport = {
     averageAbsent: number | null
     daysWithNeed: number
     completeDays: number
+    bestDay: MidSeasonMatchDay | null
     playersWhoPlayed: number
     days: MidSeasonMatchDay[]
+  }
+  /** Équité des convocations : IRE = taux de convocation ÷ taux de présence aux entraînements. */
+  ire: {
+    fair: number
+    under: number
+    over: number
+    none: number
+    average: number | null
   }
   cohesion: {
     moments: MidSeasonCohesionMoment[]
@@ -233,6 +243,21 @@ function buildTraining(
   }
 }
 
+function buildIre(playerStats: PlayerStats[]): MidSeasonReport['ire'] {
+  const counts = { fair: 0, under: 0, over: 0, none: 0 }
+  let total = 0
+  let measured = 0
+  for (const player of playerStats) {
+    const status = ireStatus(player)
+    counts[status] += 1
+    if (status !== 'none' && player.ire !== null) {
+      total += player.ire
+      measured += 1
+    }
+  }
+  return { ...counts, average: measured > 0 ? Math.round((total / measured) * 100) / 100 : null }
+}
+
 export function getMidSeasonCompetition(type: string): MidSeasonCompetition | null {
   const normalized = type.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('fr-FR')
   if (/tournoi|plateau|festival/.test(normalized)) return 'Tournoi'
@@ -317,6 +342,7 @@ function buildMatches(
     averageAbsent: average(totalAbsent, days.length),
     daysWithNeed: daysWithNeed.length,
     completeDays: daysWithNeed.filter((day) => day.missing === 0).length,
+    bestDay: days.reduce<MidSeasonMatchDay | null>((best, day) => (best === null || day.present > best.present ? day : best), null),
     playersWhoPlayed: playersWhoPlayed.size,
     days,
   }
@@ -404,6 +430,15 @@ export function formatReportDate(isoDate: string, withWeekday = false) {
   })
 }
 
+export function formatReportIre(value: number | null) {
+  return value === null ? '—' : value.toFixed(2).replace('.', ',')
+}
+
+/** « 12/12 » : date courte pour les axes de graphique. */
+export function formatReportDayMonth(isoDate: string) {
+  return `${Number(isoDate.slice(8, 10))}/${isoDate.slice(5, 7)}`
+}
+
 export function formatReportShortDate(isoDate: string) {
   const label = new Date(`${isoDate}T12:00:00Z`).toLocaleDateString('fr-FR', {
     weekday: 'short',
@@ -439,6 +474,7 @@ export function buildMidSeasonReport({
   convocations,
   cohesionDays,
   cohesionEvents,
+  playerStats = [],
   matchTypes = { E1: [], E2: [] },
   today,
   startDate = MID_SEASON_START,
@@ -449,6 +485,7 @@ export function buildMidSeasonReport({
   convocations: Convocation[]
   cohesionDays: CohesionDay[]
   cohesionEvents: PlanningEvent[]
+  playerStats?: PlayerStats[]
   matchTypes?: MidSeasonMatchTypes
   today: string
   startDate?: string
@@ -467,6 +504,7 @@ export function buildMidSeasonReport({
     months,
     training: buildTraining(trainingAttendance, rosterPlayers.map((player) => player.number), months, isInPeriod),
     matches: buildMatches(convocations, matchTypes, rosterSize, isInPeriod),
+    ire: buildIre(playerStats),
     cohesion: buildCohesion(cohesionDays, cohesionEvents, rosterSize, startDate, endDate, today),
   }
 }

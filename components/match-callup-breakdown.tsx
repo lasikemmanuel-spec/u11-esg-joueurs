@@ -3,8 +3,8 @@ import type { MatchResult, TeamMatchResults } from '@/lib/match-results'
 import type { CohesionDay } from '@/lib/cohesion'
 import { isForfeitMatchResultLabel } from '@/lib/match-result-options'
 import { ClubCrest } from '@/components/club-crest'
+import { isAttendedMatchStatus } from '@/lib/match-attendance'
 
-const PRESENT_STATUSES = new Set(['present'])
 
 function sortKey(date: string) {
   const dayFirst = date.match(/^(\d{1,2})[/. -](\d{1,2})[/. -](\d{4})$/)
@@ -73,14 +73,12 @@ type MatchHistoryRow = {
 
 export function MatchCallupBreakdown({
   convocations,
-  presentCounts,
   matchResults,
   cohesionDays,
   invitedCount,
   dataErrors,
 }: {
   convocations: Convocation[]
-  presentCounts: Record<string, number>
   matchResults: TeamMatchResults
   cohesionDays: CohesionDay[]
   invitedCount: number
@@ -96,15 +94,10 @@ export function MatchCallupBreakdown({
 
       if (match.team === 'E1' || match.team === 'E1+E2') current.equipe1 += 1
       if (match.team === 'E2' || match.team === 'E1+E2') current.equipe2 += 1
-      if (PRESENT_STATUSES.has(match.status)) current.presents += 1
+      if (isAttendedMatchStatus(match.status)) current.presents += 1
 
       byDate.set(match.date, current)
     }
-  }
-
-  for (const [date, count] of Object.entries(presentCounts)) {
-    const current = byDate.get(date)
-    if (current) current.presents = count
   }
 
   const typeByTeamAndDate = {

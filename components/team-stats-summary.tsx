@@ -6,6 +6,7 @@ import { ireStatus, type StatsData } from '@/lib/stats-shared'
 import { countMatchesByCompetitionAndVenue, countPlayersWhoPlayedByTeam, getPlayerNumbersWhoPlayedBothTeams, getPlayerNumbersWhoPlayedByTeam } from '@/lib/team-dynamics'
 import type { TeamMatchResults } from '@/lib/match-results'
 import type { Convocation } from '@/lib/convocations'
+import { isAttendedMatchStatus } from '@/lib/match-attendance'
 import type { PublicPlayer } from '@/lib/players'
 import type { TrainingAttendanceSession } from '@/lib/training-attendance-shared'
 import { getPlayersWithRepeatedTrainingAbsences, isCountedTrainingStatus } from '@/lib/training-attendance-metrics'
@@ -18,7 +19,6 @@ export async function exportTeamStatsPdf(
   matchResults: TeamMatchResults,
   trainingAttendance: TrainingAttendanceSession[],
   convocations: Convocation[],
-  presentCounts: Record<string, number>,
 ) {
   const { jsPDF } = await import('jspdf')
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
@@ -57,14 +57,9 @@ export async function exportTeamStatsPdf(
       const counts = saturdayMatches.get(key) ?? { e1: 0, e2: 0, present: 0 }
       if (match.team === 'E1' || match.team === 'E1+E2') counts.e1 += 1
       if (match.team === 'E2' || match.team === 'E1+E2') counts.e2 += 1
-      if (match.status === 'present') counts.present += 1
+      if (isAttendedMatchStatus(match.status)) counts.present += 1
       saturdayMatches.set(key, counts)
     }
-  }
-  for (const [date, count] of Object.entries(presentCounts)) {
-    const key = dateToKey(date)
-    const match = key ? saturdayMatches.get(key) : undefined
-    if (match) match.present = count
   }
   const saturdayMatchRows = [...saturdayMatches.entries()].sort(([a], [b]) => a.localeCompare(b))
   const matchCounts = countMatchesByCompetitionAndVenue([...matchResults.E1, ...matchResults.E2])
@@ -412,12 +407,11 @@ export async function exportTeamStatsPdf(
   doc.save('bilan-statistiques-es-genech-u11.pdf')
 }
 
-export function TeamStatsSummary({ stats, matchResults, trainingAttendance, convocations, presentCounts, rosterPlayers, onOpenPlayer }: {
+export function TeamStatsSummary({ stats, matchResults, trainingAttendance, convocations, rosterPlayers, onOpenPlayer }: {
   stats: StatsData
   matchResults: TeamMatchResults
   trainingAttendance: TrainingAttendanceSession[]
   convocations: Convocation[]
-  presentCounts: Record<string, number>
   rosterPlayers: PublicPlayer[]
   onOpenPlayer: (playerNumber: number) => void
 }) {
@@ -530,7 +524,7 @@ export function TeamStatsSummary({ stats, matchResults, trainingAttendance, conv
         </div>
         <button
           type="button"
-          onClick={() => void exportTeamStatsPdf(stats, matchResults, trainingAttendance, convocations, presentCounts)}
+          onClick={() => void exportTeamStatsPdf(stats, matchResults, trainingAttendance, convocations)}
           className="mt-3 inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-amber-300/50 bg-amber-300 px-3 text-xs font-black text-[#172554] shadow-md transition hover:bg-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
         >
           <Download aria-hidden="true" className="size-4" />

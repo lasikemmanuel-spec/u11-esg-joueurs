@@ -1,5 +1,6 @@
 import type { CohesionDay } from '@/lib/cohesion'
 import type { Convocation, MatchStatus } from '@/lib/convocations'
+import { isAttendedMatchStatus } from '@/lib/match-attendance'
 import { MATCH_SEASON_END, MATCH_SEASON_START } from '@/lib/match-season'
 import type { PublicPlayer } from '@/lib/players'
 import type { PlanningEvent } from '@/lib/team-planning-shared'
@@ -12,9 +13,6 @@ export const MID_SEASON_START = MATCH_SEASON_START
 export const MID_SEASON_END = '2026-12-31'
 
 const CALLED_MATCH_STATUSES = new Set<MatchStatus>(['called', 'present', 'calledAbsent'])
-// Dans la feuille, un joueur resté « Convoqué » après le match était là :
-// seuls les « Convoqué absent » sont marqués à part.
-const ATTENDED_MATCH_STATUSES = new Set<MatchStatus>(['called', 'present'])
 /** Joueurs convoqués par équipe : 11 en championnat, 12 en amical. */
 export const PLAYERS_PER_TEAM: Record<Exclude<MidSeasonCompetition, 'Tournoi'>, number> = {
   Championnat: 11,
@@ -262,7 +260,7 @@ function buildMatches(
         if (match.team === 'E1' || match.team === 'E1+E2') day.teams.add('E1')
         if (match.team === 'E2' || match.team === 'E1+E2') day.teams.add('E2')
       }
-      if (ATTENDED_MATCH_STATUSES.has(match.status)) {
+      if (isAttendedMatchStatus(match.status)) {
         day.present += 1
         playersWhoPlayed.add(player.number)
       }
@@ -296,7 +294,6 @@ function buildMatches(
     const needed = teams.length > 0 && neededPerTeam.every((value) => value !== null)
       ? neededPerTeam.reduce<number>((sum, value) => sum + (value ?? 0), 0)
       : null
-    // La ligne « Nb présents » de la feuille n’est pas utilisée : elle compte aussi les « Convoqué absent ».
     const present = Math.min(rosterSize, day.present)
     days.push({
       date,

@@ -34,7 +34,6 @@ const fallbackConvocations: ConvocationsData = {
   players: [],
   matchesPlayed: 0,
   matchDates: [],
-  presentCounts: {},
 }
 
 const fallbackMatchResults: TeamMatchResults = {
@@ -177,7 +176,6 @@ export default async function Page() {
         convocations={convocations.players}
         matchesPlayed={convocations.matchesPlayed}
         convocationDates={convocations.matchDates}
-        presentCounts={convocations.presentCounts}
         matchResults={matchResults}
         tournamentEvents={tournamentEvents}
         trainingAttendance={trainingAttendance}

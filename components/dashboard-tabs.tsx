@@ -143,7 +143,6 @@ export function DashboardTabs({
   convocations,
   matchesPlayed,
   convocationDates,
-  presentCounts,
   matchResults,
   tournamentEvents,
   trainingAttendance,
@@ -162,7 +161,6 @@ export function DashboardTabs({
   convocations: Convocation[]
   matchesPlayed: number
   convocationDates: string[]
-  presentCounts: Record<string, number>
   matchResults: TeamMatchResults
   tournamentEvents: PlanningEvent[]
   trainingAttendance: TrainingAttendanceSession[]
@@ -639,7 +637,6 @@ export function DashboardTabs({
                   matchResults={matchResults}
                   trainingAttendance={trainingAttendance}
                   convocations={convocations}
-                  presentCounts={presentCounts}
                   rosterPlayers={rosterPlayers}
                   onOpenPlayer={(playerNumber) => {
                     setActiveTab('roster')
@@ -655,7 +652,6 @@ export function DashboardTabs({
             {statsSection === 'matches' && (
               <MatchCallupBreakdown
                 convocations={convocations}
-                presentCounts={presentCounts}
                 matchResults={matchResults}
                 cohesionDays={cohesionDays}
                 invitedCount={rosterPlayers.length}

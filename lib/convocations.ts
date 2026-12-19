@@ -35,7 +35,6 @@ export type ConvocationsData = {
   players: Convocation[]
   matchesPlayed: number
   matchDates: string[]
-  presentCounts: Record<string, number>
 }
 
 const toNumber = (value: string | undefined) => {
@@ -95,7 +94,6 @@ export async function getConvocations(): Promise<ConvocationsData> {
   const rows = await getSheetRows(TAB)
   let dates: string[] = []
   const players: Convocation[] = []
-  const presentCounts: Record<string, number> = {}
 
   for (const r of rows) {
     if (r[1]?.trim() === 'Date') {
@@ -103,14 +101,9 @@ export async function getConvocations(): Promise<ConvocationsData> {
       continue
     }
 
-    if (r[1]?.trim().toLocaleLowerCase('fr-FR') === 'nb présents'.toLocaleLowerCase('fr-FR')) {
-      for (let i = 0; i < MATCH_COLS; i++) {
-        const date = dates[i]
-        const count = toNumber(r[FIRST_MATCH_COL + i])
-        if (date && count !== null) presentCounts[date] = count
-      }
-      continue
-    }
+    // La ligne « Nb présents » compte aussi les « Convoqué absent » : les présents
+    // sont recomptés joueur par joueur (voir lib/match-attendance.ts).
+    if (r[1]?.trim().toLocaleLowerCase('fr-FR') === 'nb présents'.toLocaleLowerCase('fr-FR')) continue
 
     const number = Number.parseInt(r[0] ?? '', 10)
     const name = r[1]?.trim()
@@ -142,5 +135,5 @@ export async function getConvocations(): Promise<ConvocationsData> {
     })
   }
 
-  return { players, matchesPlayed: dates.filter(Boolean).length, matchDates: dates.filter(Boolean), presentCounts }
+  return { players, matchesPlayed: dates.filter(Boolean).length, matchDates: dates.filter(Boolean) }
 }

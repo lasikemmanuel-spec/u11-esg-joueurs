@@ -58,7 +58,6 @@ const emptyInput = {
   rosterPlayers: [player(1), player(2), player(3), player(4)],
   trainingAttendance: [] as TrainingAttendanceSession[],
   convocations: [] as Convocation[],
-  presentCounts: {},
   cohesionDays: [],
   cohesionEvents: [] as PlanningEvent[],
   today: '2026-12-19',
@@ -197,14 +196,29 @@ describe('buildMidSeasonReport · matchs', () => {
     expect(report.matches.days.map(describeMatchDayCoverage)).toEqual(['Il manquait 2 joueurs', 'Effectif complet', ''])
   })
 
-  it('uses the sheet present total, capped at the squad size', () => {
+  it('counts players left as « Convoqué » as present and « Convoqué absent » as absent', () => {
+    // Cas réel du 12 décembre : 18 convoqués venus, 2 convoqués absents, la ligne « Nb présents » disait 20.
+    const players = Array.from({ length: 28 }, (_, index) => player(index + 1))
+    const statuses: Pick<MatchEntry, 'status' | 'team'>[] = [
+      ...Array.from({ length: 10 }, () => ({ status: 'called' as const, team: 'E1' })),
+      ...Array.from({ length: 8 }, () => ({ status: 'called' as const, team: 'E2' })),
+      { status: 'calledAbsent', team: 'E1' },
+      { status: 'calledAbsent', team: 'E2' },
+      ...Array.from({ length: 4 }, () => ({ status: 'absent' as const, team: null })),
+      { status: 'notCalled', team: null },
+      { status: 'notCalled', team: null },
+      { status: 'exempt', team: null },
+      { status: 'noLicense', team: null },
+    ]
     const report = buildMidSeasonReport({
       ...emptyInput,
-      convocations: [convocation(1, [{ date: '04/10/2026', status: 'called' }])],
-      presentCounts: { '04/10/2026': 9 },
+      rosterPlayers: players,
+      convocations: players.map((item, index) => convocationWithTeams(item.number, [{ date: '12/12/2026', ...statuses[index] }])),
+      matchTypes: { E1: [{ date: '12/12/2026', type: 'Championnat' }], E2: [{ date: '12/12/2026', type: 'Championnat' }] },
     })
 
-    expect(report.matches.days[0]).toMatchObject({ present: 4, absent: 0, needed: 11, missing: 7 })
+    expect(report.matches.days[0]).toMatchObject({ present: 18, absent: 10, needed: 22, missing: 4 })
+    expect(report.matches.playersWhoPlayed).toBe(18)
   })
 })
 

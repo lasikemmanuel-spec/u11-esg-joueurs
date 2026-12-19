@@ -62,7 +62,6 @@ export function MidSeasonReport({
   rosterPlayers,
   trainingAttendance,
   convocations,
-  presentCounts,
   cohesionDays,
   cohesionEvents,
   matchTypes,
@@ -70,7 +69,6 @@ export function MidSeasonReport({
   rosterPlayers: PublicPlayer[]
   trainingAttendance: TrainingAttendanceSession[]
   convocations: Convocation[]
-  presentCounts: Record<string, number>
   cohesionDays: CohesionDay[]
   cohesionEvents: PlanningEvent[]
   matchTypes: MidSeasonMatchTypes
@@ -79,12 +77,11 @@ export function MidSeasonReport({
     rosterPlayers,
     trainingAttendance,
     convocations,
-    presentCounts,
-    cohesionDays,
+      cohesionDays,
     cohesionEvents,
     matchTypes,
     today: todayInParis(),
-  }), [rosterPlayers, trainingAttendance, convocations, presentCounts, cohesionDays, cohesionEvents, matchTypes])
+  }), [rosterPlayers, trainingAttendance, convocations, cohesionDays, cohesionEvents, matchTypes])
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState('')
   const { training, matches, cohesion } = report

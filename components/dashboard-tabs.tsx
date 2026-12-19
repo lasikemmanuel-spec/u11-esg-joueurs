@@ -667,7 +667,6 @@ export function DashboardTabs({
                 rosterPlayers={rosterPlayers}
                 trainingAttendance={trainingAttendance}
                 convocations={convocations}
-                presentCounts={presentCounts}
                 cohesionDays={cohesionDays}
                 cohesionEvents={cohesionEvents}
                 matchTypes={matchResults.matchTypes}

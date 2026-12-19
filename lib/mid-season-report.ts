@@ -12,6 +12,9 @@ export const MID_SEASON_START = MATCH_SEASON_START
 export const MID_SEASON_END = '2026-12-31'
 
 const CALLED_MATCH_STATUSES = new Set<MatchStatus>(['called', 'present', 'calledAbsent'])
+// Dans la feuille, un joueur resté « Convoqué » après le match était là :
+// seuls les « Convoqué absent » sont marqués à part.
+const ATTENDED_MATCH_STATUSES = new Set<MatchStatus>(['called', 'present'])
 /** Joueurs convoqués par équipe : 11 en championnat, 12 en amical. */
 export const PLAYERS_PER_TEAM: Record<Exclude<MidSeasonCompetition, 'Tournoi'>, number> = {
   Championnat: 11,
@@ -242,25 +245,24 @@ export function getMidSeasonCompetition(type: string): MidSeasonCompetition | nu
 
 function buildMatches(
   convocations: Convocation[],
-  presentCounts: Record<string, number>,
   matchTypes: MidSeasonMatchTypes,
   rosterSize: number,
   isInPeriod: (date: string) => boolean,
 ): MidSeasonReport['matches'] {
-  const byDate = new Map<string, { rawDate: string; called: number; present: number; teams: Set<MidSeasonMatchTeam> }>()
+  const byDate = new Map<string, { called: number; present: number; teams: Set<MidSeasonMatchTeam> }>()
   const playersWhoPlayed = new Set<number>()
 
   for (const player of convocations) {
     for (const match of player.matches) {
       const date = toSeasonIsoDate(match.date)
       if (!date || !isInPeriod(date)) continue
-      const day = byDate.get(date) ?? { rawDate: match.date, called: 0, present: 0, teams: new Set() }
+      const day = byDate.get(date) ?? { called: 0, present: 0, teams: new Set() }
       if (CALLED_MATCH_STATUSES.has(match.status)) {
         day.called += 1
         if (match.team === 'E1' || match.team === 'E1+E2') day.teams.add('E1')
         if (match.team === 'E2' || match.team === 'E1+E2') day.teams.add('E2')
       }
-      if (match.status === 'present') {
+      if (ATTENDED_MATCH_STATUSES.has(match.status)) {
         day.present += 1
         playersWhoPlayed.add(player.number)
       }
@@ -294,8 +296,8 @@ function buildMatches(
     const needed = teams.length > 0 && neededPerTeam.every((value) => value !== null)
       ? neededPerTeam.reduce<number>((sum, value) => sum + (value ?? 0), 0)
       : null
-    // Le total « Nb présents » saisi dans la feuille fait foi quand il existe.
-    const present = Math.min(rosterSize, presentCounts[day.rawDate] ?? day.present)
+    // La ligne « Nb présents » de la feuille n’est pas utilisée : elle compte aussi les « Convoqué absent ».
+    const present = Math.min(rosterSize, day.present)
     days.push({
       date,
       teams,
@@ -438,7 +440,6 @@ export function buildMidSeasonReport({
   rosterPlayers,
   trainingAttendance,
   convocations,
-  presentCounts,
   cohesionDays,
   cohesionEvents,
   matchTypes = { E1: [], E2: [] },
@@ -449,7 +450,6 @@ export function buildMidSeasonReport({
   rosterPlayers: PublicPlayer[]
   trainingAttendance: TrainingAttendanceSession[]
   convocations: Convocation[]
-  presentCounts: Record<string, number>
   cohesionDays: CohesionDay[]
   cohesionEvents: PlanningEvent[]
   matchTypes?: MidSeasonMatchTypes
@@ -469,7 +469,7 @@ export function buildMidSeasonReport({
     rosterSize,
     months,
     training: buildTraining(trainingAttendance, rosterPlayers.map((player) => player.number), months, isInPeriod),
-    matches: buildMatches(convocations, presentCounts, matchTypes, rosterSize, isInPeriod),
+    matches: buildMatches(convocations, matchTypes, rosterSize, isInPeriod),
     cohesion: buildCohesion(cohesionDays, cohesionEvents, rosterSize, startDate, endDate, today),
   }
 }

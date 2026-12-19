@@ -82,7 +82,6 @@ describe('server-rendered dashboard data access', () => {
       players: [],
       matchesPlayed: 0,
       matchDates: [],
-      presentCounts: {},
     })
     vi.mocked(getMatchResults).mockResolvedValue({
       E1: [],

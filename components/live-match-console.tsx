@@ -26,6 +26,7 @@ import { useLiveMatchEventEntry } from '@/components/use-live-match-event-entry'
 import { useLiveMatchSession } from '@/components/use-live-match-session'
 import { getLiveClockState } from '@/lib/live-match-controls'
 import { calculateLiveMatchSummary, getLiveMinute, type LiveMatchSession } from '@/lib/live-match-shared'
+import { keepScreenAwake } from '@/lib/screen-wake-lock'
 
 /** Les erreurs sont déjà affichées par les hooks : on évite seulement un rejet non géré. */
 function run(action: () => Promise<unknown>) {
@@ -68,6 +69,12 @@ export function LiveMatchConsole({
   const [forgottenSubstitutionOpen, setForgottenSubstitutionOpen] = useState(false)
   const [mobileSubstitutionRequest, setMobileSubstitutionRequest] = useState(0)
   const [mobileGoalOpen, setMobileGoalOpen] = useState(false)
+
+  // L'écran reste allumé du coup d'envoi à la fin du match, pauses comprises.
+  const matchInProgress = Boolean(session && session.phase !== 'ready' && session.phase !== 'finished' && !session.completed)
+  useEffect(() => {
+    if (matchInProgress) return keepScreenAwake()
+  }, [matchInProgress])
 
   useEffect(() => {
     setMounted(true)

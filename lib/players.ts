@@ -14,6 +14,10 @@ export type Player = {
   licenseNumber: string | null
 }
 
+/**
+ * Joueur envoyé à l'interface : `firstName` y contient le nom affiché (voir
+ * `withPlayerDisplayNames`) et `lastName` ne sert qu'à la recherche et au tri, jamais à l'affichage.
+ */
 export type PublicPlayer = Pick<
   Player,
   'number' | 'lastName' | 'firstName' | 'position' | 'transferStatus'
@@ -75,6 +79,53 @@ export async function getRoster(): Promise<Roster> {
   }
 
   return { club, title, players, fetchedAt: new Date().toISOString() }
+}
+
+const normalizeName = (value: string) =>
+  value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLocaleLowerCase('fr-FR')
+
+const lastNameLetters = (lastName: string) => Array.from(lastName.replace(/[\s'’.-]/g, ''))
+
+function lastNameAbbreviation(lastName: string, length: number) {
+  const letters = lastNameLetters(lastName)
+  const prefix = letters.slice(0, length).join('')
+  const formatted = prefix.charAt(0).toLocaleUpperCase('fr-FR') + prefix.slice(1).toLocaleLowerCase('fr-FR')
+  return length < letters.length ? `${formatted}.` : formatted
+}
+
+/**
+ * Noms affichés dans l'appli, dans l'ordre des joueurs reçus : le prénom seul, et
+ * quand plusieurs joueurs partagent un prénom, les 2 premières lettres du nom de famille
+ * (davantage seulement si ces 2 lettres ne suffisent pas à les distinguer).
+ */
+export function playerDisplayNames(players: Pick<Player, 'firstName' | 'lastName'>[]): string[] {
+  const firstNames = players.map((player) => player.firstName.trim() || player.lastName.trim())
+  const groups = new Map<string, number[]>()
+  firstNames.forEach((firstName, index) => {
+    const key = normalizeName(firstName)
+    groups.set(key, [...(groups.get(key) ?? []), index])
+  })
+
+  const names = [...firstNames]
+  for (const indexes of groups.values()) {
+    if (indexes.length < 2) continue
+    const maxLength = Math.max(...indexes.map((index) => lastNameLetters(players[index].lastName).length))
+    let length = 2
+    const isDistinct = () =>
+      new Set(indexes.map((index) => normalizeName(lastNameAbbreviation(players[index].lastName, length)))).size === indexes.length
+    while (length < maxLength && !isDistinct()) length++
+    for (const index of indexes) {
+      const abbreviation = lastNameAbbreviation(players[index].lastName, length)
+      names[index] = abbreviation ? `${firstNames[index]} ${abbreviation}` : firstNames[index]
+    }
+  }
+  return names
+}
+
+/** Remplace le prénom par le nom affiché, pour que l'interface ne montre jamais le nom de famille. */
+export function withPlayerDisplayNames<T extends Pick<Player, 'firstName' | 'lastName'>>(players: T[]): T[] {
+  const names = playerDisplayNames(players)
+  return players.map((player, index) => ({ ...player, firstName: names[index] }))
 }
 
 export function ageOn(birthDate: string | null, reference = new Date()): number | null {

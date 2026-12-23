@@ -6,7 +6,8 @@ vi.mock('@/lib/educator-auth', () => ({
   hasEducatorAccess,
 }))
 
-vi.mock('@/lib/players', () => ({
+vi.mock('@/lib/players', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/players')>()),
   getRoster: vi.fn(),
 }))
 

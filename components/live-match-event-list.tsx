@@ -13,7 +13,7 @@ import {
 
 function playerName(players: PublicPlayer[], number: number) {
   const player = players.find((item) => item.number === number)
-  return player ? `${player.firstName} ${player.lastName}` : `N° ${number}`
+  return player ? player.firstName : `N° ${number}`
 }
 
 export function LiveMatchEventList({
@@ -71,7 +71,7 @@ export function LiveMatchEventList({
                 .filter((player) => eligibleSet.has(player.number))
                 .map((player) => ({
                   value: String(player.number),
-                  label: `${player.firstName} ${player.lastName}`,
+                  label: player.firstName,
                   secondary: player.position,
                 })),
               ...eligibleNumbers

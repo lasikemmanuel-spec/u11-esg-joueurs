@@ -185,7 +185,7 @@ export function LiveMatchConsole({
   const activePlayerOptions = useMemo(
     () => activePlayers.map((player) => ({
       value: String(player.number),
-      label: `${player.firstName} ${player.lastName}`,
+      label: player.firstName,
       secondary: player.position,
     })),
     [activePlayers],

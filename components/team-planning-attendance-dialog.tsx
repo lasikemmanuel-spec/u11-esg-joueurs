@@ -92,7 +92,7 @@ export function TrainingAttendanceDialog({
                       {player.number}
                     </span>
                     <span className="min-w-0 flex-1 truncate font-semibold text-foreground">
-                      {player.firstName} <span className="font-bold uppercase">{player.lastName}</span>
+                      {player.firstName}
                     </span>
                     {player.position && (
                       <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
@@ -118,7 +118,7 @@ export function TrainingAttendanceDialog({
                 {details.otherPlayers.map(({ player, status }) => (
                   <li key={player.number} className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-border/50 bg-card px-3 py-2 text-xs">
                     <span className="min-w-0 truncate font-semibold text-foreground">
-                      {player.firstName} <span className="uppercase">{player.lastName}</span>
+                      {player.firstName}
                     </span>
                     <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold ${NON_PRESENT_STATUS_BADGES[status].className}`}>
                       {NON_PRESENT_STATUS_BADGES[status].label}
@@ -128,7 +128,7 @@ export function TrainingAttendanceDialog({
                 {details.missingPlayers.map((player) => (
                   <li key={player.number} className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-border/50 bg-card px-3 py-2 text-xs">
                     <span className="min-w-0 truncate font-semibold text-foreground">
-                      {player.firstName} <span className="uppercase">{player.lastName}</span>
+                      {player.firstName}
                     </span>
                     <span className="shrink-0 rounded-full border border-border bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
                       Non renseigné

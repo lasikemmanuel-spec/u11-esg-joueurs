@@ -115,11 +115,11 @@ describe('dates', () => {
 describe('noms', () => {
   const camille = { firstName: 'Camille', lastName: 'Test' }
 
-  it('affiche le nom des joueurs, ou leur numéro hors effectif', () => {
-    expect(playerFullName(camille, 7)).toBe('Camille Test')
+  it('affiche seulement le prénom des joueurs, ou leur numéro hors effectif', () => {
+    expect(playerFullName(camille, 7)).toBe('Camille')
     expect(playerFullName(undefined, 7)).toBe('N° 7')
     expect(rosterName(undefined, 7)).toBe('N°7')
-    expect(shortRosterName(camille, 7)).toBe('Camille T.')
+    expect(shortRosterName(camille, 7)).toBe('Camille')
   })
 
   it('trie les numéros par prénom, puis par numéro', () => {

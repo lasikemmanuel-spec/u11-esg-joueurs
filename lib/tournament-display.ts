@@ -93,17 +93,17 @@ export function listTournamentDays(startDate: string, endDate: string): string[]
 
 /** Nom affiché dans les fenêtres : « Camille Test », ou « N° 7 » hors effectif. */
 export function playerFullName(player: Pick<PublicPlayer, 'firstName' | 'lastName'> | undefined, number: number) {
-  return player ? `${player.firstName} ${player.lastName}` : `N° ${number}`
+  return player ? player.firstName : `N° ${number}`
 }
 
 /** Nom affiché sur les cartes de tournoi : « Camille Test », ou « N°7 » hors effectif. */
 export function rosterName(player: Pick<PublicPlayer, 'firstName' | 'lastName'> | undefined, number: number) {
-  return player ? `${player.firstName} ${player.lastName}` : `N°${number}`
+  return player ? player.firstName : `N°${number}`
 }
 
 /** Nom court : « Camille T. », ou « N°7 » hors effectif. */
 export function shortRosterName(player: Pick<PublicPlayer, 'firstName' | 'lastName'> | undefined, number: number) {
-  return player ? `${player.firstName} ${player.lastName[0]}.` : `N°${number}`
+  return player ? player.firstName : `N°${number}`
 }
 
 export function comparePlayersByName(a: Pick<PublicPlayer, 'firstName' | 'lastName'>, b: Pick<PublicPlayer, 'firstName' | 'lastName'>) {

@@ -44,6 +44,8 @@ export type MatchSheetEntry = {
   goalsAgainst: number | null
   playedPlayerNumbers?: number[]
   hasParticipationData?: boolean
+  /** Minutes notées sur la feuille, y compris les remplaçants restés à 0. */
+  playerMinutes?: { number: number; minutes: number }[]
 }
 
 export type TeamMatchResults = {
@@ -144,6 +146,7 @@ async function saveMatchDetails(input: MatchResultInput, slotColumn: number) {
 function getPlayerParticipation(rows: string[][], column: number) {
   const playedPlayerNumbers: number[] = []
   let hasParticipationData = false
+  const playerMinutes: { number: number; minutes: number }[] = []
   for (const row of rows) {
     const number = Number.parseInt(row[0] ?? '', 10)
     if (!Number.isSafeInteger(number) || number <= 0 || !row[1]?.trim()) continue
@@ -152,9 +155,10 @@ function getPlayerParticipation(rows: string[][], column: number) {
     const minutes = Number(rawMinutes.replace(',', '.'))
     if (!Number.isFinite(minutes) || minutes < 0) continue
     hasParticipationData = true
+    playerMinutes.push({ number, minutes })
     if (minutes > 0) playedPlayerNumbers.push(number)
   }
-  return { playedPlayerNumbers, hasParticipationData }
+  return { playedPlayerNumbers, hasParticipationData, playerMinutes }
 }
 
 async function getTeamResults(tab: string, team: 'E1' | 'E2'): Promise<{

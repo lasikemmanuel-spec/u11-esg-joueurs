@@ -10,10 +10,11 @@ import type { PlayerStats as PlayerStat } from '@/lib/stats'
 import type { PlanningEvent } from '@/lib/team-planning-shared'
 import type { TrainingAttendanceSession } from '@/lib/training-attendance'
 
-export type StatsSection = 'players' | 'dynamics' | 'matches' | 'midSeason'
+export type StatsSection = 'players' | 'playingTime' | 'dynamics' | 'matches' | 'midSeason'
 
 const SECTIONS: { key: StatsSection; label: string }[] = [
   { key: 'players', label: 'Joueurs' },
+  { key: 'playingTime', label: 'Temps de jeu' },
   { key: 'dynamics', label: 'Forme & Équipes' },
   { key: 'matches', label: 'Événements & Convocations' },
   { key: 'midSeason', label: 'Focus mi-saison' },
@@ -28,11 +29,14 @@ const TeamFormDynamics = dynamic(() => import('@/components/team-form-dynamics')
 const MidSeasonReport = dynamic(() => import('@/components/mid-season-report').then((module) => module.MidSeasonReport), {
   loading: () => <p role="status" className="p-4 text-sm text-muted-foreground">Chargement du focus mi-saison…</p>,
 })
+const SeasonPlayingTime = dynamic(() => import('@/components/season-playing-time').then((module) => module.SeasonPlayingTime), {
+  loading: () => <p role="status" className="p-4 text-sm text-muted-foreground">Chargement du temps de jeu…</p>,
+})
 const PlayerStats = dynamic(() => import('@/components/player-stats').then((module) => module.PlayerStats), {
   loading: () => <p role="status" className="p-4 text-sm text-muted-foreground">Chargement des statistiques joueurs…</p>,
 })
 
-/** Onglet « Statistiques U11 » et ses quatre rubriques. */
+/** Onglet « Statistiques U11 » et ses cinq rubriques. */
 export function DashboardStatsTab({
   section,
   onSectionChange,
@@ -93,6 +97,9 @@ export function DashboardStatsTab({
           />
           <PlayerStats players={players} />
         </div>
+      )}
+      {section === 'playingTime' && (
+        <SeasonPlayingTime entries={matchResults.entries} rosterPlayers={rosterPlayers} onOpenPlayer={onOpenPlayer} />
       )}
       {section === 'dynamics' && <TeamFormDynamics matchResults={matchResults} />}
       {section === 'matches' && (

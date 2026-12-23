@@ -17,6 +17,7 @@ import type { Convocation } from '@/lib/convocations'
 import type { MatchSheetEntry } from '@/lib/match-results'
 import type { PublicPlayer } from '@/lib/players'
 import type { MatchLineup } from '@/lib/match-lineups'
+import { buildSeasonPlayingTime } from '@/lib/playing-time'
 import type { TournamentLineupLimit } from '@/lib/tournaments-shared'
 import type { PlayerStats } from '@/lib/stats'
 import type { TrainingAttendanceSession } from '@/lib/training-attendance-shared'
@@ -335,6 +336,10 @@ export function MatchLineupEntry({
     dateKey(match.date),
     match.team,
   ))
+  // Repère de la saison : les convoqués sous leur part équitable de temps de jeu.
+  const underPlayed = new Map(buildSeasonPlayingTime(matchEntries).players
+    .filter((item) => item.status === 'under')
+    .map((item) => [item.number, Math.round(item.ratio * 100)]))
   const starters = calledPlayers.filter((player) => assignments[player.number] === 'starter')
   const substitutes = calledPlayers.filter((player) => assignments[player.number] === 'substitute')
   const selectedPlayer = players.find((player) => player.number === selectedPlayerNumber) ?? null
@@ -516,6 +521,9 @@ export function MatchLineupEntry({
               {lineupLimit && <p className="mt-2 text-[10px] font-bold text-indigo-800">Format tournoi : {maxStarters} titulaires et {maxSubstitutes} remplaçants maximum.</p>}
               {limitNotice && <p role="alert" className="mt-2 text-[10px] font-bold text-rose-700">{limitNotice}</p>}
               <p className="mt-2 text-[10px] font-medium text-slate-500">Appuie sur un nom pour ouvrir sa fiche. Tu peux retirer un rôle avec ×.</p>
+              {calledPlayers.some((player) => underPlayed.has(player.number)) && (
+                <p className="mt-1 text-[10px] font-medium text-amber-800">« À faire jouer » : moins de 90 % de sa part équitable de temps de jeu cette saison.</p>
+              )}
             </div>
             <ul className="grid gap-2">
               {calledPlayers.map((player) => {
@@ -526,11 +534,16 @@ export function MatchLineupEntry({
                     <button
                       type="button"
                       onClick={() => setSelectedPlayerNumber(player.number)}
-                      aria-label={`Voir la fiche de ${player.firstName}`}
+                      aria-label={`Voir la fiche de ${player.firstName}${underPlayed.has(player.number) ? ', à faire jouer' : ''}`}
                       className="flex min-w-0 basis-full items-center gap-1 rounded-md text-left text-sm font-medium text-[#172554] underline-offset-2 hover:text-blue-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37] sm:basis-auto sm:flex-1"
                     >
                       <span className="min-w-0 whitespace-normal break-words leading-snug">{player.firstName}</span>
                       <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-slate-400" />
+                      {underPlayed.has(player.number) && (
+                        <span className="ml-1 shrink-0 rounded-full border border-amber-500/60 bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-950">
+                          À faire jouer · {underPlayed.get(player.number)} %
+                        </span>
+                      )}
                     </button>
                     <div role="group" aria-label={`Action pour ${player.firstName}`} className="flex shrink-0 items-center gap-2">
                       <button

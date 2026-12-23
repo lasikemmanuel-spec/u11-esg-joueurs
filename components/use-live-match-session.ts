@@ -5,6 +5,7 @@ import type { MatchSheetEntry } from '@/lib/match-results'
 import type { TournamentLiveContext, TournamentLiveTarget } from '@/lib/tournaments-shared'
 import {
   getOfflineLiveMatch,
+  getUnsentLiveSession,
   liveMatchKey,
   queuePendingLiveMatch,
   removePendingLiveMatch,
@@ -190,7 +191,12 @@ export function useLiveMatchSession({
               playersOnPitch: tournament.playersOnPitch,
             }
           : null
-        const saved = result.session ?? offlineCached
+        const unsent = getUnsentLiveSession(
+          liveMatchKey({ ...match, tournamentMatchId: tournamentTarget?.matchId }),
+          result.session,
+        )
+        if (unsent) setOfflineNotice(true)
+        const saved = unsent ?? result.session ?? offlineCached
         const initial = saved
           ? {
               ...saved,
@@ -290,6 +296,11 @@ export function useLiveMatchSession({
         return
       }
 
+      // Tant qu'une saisie attend d'être envoyée, le serveur est en retard sur cet appareil.
+      const matchKey = liveMatchKey({ ...match, tournamentMatchId: tournamentTarget?.matchId })
+      const hadUnsent = getUnsentLiveSession(matchKey) !== null
+      const startedAt = Date.now()
+
       try {
         const params = tournamentTarget
           ? new URLSearchParams({
@@ -308,6 +319,13 @@ export function useLiveMatchSession({
         if (!response.ok) return
         const result = (await response.json()) as { session?: LiveMatchSession | null; tournamentContext?: unknown }
         if (cancelled || !result.session) return
+        // Une saisie faite pendant la lecture rend cette réponse périmée.
+        if (lastLocalMutationAt.current >= startedAt || getUnsentLiveSession(matchKey, result.session)) return
+        if (hadUnsent && !result.session.completed) {
+          // La saisie vient de partir : la prochaine lecture reflétera le serveur à jour.
+          return
+        }
+        setOfflineNotice(false)
         if (isTournamentLiveContext(result.tournamentContext)) setTournamentContext(result.tournamentContext)
 
         const remote = result.session

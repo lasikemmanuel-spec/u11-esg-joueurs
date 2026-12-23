@@ -34,6 +34,7 @@ export type MatchLineupData = {
   substitutes: number[]
 }
 
+const RETRY_INTERVAL_MS = 20_000
 const STORAGE_PREFIX = 'esg_offline_'
 const ACTIVE_ACCOUNT_KEY = `${STORAGE_PREFIX}active_account`
 const UNASSIGNED_PREFIX = `${STORAGE_PREFIX}unassigned_`
@@ -196,6 +197,40 @@ export function getPendingLiveMatches(): OfflinePendingLiveMatch[] {
     // Erreur silencieuse
   }
   return items.sort((a, b) => a.queuedAt - b.queuedAt)
+}
+
+export function getPendingLiveMatch(key: string): OfflinePendingLiveMatch | null {
+  return getPendingLiveMatches().find((item) => item.key === key) ?? null
+}
+
+/**
+ * Session à afficher tant qu'une saisie du match n'est pas partie : elle est plus à jour que le serveur.
+ * Un match validé entre-temps l'emporte, sauf si c'est une réinitialisation qui attend.
+ */
+export function getUnsentLiveSession(key: string, remote?: LiveMatchSession | null): LiveMatchSession | null {
+  const pending = getPendingLiveMatch(key)
+  if (!pending || (remote?.completed && pending.action !== 'reset')) return null
+  return pending.session
+}
+
+/** Abandonne les saisies en direct non envoyées : l'écran reprend alors la version du serveur. */
+export function discardPendingLiveMatches(): void {
+  for (const item of getPendingLiveMatches()) {
+    safeRemoveItem(scopedKey(LIVE_SESSION_SUFFIX, item.key))
+    removePendingLiveMatch(item.key)
+  }
+}
+
+/** Après un envoi, ne retire la saisie que si aucune plus récente ne l'a remplacée entre-temps. */
+function removeIfUnchanged(storageKey: string, queuedAt: number) {
+  const raw = safeGetItem(storageKey)
+  if (!raw) return
+  try {
+    if ((JSON.parse(raw) as { queuedAt?: number }).queuedAt !== queuedAt) return
+  } catch {
+    return
+  }
+  safeRemoveItem(storageKey)
 }
 
 export function removePendingLiveMatch(key: string): void {
@@ -438,7 +473,7 @@ export async function syncAllPendingData(): Promise<{
         const body = (await response.json().catch(() => ({}))) as { error?: string }
         throw new Error(body.error ?? `Erreur serveur (${response.status})`)
       }
-      removePendingLiveMatch(item.key)
+      removeIfUnchanged(scopedKey(PENDING_LIVE_SUFFIX, item.key), item.queuedAt)
       synced += 1
     } catch (cause) {
       failed += 1
@@ -459,7 +494,7 @@ export async function syncAllPendingData(): Promise<{
         const body = (await response.json().catch(() => ({}))) as { error?: string }
         throw new Error(body.error ?? `Erreur serveur (${response.status})`)
       }
-      removePendingAttendance(item.date)
+      removeIfUnchanged(scopedKey(PENDING_ATTENDANCE_SUFFIX, item.date), item.queuedAt)
       synced += 1
     } catch (cause) {
       failed += 1
@@ -486,7 +521,7 @@ export async function syncAllPendingData(): Promise<{
         const body = (await response.json().catch(() => ({}))) as { error?: string }
         throw new Error(body.error ?? `Erreur serveur (${response.status})`)
       }
-      removePendingLineup(item.key)
+      removeIfUnchanged(scopedKey(PENDING_LINEUP_SUFFIX, item.key), item.queuedAt)
       synced += 1
     } catch (cause) {
       failed += 1
@@ -559,7 +594,6 @@ export function useOnlineStatus() {
     if (syncingRef.current || !isOnline) return undefined
     syncingRef.current = true
     setSyncing(true)
-    setSyncResult(null)
     try {
       const result = await syncAllPendingData()
       setSyncResult(result)
@@ -574,6 +608,14 @@ export function useOnlineStatus() {
   useEffect(() => {
     if (isOnline && pendingCount > 0) void runSync()
   }, [isOnline, pendingCount, activeAccount, sessionRevision, runSync])
+
+  // Un réseau faible ne fait pas passer le téléphone « hors ligne » : sans nouvel essai
+  // régulier, l'envoi ne repartirait jamais tout seul.
+  useEffect(() => {
+    if (!isOnline || pendingCount === 0) return
+    const timer = window.setInterval(() => { void runSync() }, RETRY_INTERVAL_MS)
+    return () => window.clearInterval(timer)
+  }, [isOnline, pendingCount, runSync])
 
   const triggerSync = async () => {
     return runSync()

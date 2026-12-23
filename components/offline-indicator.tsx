@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { AlertCircle, CheckCircle2, RefreshCw, WifiOff } from 'lucide-react'
-import { claimLegacyOfflineData, useOnlineStatus } from '@/lib/offline-storage'
+import { claimLegacyOfflineData, discardPendingLiveMatches, getPendingLiveMatches, useOnlineStatus } from '@/lib/offline-storage'
 
 export function OfflineIndicator() {
   const { isOnline, pendingCount, legacyPendingCount, activeAccount, syncing, syncResult, triggerSync } = useOnlineStatus()
@@ -17,6 +17,12 @@ export function OfflineIndicator() {
       `${legacyPendingCount} ancienne(s) saisie(s) n’ont pas de compte associé. Vérifie que tu es connecté au compte qui les a enregistrées. Les associer à « ${activeAccount} » ?`,
     )
     if (accepted) claimLegacyOfflineData()
+  }
+
+  const discardLiveData = () => {
+    if (window.confirm('Abandonner les saisies du direct non envoyées ? Elles seront définitivement perdues et le match reprendra la version enregistrée.')) {
+      discardPendingLiveMatches()
+    }
   }
 
   useEffect(() => {
@@ -35,7 +41,7 @@ export function OfflineIndicator() {
   return (
     <aside
       aria-label="État de la connexion hors-ligne"
-      className="ios-viewport-bottom fixed bottom-4 right-4 z-50 max-w-sm sm:max-w-md animate-in fade-in slide-in-from-bottom-2 duration-300"
+      className="ios-viewport-bottom fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-3 z-[96] ml-3 max-w-sm sm:bottom-4 sm:right-4 sm:max-w-md animate-in fade-in slide-in-from-bottom-2 duration-300"
     >
       {legacyPendingCount > 0 && activeAccount && (
         <div role="alert" className="mb-2 flex flex-col gap-2 rounded-2xl border border-amber-300/40 bg-[#0f1b3b]/95 p-3.5 text-xs text-white shadow-2xl backdrop-blur-md">
@@ -52,7 +58,7 @@ export function OfflineIndicator() {
         </div>
       )}
       {!isOnline && (
-        <div className="flex items-center gap-3 rounded-2xl border border-amber-400/40 bg-[#0f1b3b]/95 p-3.5 text-xs text-white shadow-2xl backdrop-blur-md">
+        <div className="pointer-events-none flex items-center gap-3 rounded-2xl border border-amber-400/40 bg-[#0f1b3b]/95 p-3.5 text-xs text-white shadow-2xl backdrop-blur-md">
           <div className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-amber-500/20 text-amber-300">
             <WifiOff className="size-4 animate-pulse" />
           </div>
@@ -102,6 +108,11 @@ export function OfflineIndicator() {
                 {syncResult?.errors.slice(0, 2).map((error, index) => (
                   <p key={`${index}-${error}`} className="mt-1 break-words text-rose-100/75">{error}</p>
                 ))}
+                {getPendingLiveMatches().length > 0 && (
+                  <button type="button" onClick={discardLiveData} className="mt-2 min-h-9 font-bold underline underline-offset-2">
+                    Abandonner les saisies du direct
+                  </button>
+                )}
               </div>
             </div>
           )}

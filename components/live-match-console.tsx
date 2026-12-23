@@ -124,7 +124,8 @@ export function LiveMatchConsole({
         onClose={onClose}
       />
 
-      <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-4 pb-28 sm:pb-10">
+      {/* La marge du bas laisse défiler au-dessus de la fenêtre des saisies en attente. */}
+      <main className={`mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-4 ${offlineNotice ? 'pb-72 sm:pb-56' : 'pb-28 sm:pb-10'}`}>
         {loading ? (
           <p role="status" className="rounded-2xl bg-white/5 p-6 text-center text-sm text-white/70">Chargement du match…</p>
         ) : !session ? (

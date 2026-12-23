@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  discardPendingLiveMatches,
+  getUnsentLiveSession,
   getOfflineAttendance,
   getOfflineLineups,
   getOfflineLiveMatch,
@@ -173,5 +175,54 @@ describe('offline-storage', () => {
     expect(result.failed).toBe(0)
     expect(getTotalPendingOfflineCount()).toBe(0)
     expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+
+  describe('saisies du direct non envoyées', () => {
+    const key = liveMatchKey(sampleSession)
+
+    it('passent avant la version du serveur', () => {
+      queuePendingLiveMatch(sampleSession)
+
+      expect(getUnsentLiveSession(key, { ...sampleSession, elapsedSeconds: 30 })).toEqual(sampleSession)
+    })
+
+    it('cèdent devant un match validé, sauf pour une réinitialisation', () => {
+      const validated = { ...sampleSession, completed: true }
+      queuePendingLiveMatch(sampleSession)
+      expect(getUnsentLiveSession(key, validated)).toBeNull()
+
+      queuePendingLiveMatch(sampleSession, 'reset')
+      expect(getUnsentLiveSession(key, validated)).toEqual(sampleSession)
+    })
+
+    it('peuvent être abandonnées', () => {
+      queuePendingLiveMatch(sampleSession)
+      discardPendingLiveMatches()
+
+      expect(getPendingLiveMatches()).toEqual([])
+      expect(getOfflineLiveMatch(sampleSession.date, sampleSession.team, sampleSession.slotColumn)).toBeNull()
+    })
+
+    it('restent en attente si une saisie plus récente arrive pendant l’envoi', async () => {
+      setOfflineStorageAccount('coach')
+      vi.useFakeTimers()
+      vi.setSystemTime(1_000)
+      queuePendingLiveMatch(sampleSession)
+      const newer = { ...sampleSession, elapsedSeconds: 300 }
+      vi.stubGlobal('navigator', { onLine: true })
+      vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+        if (url === '/api/educators/session') {
+          return { ok: true, status: 200, json: async () => ({ educator: { username: 'coach', role: 'educator' } }) }
+        }
+        vi.setSystemTime(2_000)
+        queuePendingLiveMatch(newer)
+        return { ok: true, status: 200, json: async () => ({}) }
+      }))
+
+      await syncAllPendingData()
+
+      expect(getUnsentLiveSession(key)).toEqual(newer)
+      vi.useRealTimers()
+    })
   })
 })

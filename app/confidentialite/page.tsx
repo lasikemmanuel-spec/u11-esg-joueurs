@@ -41,7 +41,7 @@ export default function ConfidentialitePage() {
           </div>
           <ul className="mt-3 space-y-1.5 text-sm text-gray-700">
             <li>✅ Vos données sont utilisées <strong>uniquement</strong> pour gérer l&apos;équipe U11 de l&apos;ES Genech.</li>
-            <li>✅ Elles ne sont <strong>jamais vendues ni partagées</strong> avec des tiers.</li>
+            <li>✅ Elles ne sont <strong>jamais vendues</strong>. Seuls les prestataires techniques de l&apos;application les traitent.</li>
             <li>✅ Seuls les éducateurs autorisés y ont accès.</li>
             <li>✅ Vous pouvez demander la suppression de vos données à tout moment.</li>
           </ul>
@@ -78,6 +78,9 @@ export default function ConfidentialitePage() {
                 <li>Prénom et nom de famille</li>
                 <li>Numéro de licence FFF</li>
                 <li>Poste (gardien, défenseur, milieu, attaquant)</li>
+                <li>Présences et absences aux entraînements, avec leur motif (justifiée, injustifiée, blessé, exempt)</li>
+                <li>Convocations, compositions d&apos;équipe et temps de jeu</li>
+                <li>Statistiques sportives (dont les buts)</li>
               </ul>
             </div>
             <div className="rounded-xl border border-gray-200 bg-white p-4">
@@ -97,6 +100,7 @@ export default function ConfidentialitePage() {
                 <li>Numéro de licence FFF</li>
                 <li>Numéro de téléphone</li>
                 <li>Identifiant de connexion (pseudonyme)</li>
+                <li>Photo de profil (facultative)</li>
               </ul>
             </div>
           </div>
@@ -137,6 +141,11 @@ export default function ConfidentialitePage() {
             <p className="mt-3">
               Les données sont hébergées sur les serveurs de <strong>Vercel</strong> (États-Unis — conformité RGPD via DPA) et de <strong>Google</strong> (Google Sheets — conformité RGPD via DPA).
             </p>
+            <p className="mt-3">Deux services techniques interviennent aussi :</p>
+            <ul className="mt-2 list-disc space-y-1 pl-5">
+              <li><strong>Vercel Analytics</strong> : mesure de la fréquentation du site</li>
+              <li><strong>Upstash</strong> : limitation des tentatives de connexion, à partir d&apos;empreintes chiffrées de l&apos;identifiant et de l&apos;adresse IP</li>
+            </ul>
           </div>
         </section>
 
@@ -202,7 +211,7 @@ export default function ConfidentialitePage() {
 
         {/* Footer */}
         <div className="border-t border-gray-200 pt-6 text-center text-xs text-gray-400">
-          <p>Dernière mise à jour : Novembre 2026</p>
+          <p>Dernière mise à jour : Décembre 2026</p>
           <p className="mt-1">ES Genech U11 · Application interne de gestion d&apos;effectif</p>
         </div>
       </main>

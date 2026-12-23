@@ -20,3 +20,30 @@ export type TrainingAttendanceEntry = {
   number: number
   status: TrainingAttendanceStatus
 }
+
+export type TrainingAttendanceDraft = Record<number, TrainingAttendanceStatus | ''>
+
+function knownStatus(value: string | undefined): TrainingAttendanceStatus | '' {
+  return TRAINING_ATTENDANCE_STATUSES.find((status) => status.value === value)?.value ?? ''
+}
+
+/**
+ * Point de départ de la saisie. Une séance vierge démarre avec tout le monde présent.
+ * Dans une séance déjà commencée, un joueur sans statut reste à renseigner : on ne lui
+ * invente pas une présence.
+ */
+export function initialAttendanceDraft(
+  playerNumbers: number[],
+  sheetStatuses: Record<number, string> | undefined,
+  offlineStatuses: Record<number, string> | null,
+): { statuses: TrainingAttendanceDraft; started: boolean } {
+  const statuses: TrainingAttendanceDraft = {}
+  let started = false
+  for (const number of playerNumbers) {
+    statuses[number] = knownStatus(sheetStatuses?.[number]?.trim() || offlineStatuses?.[number])
+    // Une valeur inconnue du classeur compte aussi : elle ne doit pas devenir une présence.
+    if (statuses[number] || sheetStatuses?.[number]?.trim()) started = true
+  }
+  if (!started) for (const number of playerNumbers) statuses[number] = 'P'
+  return { statuses, started }
+}

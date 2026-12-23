@@ -24,11 +24,14 @@ const NO_STATS: PlayerMatchEntry = { goals: 0, assists: 0, minutes: 0, played: f
 export function useTournamentMatchForm({
   tournament,
   match,
+  defaultDate,
   players,
   onSave,
 }: {
   tournament: TournamentItem
   match: TournamentMatchProgress | null
+  /** Jour proposé pour un nouveau match. */
+  defaultDate?: string
   players: PublicPlayer[]
   onSave: (payload: TournamentMatchFormPayload) => Promise<void>
 }) {
@@ -40,7 +43,7 @@ export function useTournamentMatchForm({
 
   const [stage, setStage] = useState(match?.stage || 'Poule')
   const [team, setTeam] = useState<'E1' | 'E2'>(defaultMatchTeam(tournament, match))
-  const [date, setDate] = useState(match?.date || tournament.startDate)
+  const [date, setDate] = useState(match?.date || defaultDate || tournament.startDate)
   const [kickoffTime, setKickoffTime] = useState(match?.kickoffTime || '')
   const [opponent, setOpponent] = useState(match?.opponent || '')
   const [periods, setPeriods] = useState<1 | 2 | 3>(match?.periods ?? tournament.periods)

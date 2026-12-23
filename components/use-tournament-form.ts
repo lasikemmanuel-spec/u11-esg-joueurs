@@ -27,6 +27,7 @@ export function useTournamentForm({
   setSaving,
   setError,
   reload,
+  onCreated,
 }: {
   formOpen: boolean
   setFormOpen: (open: boolean) => void
@@ -35,6 +36,7 @@ export function useTournamentForm({
   setSaving: (saving: boolean) => void
   setError: (error: string) => void
   reload: () => Promise<void>
+  onCreated: (tournamentId: string) => void
 }) {
   const [editingTournamentId, setEditingTournamentId] = useState<string | null>(null)
   const [name, setName] = useState('')
@@ -220,6 +222,7 @@ export function useTournamentForm({
       }
 
       close()
+      if (!isEditing) onCreated(result.tournament.id)
       await reload()
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'Impossible d’enregistrer le tournoi.')

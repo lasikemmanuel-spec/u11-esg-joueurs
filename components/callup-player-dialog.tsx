@@ -34,7 +34,7 @@ export function CallupPlayerDialog({
   const stats = player
     ? playerStats.find((entry) => entry.number === player.number) ?? {
         number: player.number,
-        name: `${player.firstName} ${player.lastName}`.trim(),
+        name: player.firstName,
         trainingRate: null,
         matchesCalled: null,
         callUpRate: null,

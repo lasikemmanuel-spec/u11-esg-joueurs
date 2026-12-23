@@ -364,7 +364,7 @@ export function PlayerCard({
   const status = IRE_STYLES[ireStatus(stats)]
   const matchPresenceRate = convocation?.presentRate ?? null
   const saturdayCallUpRate = convocation?.callUpRate ?? null
-  const playerName = player ? `${player.firstName} ${player.lastName}`.trim() : stats.name
+  const playerName = player ? player.firstName : stats.name
   const posDetails = getPositionDetails(player?.position ?? null)
 
   const encouragement = stats.trainingRate === null || matchPresenceRate === null
@@ -450,9 +450,6 @@ export function PlayerCard({
               <h3 className="break-words text-xl font-black text-foreground sm:text-2xl leading-tight">
                 {player.firstName}
               </h3>
-              <p className="break-words text-xs font-bold uppercase tracking-wider text-muted-foreground sm:text-sm">
-                {player.lastName}
-              </p>
             </div>
           ) : (
             <h3 className="break-words text-lg font-black uppercase tracking-wide text-foreground sm:text-xl">

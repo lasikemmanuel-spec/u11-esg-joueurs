@@ -588,9 +588,9 @@ export function TrainingAttendanceManager({
                       aria-pressed={selectedQuickStatus}
                       aria-label={quickStatus
                         ? currentStatus === quickStatus && quickStatus !== 'P'
-                          ? `Remettre ${player.firstName} ${player.lastName} présent`
-                          : `Marquer ${player.firstName} ${player.lastName} : ${STATUS_PRESENTATION[quickStatus].label}`
-                        : `Choisir un statut pour ${player.firstName} ${player.lastName}`}
+                          ? `Remettre ${player.firstName} présent`
+                          : `Marquer ${player.firstName} : ${STATUS_PRESENTATION[quickStatus].label}`
+                        : `Choisir un statut pour ${player.firstName}`}
                       onClick={() => {
                         if (!quickStatus) return
                         const nextStatus: TrainingAttendanceStatus =
@@ -604,7 +604,7 @@ export function TrainingAttendanceManager({
                     >
                       <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#14234e] to-[#26478c] text-lg font-black text-amber-300 shadow-md ring-2 ring-amber-300/50">{player.number}</span>
                       <span className="min-w-0 flex-1">
-                        <span className="block break-words text-sm font-black leading-snug text-foreground sm:text-base">{player.firstName} {player.lastName}</span>
+                        <span className="block break-words text-sm font-black leading-snug text-foreground sm:text-base">{player.firstName}</span>
                         {currentStatus && (
                           <span className={`mt-1 inline-flex max-w-full rounded-full border px-2 py-1 text-[9px] font-black leading-tight sm:text-[10px] ${STATUS_PRESENTATION[currentStatus].idle}`}>
                             {STATUS_PRESENTATION[currentStatus].label}
@@ -618,11 +618,11 @@ export function TrainingAttendanceManager({
                   ) : (
                     <div className="flex min-w-0 items-center gap-2">
                       <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#14234e] to-[#26478c] text-sm font-black text-amber-300 shadow-sm ring-2 ring-amber-300/50">{player.number}</span>
-                      <p className="min-w-0 flex-1 break-words text-sm font-black leading-snug text-foreground sm:text-base">{player.firstName} {player.lastName}</p>
+                      <p className="min-w-0 flex-1 break-words text-sm font-black leading-snug text-foreground sm:text-base">{player.firstName}</p>
                       <label className="shrink-0">
-                        <span className="sr-only">Statut de {player.firstName} {player.lastName}</span>
+                        <span className="sr-only">Statut de {player.firstName}</span>
                         <select
-                          aria-label={`Statut de ${player.firstName} ${player.lastName}`}
+                          aria-label={`Statut de ${player.firstName}`}
                           value={currentStatus}
                           onChange={(event) => {
                             const nextStatus = TRAINING_ATTENDANCE_STATUSES.find((status) => status.value === event.target.value)?.value ?? ''

@@ -145,7 +145,7 @@ export function SubstitutionEntryForm({
                       : 'border-white/15 bg-white/[0.06] text-white/85 hover:bg-white/10'
                   }`}
                 >
-                  ↓ {player.firstName} {player.lastName[0]}.
+                  ↓ {player.firstName}
                 </button>
                       )
                     })}
@@ -180,7 +180,7 @@ export function SubstitutionEntryForm({
                         : 'border-white/15 bg-white/[0.06] text-white/85 hover:bg-white/10'
                     }`}
                   >
-                    ↑ {player.firstName} {player.lastName[0]}.
+                    ↑ {player.firstName}
                   </button>
                 )
                     })}

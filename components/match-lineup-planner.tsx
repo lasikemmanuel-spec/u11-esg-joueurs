@@ -341,7 +341,7 @@ export function MatchLineupEntry({
   const selectedPlayerStats = selectedPlayer
     ? playerStats.find((stats) => stats.number === selectedPlayer.number) ?? {
         number: selectedPlayer.number,
-        name: `${selectedPlayer.firstName} ${selectedPlayer.lastName}`.trim(),
+        name: selectedPlayer.firstName,
         trainingRate: null,
         matchesCalled: null,
         callUpRate: null,
@@ -526,17 +526,17 @@ export function MatchLineupEntry({
                     <button
                       type="button"
                       onClick={() => setSelectedPlayerNumber(player.number)}
-                      aria-label={`Voir la fiche de ${player.firstName} ${player.lastName}`}
+                      aria-label={`Voir la fiche de ${player.firstName}`}
                       className="flex min-w-0 basis-full items-center gap-1 rounded-md text-left text-sm font-medium text-[#172554] underline-offset-2 hover:text-blue-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37] sm:basis-auto sm:flex-1"
                     >
-                      <span className="min-w-0 whitespace-normal break-words leading-snug">{player.firstName} <span className="font-bold uppercase">{player.lastName}</span></span>
+                      <span className="min-w-0 whitespace-normal break-words leading-snug">{player.firstName}</span>
                       <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-slate-400" />
                     </button>
-                    <div role="group" aria-label={`Action pour ${player.firstName} ${player.lastName}`} className="flex shrink-0 items-center gap-2">
+                    <div role="group" aria-label={`Action pour ${player.firstName}`} className="flex shrink-0 items-center gap-2">
                       <button
                         type="button"
                         title="Commence le match"
-                        aria-label={`${currentRole === 'starter' ? 'Retirer : ' : 'Choisir : '}commence le match pour ${player.firstName} ${player.lastName}`}
+                        aria-label={`${currentRole === 'starter' ? 'Retirer : ' : 'Choisir : '}commence le match pour ${player.firstName}`}
                         aria-pressed={currentRole === 'starter'}
                         disabled={currentRole !== 'starter' && starters.length >= maxStarters}
                         onClick={() => updateRole(player.number, 'starter')}
@@ -548,7 +548,7 @@ export function MatchLineupEntry({
                       <button
                         type="button"
                         title="Peut entrer en cours de jeu"
-                        aria-label={`${currentRole === 'substitute' ? 'Retirer : ' : 'Choisir : '}peut entrer en cours de jeu pour ${player.firstName} ${player.lastName}`}
+                        aria-label={`${currentRole === 'substitute' ? 'Retirer : ' : 'Choisir : '}peut entrer en cours de jeu pour ${player.firstName}`}
                         aria-pressed={currentRole === 'substitute'}
                         disabled={currentRole !== 'substitute' && substitutes.length >= maxSubstitutes}
                         onClick={() => updateRole(player.number, 'substitute')}
@@ -561,7 +561,7 @@ export function MatchLineupEntry({
                         <button
                           type="button"
                           title="Retirer ce choix"
-                          aria-label={`Retirer le choix pour ${player.firstName} ${player.lastName}`}
+                          aria-label={`Retirer le choix pour ${player.firstName}`}
                           onClick={() => updateRole(player.number, null)}
                           className={`${buttonClass} border-accent/50 bg-background text-muted-foreground hover:bg-muted`}
                         >

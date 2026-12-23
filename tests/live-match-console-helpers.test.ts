@@ -11,8 +11,8 @@ import {
 describe('playerName', () => {
   const players = [{ number: 7, firstName: 'Léo', lastName: 'Martin', position: null, transferStatus: null }]
 
-  it('affiche le prénom et le nom du joueur', () => {
-    expect(playerName(players, 7)).toBe('Léo Martin')
+  it('affiche seulement le prénom du joueur', () => {
+    expect(playerName(players, 7)).toBe('Léo')
   })
 
   it('retombe sur le numéro pour un joueur inconnu', () => {

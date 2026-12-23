@@ -206,7 +206,7 @@ export function CallupScheduleEntry({
     return [...players]
       .filter((player) => !normalizedQuery || `${player.firstName} ${player.lastName}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('fr-FR').includes(normalizedQuery))
       .sort((a, b) => statusPriority(a.number) - statusPriority(b.number) ||
-        a.lastName.localeCompare(b.lastName, 'fr') || a.firstName.localeCompare(b.firstName, 'fr'))
+        a.firstName.localeCompare(b.firstName, 'fr') || a.lastName.localeCompare(b.lastName, 'fr'))
   }, [players, query, selections])
 
   const selectedCount = Object.values(selections).filter(Boolean).length

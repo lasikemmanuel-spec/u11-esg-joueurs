@@ -102,7 +102,7 @@ function TournamentPlayersFieldset({
                   : 'border-border bg-background text-foreground hover:bg-muted'
               }`}
             >
-              <span className="truncate">{player.firstName} {player.lastName[0]}.</span>
+              <span className="truncate">{player.firstName}</span>
               <span className="text-[10px] opacity-70">{player.position || ''}</span>
             </button>
           )

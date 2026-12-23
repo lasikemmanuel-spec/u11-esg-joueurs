@@ -27,6 +27,7 @@ import { matchesSearch } from '@/lib/search'
 import {
   TRAINING_ATTENDANCE_STATUSES,
   initialAttendanceDraft,
+  isFutureTrainingDate,
   type TrainingAttendanceDraft,
   type TrainingAttendanceSession,
   type TrainingAttendanceStatus,
@@ -44,10 +45,11 @@ const ABSENCE_LABELS: Record<Exclude<TrainingAttendanceStatus, 'P'>, string> = {
   E: 'Exempt',
 }
 
-function nextTrainingDate() {
+/** Dernier mardi ou vendredi, aujourd'hui compris : une séance à venir ne se saisit pas. */
+function latestTrainingDate() {
   const date = new Date()
   date.setHours(12, 0, 0, 0)
-  while (date.getDay() !== 2 && date.getDay() !== 5) date.setDate(date.getDate() + 1)
+  while (date.getDay() !== 2 && date.getDay() !== 5) date.setDate(date.getDate() - 1)
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
 
@@ -89,7 +91,7 @@ export function TrainingAttendanceManager({
   const [error, setError] = useState('')
 
   useEffect(() => {
-    if (!date) setDate(nextTrainingDate())
+    if (!date) setDate(latestTrainingDate())
   }, [date])
 
   const savedSession = useMemo(() => sessions.find((session) => session.date === date), [sessions, date])
@@ -241,7 +243,8 @@ export function TrainingAttendanceManager({
 
   const cancellation = savedSession?.cancellation
   const busy = saving || cancellationSaving
-  const canSave = Boolean(date) && !loadError && !cancellation && players.length > 0 && missing === 0 && !busy
+  const upcoming = Boolean(date) && isFutureTrainingDate(date)
+  const canSave = Boolean(date) && !upcoming && !loadError && !cancellation && players.length > 0 && missing === 0 && !busy
 
   return (
     <section className="flex flex-col gap-3" aria-label="Présences aux entraînements">
@@ -378,9 +381,11 @@ export function TrainingAttendanceManager({
               <Save aria-hidden="true" className="mr-2 inline size-4" />
               {saving
                 ? 'Enregistrement…'
-                : missing > 0
-                  ? `${missing} à renseigner`
-                  : started ? 'Mettre à jour' : 'Enregistrer les présences'}
+                : upcoming
+                  ? 'Séance à venir : saisie le jour J'
+                  : missing > 0
+                    ? `${missing} à renseigner`
+                    : started ? 'Mettre à jour' : 'Enregistrer les présences'}
             </button>
           </footer>
 

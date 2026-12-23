@@ -3,7 +3,7 @@ import { getEducatorSession, hasEducatorAccess, isSameOriginRequest } from '@/li
 import { getRoster } from '@/lib/players'
 import { getTrainingCancellations } from '@/lib/training-cancellations'
 import { saveTrainingAttendance } from '@/lib/training-attendance'
-import { TRAINING_ATTENDANCE_STATUSES, type TrainingAttendanceEntry } from '@/lib/training-attendance-shared'
+import { TRAINING_ATTENDANCE_STATUSES, isFutureTrainingDate, type TrainingAttendanceEntry } from '@/lib/training-attendance-shared'
 import { MATCH_SEASON_END, MATCH_SEASON_START } from '@/lib/match-season'
 import { getClientIp, getUserAgent, logSecurityEvent } from '@/lib/security-logger'
 
@@ -69,6 +69,9 @@ export async function POST(request: Request) {
     date > MATCH_SEASON_END
   ) {
     return response({ error: 'Choisis une date valide de la saison en cours.' }, 400)
+  }
+  if (isFutureTrainingDate(date)) {
+    return response({ error: 'Cette séance n’a pas encore eu lieu. Les présences se saisissent le jour même ou après.' }, 400)
   }
   if (input.entries.length === 0 || input.entries.length > 60) {
     return response({ error: 'La liste des joueurs est invalide.' }, 400)

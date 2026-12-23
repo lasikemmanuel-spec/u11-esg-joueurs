@@ -10,7 +10,6 @@ vi.mock('@/lib/educator-auth', () => ({
 vi.mock('@/lib/players', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/players')>()),
   getRoster: vi.fn(),
-  isDateSuspicious: vi.fn(() => false),
 }))
 vi.mock('@/lib/stats', () => ({
   getStats: vi.fn(),
@@ -135,8 +134,6 @@ describe('server-rendered dashboard data access', () => {
       throw new Error('Expected the data quality panel.')
     }
     expect(panel.props).toEqual({
-      missingBirthDates: 0,
-      suspiciousBirthDates: 0,
       noPosition: 0,
       noTransfer: 1,
     })

@@ -127,19 +127,3 @@ export function withPlayerDisplayNames<T extends Pick<Player, 'firstName' | 'las
   const names = playerDisplayNames(players)
   return players.map((player, index) => ({ ...player, firstName: names[index] }))
 }
-
-export function ageOn(birthDate: string | null, reference = new Date()): number | null {
-  if (!birthDate) return null
-  const [d, m, y] = birthDate.split('/').map(Number)
-  if (!d || !m || !y) return null
-  let age = reference.getFullYear() - y
-  const beforeBirthday =
-    reference.getMonth() + 1 < m || (reference.getMonth() + 1 === m && reference.getDate() < d)
-  if (beforeBirthday) age--
-  return age
-}
-
-export function isDateSuspicious(player: Player, reference = new Date()) {
-  const age = ageOn(player.birthDate, reference)
-  return age !== null && (age < 6 || age > 14)
-}

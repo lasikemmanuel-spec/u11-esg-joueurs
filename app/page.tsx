@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { headers } from 'next/headers'
 import { getEducatorSession } from '@/lib/educator-auth'
 import { withSheetReadBatching } from '@/lib/google-sheets'
-import { getRoster, isDateSuspicious, withPlayerDisplayNames, type MatchDayPlayer, type PublicPlayer, type Roster } from '@/lib/players'
+import { getRoster, withPlayerDisplayNames, type MatchDayPlayer, type PublicPlayer, type Roster } from '@/lib/players'
 import { getStats, type StatsData } from '@/lib/stats'
 import { getConvocations, type ConvocationsData } from '@/lib/convocations'
 import { getMatchResults, type TeamMatchResults } from '@/lib/match-results'
@@ -157,8 +157,6 @@ export default async function Page() {
     ...(trainingAttendanceResult.error ? ['présences aux entraînements'] : []),
   ]
   const dataQuality = {
-    missingBirthDates: roster.players.filter((player) => !player.birthDate).length,
-    suspiciousBirthDates: roster.players.filter((player) => isDateSuspicious(player)).length,
     noPosition: roster.players.filter((player) => !player.position).length,
     noTransfer: roster.players.filter((player) => !player.transferStatus).length,
   }
@@ -198,8 +196,9 @@ export default async function Page() {
         {educator && <DataQualityPanel {...dataQuality} />}
       </DashboardTabs>
       <ScrollToTopButton />
+      {/* Sur mobile, la marge du bas garde le lien au-dessus de la barre de navigation fixe. */}
       {educator && (
-        <footer className="relative z-10 pb-6 pt-2 text-center">
+        <footer className="relative z-10 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-2 text-center xl:pb-6">
           <Link
             href="/confidentialite"
             className="text-xs text-muted-foreground/60 underline underline-offset-2 hover:text-muted-foreground"

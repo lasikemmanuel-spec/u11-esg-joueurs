@@ -28,7 +28,8 @@ import { matchesSearch } from '@/lib/search'
 import {
   TRAINING_ATTENDANCE_STATUSES,
   initialAttendanceDraft,
-  isFutureTrainingDate,
+  isTrainingEntryClosed,
+  trainingEntryOpeningDate,
   type TrainingAttendanceDraft,
   type TrainingAttendanceSession,
   type TrainingAttendanceStatus,
@@ -46,7 +47,7 @@ const ABSENCE_LABELS: Record<Exclude<TrainingAttendanceStatus, 'P'>, string> = {
   E: 'Exempt',
 }
 
-/** Dernier mardi ou vendredi, aujourd'hui compris : une séance à venir ne se saisit pas. */
+/** Dernier mardi ou vendredi, aujourd'hui compris : la séance du lendemain se choisit à la main. */
 function latestTrainingDate() {
   const date = new Date()
   date.setHours(12, 0, 0, 0)
@@ -244,7 +245,7 @@ export function TrainingAttendanceManager({
 
   const cancellation = savedSession?.cancellation
   const busy = saving || cancellationSaving
-  const upcoming = Boolean(date) && isFutureTrainingDate(date)
+  const upcoming = Boolean(date) && isTrainingEntryClosed(date)
   const canSave = Boolean(date) && !upcoming && !loadError && !cancellation && players.length > 0 && missing === 0 && !busy
 
   return (
@@ -318,7 +319,7 @@ export function TrainingAttendanceManager({
             <div role="status" className="rounded-2xl border border-border bg-card p-5 text-center shadow-sm">
               <CalendarClock aria-hidden="true" className="mx-auto size-8 text-muted-foreground" />
               <p className="mt-2 font-black text-foreground">Séance à venir</p>
-              <p className="mt-1 text-sm text-muted-foreground">Les présences pourront être saisies à partir du {formatDate(date)}.</p>
+              <p className="mt-1 text-sm text-muted-foreground">Les présences pourront être saisies à partir du {formatDate(trainingEntryOpeningDate(date))}.</p>
             </div>
           ) : (
             <>

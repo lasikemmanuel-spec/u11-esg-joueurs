@@ -6,7 +6,7 @@ import { WEEKDAY_INITIALS } from '@/components/team-planning-styles'
 import { MATCH_SEASON_END, MATCH_SEASON_START } from '@/lib/match-season'
 import { getPlanningMonthCalendarDays, shiftPlanningPeriod } from '@/lib/team-planning-calendar'
 import { formatDate, formatMonthName } from '@/lib/team-planning-display'
-import { isFutureTrainingDate } from '@/lib/training-attendance-shared'
+import { isTrainingEntryClosed } from '@/lib/training-attendance-shared'
 import { getAdjacentTrainingDates, type TrainingDayState } from '@/lib/training-history'
 
 const DAY_STATES: Record<TrainingDayState | 'upcoming', { label: string; className: string }> = {
@@ -37,7 +37,7 @@ export function TrainingDatePicker({
   // Une séance à venir n'est pas « à saisir » : elle ne peut pas encore l'être.
   const displayState = (day: string) => {
     const state = days.get(day)
-    return state === 'todo' && isFutureTrainingDate(day) ? 'upcoming' : state
+    return state === 'todo' && isTrainingEntryClosed(day) ? 'upcoming' : state
   }
   const state = displayState(date)
 

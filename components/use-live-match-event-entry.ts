@@ -1,0 +1,259 @@
+'use client'
+
+import { useMemo, useState } from 'react'
+import type { useLiveMatchSession } from '@/components/use-live-match-session'
+import { editLiveEvent } from '@/lib/live-match-controls'
+import {
+  calculateLiveMatchSummary,
+  getLiveMinute,
+  getLivePlayersAtMinute,
+  getLivePlayersOnPitch,
+  insertLiveMatchEvent,
+  type LiveMatchEvent,
+  type LiveMatchSession,
+} from '@/lib/live-match-shared'
+import type { PublicPlayer } from '@/lib/players'
+
+type LiveSessionState = ReturnType<typeof useLiveMatchSession>
+
+/**
+ * Saisie des buts et des remplacements (minute, buteur, passeur, entrant, sortant)
+ * et correction d'un événement déjà saisi. Chaque changement est refusé s'il casse
+ * la chronologie du match.
+ */
+export function useLiveMatchEventEntry({
+  live,
+  players,
+  currentMatchMinute,
+}: {
+  live: LiveSessionState
+  players: PublicPlayer[]
+  currentMatchMinute: number
+}) {
+  const { session, now, saving, setError, persistSession } = live
+  const [eventMinuteOverride, setEventMinuteOverride] = useState<string | null>(null)
+  const [scorerNumber, setScorerNumber] = useState('')
+  const [assistNumber, setAssistNumber] = useState('')
+  const [playerOut, setPlayerOut] = useState('')
+  const [playerIn, setPlayerIn] = useState('')
+  const [editingEventId, setEditingEventId] = useState<string | null>(null)
+  const [editingEventMinute, setEditingEventMinute] = useState('')
+  const [editingEventScorerNumber, setEditingEventScorerNumber] = useState('')
+  const [editingEventAssistNumber, setEditingEventAssistNumber] = useState('')
+
+  const eventMinute = session
+    ? eventMinuteOverride === null ? currentMatchMinute : Number(eventMinuteOverride)
+    : 1
+  const eventMinuteForLineup = Number.isSafeInteger(eventMinute) && eventMinute >= 1
+    ? eventMinute
+    : currentMatchMinute
+  const onPitch = useMemo(
+    () => session ? getLivePlayersOnPitch(session) : new Set<number>(),
+    [session],
+  )
+  const activePlayerOptions = useMemo(
+    () => players
+      .filter((player) => onPitch.has(player.number))
+      .map((player) => ({
+        value: String(player.number),
+        label: player.firstName,
+        secondary: player.position,
+      })),
+    [onPitch, players],
+  )
+  const assistPlayerOptions = useMemo(
+    () => activePlayerOptions.filter((option) => option.value !== scorerNumber),
+    [activePlayerOptions, scorerNumber],
+  )
+  const playersAtEventMinute = useMemo(
+    () => session ? getLivePlayersAtMinute(session, eventMinuteForLineup) : new Set<number>(),
+    [eventMinuteForLineup, session],
+  )
+  const benchPlayers = useMemo(
+    () => players.filter((player) => session &&
+      [...session.starters, ...session.substitutes].includes(player.number) &&
+      !playersAtEventMinute.has(player.number),
+    ),
+    [playersAtEventMinute, players, session],
+  )
+  const substitutionPitchPlayers = useMemo(
+    () => players.filter((player) => playersAtEventMinute.has(player.number)),
+    [playersAtEventMinute, players],
+  )
+
+  /** Enregistre la session si sa chronologie reste valide ; sinon affiche l'erreur et renvoie false. */
+  const persistIfValid = async (nextSession: LiveMatchSession, fallbackError: string) => {
+    try {
+      calculateLiveMatchSummary(nextSession, now)
+    } catch (eventError) {
+      setError(eventError instanceof Error ? eventError.message : fallbackError)
+      return false
+    }
+    await persistSession(nextSession)
+    return true
+  }
+
+  const saveEvent = async (event: LiveMatchEvent) => {
+    if (!session) return
+    const nextSession = insertLiveMatchEvent(session, event)
+    try {
+      calculateLiveMatchSummary(nextSession, now)
+    } catch (eventError) {
+      setError(eventError instanceof Error ? eventError.message : 'Ce changement ne correspond pas à la chronologie du match.')
+      throw eventError
+    }
+    await persistSession(nextSession)
+    setEventMinuteOverride(null)
+  }
+
+  const isValidEventMinute = () => {
+    if (Number.isSafeInteger(eventMinute) && eventMinute >= 1 && eventMinute <= currentMatchMinute) return true
+    setError(`Saisis une minute entre 1 et ${currentMatchMinute}.`)
+    return false
+  }
+
+  const addGoal = async (side: 'for' | 'against') => {
+    if (!session) return false
+    if (!isValidEventMinute()) return false
+    const minute = eventMinute
+    const event: LiveMatchEvent = side === 'against'
+      ? { id: crypto.randomUUID(), kind: 'goal', side, minute }
+      : {
+          id: crypto.randomUUID(),
+          kind: 'goal',
+          side,
+          minute,
+          ...(scorerNumber ? { scorerNumber: Number(scorerNumber) } : {}),
+          ...(assistNumber ? { assistNumber: Number(assistNumber) } : {}),
+        }
+    await saveEvent(event)
+    setScorerNumber('')
+    setAssistNumber('')
+    return true
+  }
+
+  const addSubstitution = async () => {
+    if (!session || !playerOut || !playerIn) return false
+    if (!isValidEventMinute()) return false
+    await saveEvent({
+      id: crypto.randomUUID(),
+      kind: 'substitution',
+      minute: Number(eventMinute),
+      playerOut: Number(playerOut),
+      playerIn: Number(playerIn),
+    })
+    setPlayerOut('')
+    setPlayerIn('')
+    return true
+  }
+
+  const changeScorer = (nextScorer: string) => {
+    setScorerNumber(nextScorer)
+    if (nextScorer && nextScorer === assistNumber) setAssistNumber('')
+  }
+
+  const changeSubstitutionMinute = (minute: string) => {
+    setEventMinuteOverride(minute)
+    setPlayerOut('')
+    setPlayerIn('')
+  }
+
+  const cancelEdit = () => {
+    setEditingEventId(null)
+    setEditingEventMinute('')
+    setEditingEventScorerNumber('')
+    setEditingEventAssistNumber('')
+  }
+
+  const startEdit = (event: LiveMatchEvent) => {
+    const isGoalFor = event.kind === 'goal' && event.side === 'for'
+    setEditingEventId(event.id)
+    setEditingEventMinute(String(event.minute))
+    setEditingEventScorerNumber(isGoalFor && event.scorerNumber ? String(event.scorerNumber) : '')
+    setEditingEventAssistNumber(isGoalFor && event.assistNumber ? String(event.assistNumber) : '')
+    setError('')
+  }
+
+  const saveEventEdit = async (eventId: string) => {
+    if (!session) return
+    const minute = Number(editingEventMinute)
+    if (!Number.isSafeInteger(minute) || minute < 1 || minute > getLiveMinute(session, now)) {
+      setError(`Saisis une minute entre 1 et ${getLiveMinute(session, now)}.`)
+      return
+    }
+    if (editingEventScorerNumber && editingEventAssistNumber && editingEventScorerNumber === editingEventAssistNumber) {
+      setError('Le buteur et le passeur doivent être deux joueurs différents.')
+      return
+    }
+    const nextSession = editLiveEvent(session, eventId, {
+      minute,
+      scorerNumber: editingEventScorerNumber,
+      assistNumber: editingEventAssistNumber,
+    })
+    if (await persistIfValid(nextSession, 'Cette modification rend la chronologie du match invalide.')) cancelEdit()
+  }
+
+  const removeEvent = async (eventId: string) => {
+    if (!session) return
+    const nextSession = { ...session, events: session.events.filter((event) => event.id !== eventId) }
+    await persistIfValid(nextSession, 'Cette suppression rend la chronologie du match invalide.')
+  }
+
+  /** Vide les saisies en cours, par exemple après une réinitialisation du match. */
+  const resetEntry = () => {
+    setEventMinuteOverride(null)
+    setScorerNumber('')
+    setAssistNumber('')
+    setPlayerOut('')
+    setPlayerIn('')
+  }
+
+  const minuteValue = eventMinuteOverride ?? currentMatchMinute
+
+  return {
+    onPitch,
+    goalEntryProps: {
+      currentMatchMinute,
+      minuteValue,
+      saving,
+      scorerNumber,
+      assistNumber,
+      activePlayerOptions,
+      assistPlayerOptions,
+      onMinuteChange: setEventMinuteOverride,
+      onScorerChange: changeScorer,
+      onAssistChange: setAssistNumber,
+    },
+    substitutionFormProps: {
+      currentMatchMinute,
+      minuteValue,
+      saving,
+      playerOut,
+      playerIn,
+      pitchPlayers: substitutionPitchPlayers,
+      benchPlayers,
+      onMinuteChange: changeSubstitutionMinute,
+      onPlayerOutChange: setPlayerOut,
+      onPlayerInChange: setPlayerIn,
+    },
+    eventEditing: {
+      editingEventId,
+      editingEventMinute,
+      editingEventScorerNumber,
+      editingEventAssistNumber,
+      onEditingMinuteChange: setEditingEventMinute,
+      onEditingScorerChange: (number: string) => {
+        setEditingEventScorerNumber(number)
+        if (number === editingEventAssistNumber) setEditingEventAssistNumber('')
+      },
+      onEditingAssistChange: setEditingEventAssistNumber,
+      onEdit: startEdit,
+      onCancelEdit: cancelEdit,
+      onSaveMinute: (eventId: string) => void saveEventEdit(eventId).catch(() => undefined),
+      onRemove: (eventId: string) => void removeEvent(eventId).catch(() => undefined),
+    },
+    addGoal,
+    addSubstitution,
+    resetEntry,
+  }
+}

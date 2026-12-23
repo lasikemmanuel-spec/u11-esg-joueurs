@@ -199,6 +199,7 @@ describe('matchs', () => {
     ]
     expect(findPreviousLineup(matches, 'm-3')).toEqual({ starters: [4, 7], substitutes: [9] })
     expect(findPreviousLineup(matches, 'm-1')).toBeNull()
+    expect(findPreviousLineup(matches, null)).not.toBeNull()
   })
 
   it('affiche le score, les tirs au but et l’état du direct', () => {

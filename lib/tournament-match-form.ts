@@ -1,13 +1,15 @@
 import type { TournamentItem, TournamentMatchFormPayload } from '@/lib/tournament-display'
 import type { TournamentMatchProgress, TournamentPlayerMatchStat } from '@/lib/tournaments-shared'
 
-export type PlayerMatchEntry = { goals: number; assists: number; minutes: number; played: boolean }
+/** Ligne d'un joueur : a joué ou non, titulaire ou remplaçant, et ses statistiques. */
+export type PlayerMatchEntry = { goals: number; assists: number; minutes: number; played: boolean; starter: boolean }
 
-const EMPTY_ENTRY: PlayerMatchEntry = { goals: 0, assists: 0, minutes: 0, played: true }
+const EMPTY_ENTRY: PlayerMatchEntry = { goals: 0, assists: 0, minutes: 0, played: true, starter: false }
 
 /**
  * Lignes joueurs au départ du formulaire : les convoqués sont cochés comme ayant joué ;
- * pour un match déjà saisi, seuls ceux qui ont joué restent cochés et leurs stats sont reprises.
+ * pour un match déjà saisi, seuls ceux qui ont joué restent cochés, avec leur rôle
+ * (titulaire ou remplaçant) et leurs stats.
  */
 export function buildInitialPlayerEntries(
   convokedPlayers: number[],
@@ -25,9 +27,34 @@ export function buildInitialPlayerEntries(
     for (const [number, entry] of map.entries()) entry.played = playedSet.has(number)
   }
   for (const stat of match.players) {
-    map.set(stat.number, { goals: stat.goals, assists: stat.assists, minutes: stat.minutes, played: true })
+    map.set(stat.number, { goals: stat.goals, assists: stat.assists, minutes: stat.minutes, played: true, starter: false })
+  }
+  for (const number of match.starters) {
+    const entry = map.get(number)
+    if (entry) entry.starter = true
   }
   return map
+}
+
+/** Applique une composition (ex. celle du match précédent) : ses joueurs jouent, les autres non. */
+export function applyLineupToEntries(
+  entries: Map<number, PlayerMatchEntry>,
+  lineup: { starters: number[]; substitutes: number[] },
+) {
+  const next = new Map<number, PlayerMatchEntry>()
+  for (const [number, entry] of entries) next.set(number, { ...entry, played: false, starter: false })
+  for (const number of [...lineup.starters, ...lineup.substitutes]) {
+    const entry = next.get(number) ?? { ...EMPTY_ENTRY }
+    next.set(number, { ...entry, played: true, starter: lineup.starters.includes(number) })
+  }
+  return next
+}
+
+/** Nombre de titulaires cochés. */
+export function countStarters(entries: Map<number, PlayerMatchEntry>) {
+  let total = 0
+  for (const entry of entries.values()) if (entry.played && entry.starter) total += 1
+  return total
 }
 
 export function countAttributedGoals(entries: Map<number, PlayerMatchEntry>) {
@@ -36,16 +63,25 @@ export function countAttributedGoals(entries: Map<number, PlayerMatchEntry>) {
   return total
 }
 
-/** Joueurs qui ont joué, et statistiques des seuls joueurs qui ont marqué, passé ou des minutes. */
+/**
+ * Joueurs qui ont joué, composition et statistiques des seuls joueurs qui ont marqué, passé ou des minutes.
+ * Sans aucun titulaire choisi, la composition reste vide : on ne sait pas qui a commencé.
+ */
 export function collectPlayerStats(entries: Map<number, PlayerMatchEntry>) {
   const players: TournamentPlayerMatchStat[] = []
   const playedPlayers: number[] = []
+  const starters: number[] = []
+  const bench: number[] = []
   for (const [number, entry] of entries.entries()) {
     const hasStats = entry.goals > 0 || entry.assists > 0 || entry.minutes > 0
-    if (entry.played || hasStats) playedPlayers.push(number)
+    if (entry.played || hasStats) {
+      playedPlayers.push(number)
+      if (entry.starter) starters.push(number)
+      else bench.push(number)
+    }
     if (hasStats) players.push({ number, minutes: entry.minutes, goals: entry.goals, assists: entry.assists })
   }
-  return { players, playedPlayers }
+  return { players, playedPlayers, starters, substitutes: starters.length > 0 ? bench : [] }
 }
 
 export type MatchFormFields = {
@@ -65,6 +101,9 @@ export type MatchFormFields = {
   shootoutAgainst: string
   isLiveRecorded: boolean
   editLiveStats: boolean
+  playersOnPitch: number
+  /** Direct lancé : la composition appartient au direct et n'est pas envoyée. */
+  lineupLocked: boolean
   entries: Map<number, PlayerMatchEntry>
 }
 
@@ -100,7 +139,10 @@ export function buildMatchPayload(fields: MatchFormFields): { payload: Tournamen
   const shootout = isDrawScore(fields) && fields.hasShootout
     ? { goalsFor: Math.max(0, Number(fields.shootoutFor) || 0), goalsAgainst: Math.max(0, Number(fields.shootoutAgainst) || 0) }
     : null
-  const { players, playedPlayers } = collectPlayerStats(fields.entries)
+  const { players, playedPlayers, starters, substitutes } = collectPlayerStats(fields.entries)
+  if (!fields.lineupLocked && starters.length > fields.playersOnPitch) {
+    return { error: `Maximum ${fields.playersOnPitch} titulaires sur le terrain pour ce tournoi.` }
+  }
 
   return {
     payload: {
@@ -116,6 +158,7 @@ export function buildMatchPayload(fields: MatchFormFields): { payload: Tournamen
       goalsAgainst,
       shootout,
       playedPlayers,
+      ...(fields.lineupLocked ? {} : { starters, substitutes }),
       players,
       editStats: fields.isLiveRecorded ? fields.editLiveStats : true,
     },

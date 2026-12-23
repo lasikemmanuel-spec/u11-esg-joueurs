@@ -26,6 +26,9 @@ export type TournamentMatchFormPayload = {
   goalsAgainst: number | null
   shootout: { goalsFor: number; goalsAgainst: number } | null
   playedPlayers: number[]
+  /** Absents quand un direct lancé garde sa propre composition. */
+  starters?: number[]
+  substitutes?: number[]
   players: TournamentPlayerMatchStat[]
   editStats?: boolean
 }
@@ -163,12 +166,13 @@ export function findFirstMatch<T extends Pick<TournamentMatchProgress, 'date' | 
   return [...matches].sort((a, b) => a.date.localeCompare(b.date) || a.matchNumber - b.matchNumber)[0]
 }
 
-/** Dernière composition saisie avant ce match, pour la proposer à nouveau. */
+/** Dernière composition saisie avant ce match (ou avant un nouveau match), pour la proposer à nouveau. */
 export function findPreviousLineup(
   matches: Pick<TournamentMatchProgress, 'id' | 'starters' | 'substitutes'>[],
-  matchId: string,
+  matchId: string | null,
 ) {
-  const index = matches.findIndex((match) => match.id === matchId)
+  const found = matchId ? matches.findIndex((match) => match.id === matchId) : -1
+  const index = found === -1 ? matches.length : found
   for (let i = index - 1; i >= 0; i -= 1) {
     const candidate = matches[i]
     if (candidate.starters.length > 0) {

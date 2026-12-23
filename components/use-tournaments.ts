@@ -92,7 +92,7 @@ export function useTournaments({ refreshToken, onLoadedEmpty }: { refreshToken: 
       matchId = added.match.id
     }
 
-    if (payload.matchId || (payload.goalsFor !== null && payload.goalsAgainst !== null)) {
+    if (payload.matchId || (payload.goalsFor !== null && payload.goalsAgainst !== null) || (payload.starters?.length ?? 0) > 0) {
       await postJson(TOURNAMENTS_API, {
         action: 'updateMatch',
         tournamentId,
@@ -107,6 +107,8 @@ export function useTournaments({ refreshToken, onLoadedEmpty }: { refreshToken: 
         goalsAgainst: payload.goalsAgainst,
         shootout: payload.shootout,
         playedPlayers: payload.playedPlayers,
+        starters: payload.starters,
+        substitutes: payload.substitutes,
         players: payload.players,
         editStats: payload.editStats,
       }, 'Impossible d’enregistrer le résultat du match.')

@@ -205,6 +205,7 @@ export function TournamentManager({
           tournament={matchDialog.tournament}
           match={matchDialog.match}
           players={players}
+          previousLineup={findPreviousLineup(matchDialog.tournament.matches, matchDialog.match?.id ?? null)}
           saving={saving}
           onClose={() => setMatchDialog(null)}
           onSave={(payload) => tournaments.saveMatch(matchDialog.tournament.id, payload, () => setMatchDialog(null))}

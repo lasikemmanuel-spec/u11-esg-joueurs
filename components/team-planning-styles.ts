@@ -60,14 +60,6 @@ export const EVENT_MARKER_COLORS: Record<PlanningEvent['type'], string> = {
   cohesion: 'bg-rose-600',
 }
 
-export const EVENT_SHORT_LABELS: Record<PlanningEvent['type'], string> = {
-  training: 'En',
-  match: 'Ma',
-  tournament: 'To',
-  meeting: 'Ré',
-  cohesion: 'Co',
-}
-
 export const PLANNING_VIEWS: { id: PlanningPeriodView; label: string }[] = [
   { id: 'week', label: 'Semaine' },
   { id: 'month', label: 'Mois' },

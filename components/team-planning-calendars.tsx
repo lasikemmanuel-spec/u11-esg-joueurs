@@ -1,9 +1,7 @@
 'use client'
 
 import {
-  EVENT_COLORS,
   EVENT_MARKER_COLORS,
-  EVENT_SHORT_LABELS,
   TYPE_LABELS,
   WEEKDAY_INITIALS,
   WEEKDAY_LABELS,
@@ -77,37 +75,14 @@ export function PlanningMonthCalendar({
                   {dayOfMonth(dateKey)}
                 </time>
               </div>
-              <div className="mt-1 hidden space-y-0.5 sm:block">
-                {dateEvents.slice(0, 2).map((event) => (
-                  <div
-                    key={event.id}
-                    title={event.title}
-                    className={`truncate rounded px-1 py-0.5 text-[10px] font-semibold ${EVENT_COLORS[event.type].badge}`}
-                  >
-                    {event.title}
-                  </div>
-                ))}
-                {dateEvents.length > 2 && (
-                  <span className="block px-1 text-[9px] font-semibold text-muted-foreground">
-                    +{dateEvents.length - 2} autres
-                  </span>
-                )}
-              </div>
-              <div className="mt-1 flex flex-col gap-0.5 sm:hidden">
-                {dateEvents.slice(0, 2).map((event) => (
+              <div aria-hidden="true" className="mt-1 flex flex-col gap-1">
+                {dateEvents.map((event) => (
                   <span
                     key={event.id}
                     title={`${TYPE_LABELS[event.type]} : ${event.title}`}
-                    className={`block truncate rounded px-0.5 py-0.5 text-center text-[8px] font-bold leading-tight ${EVENT_COLORS[event.type].badge}`}
-                  >
-                    {EVENT_SHORT_LABELS[event.type]}
-                  </span>
+                    className={`block h-2 rounded-full sm:h-3 ${EVENT_MARKER_COLORS[event.type]}`}
+                  />
                 ))}
-                {dateEvents.length > 2 && (
-                  <span className="text-center text-[8px] font-bold leading-tight text-muted-foreground">
-                    +{dateEvents.length - 2}
-                  </span>
-                )}
               </div>
               {dateEvents.length > 0 && (
                 <span className="sr-only">

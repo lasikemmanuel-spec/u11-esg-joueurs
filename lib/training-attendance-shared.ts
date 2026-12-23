@@ -23,10 +23,17 @@ export type TrainingAttendanceEntry = {
 
 export type TrainingAttendanceDraft = Record<number, TrainingAttendanceStatus | ''>
 
-/** Une séance à venir ne se saisit pas encore. « Aujourd'hui » s'entend à l'heure de Paris. */
-export function isFutureTrainingDate(date: string, now = new Date()) {
+/** Jour à partir duquel la séance se saisit : la veille. */
+export function trainingEntryOpeningDate(date: string) {
+  const day = new Date(`${date}T12:00:00Z`)
+  day.setUTCDate(day.getUTCDate() - 1)
+  return day.toISOString().slice(0, 10)
+}
+
+/** La saisie ouvre la veille de la séance. « Aujourd'hui » s'entend à l'heure de Paris. */
+export function isTrainingEntryClosed(date: string, now = new Date()) {
   // La locale en-CA écrit les dates au format AAAA-MM-JJ, comparable tel quel.
-  return date > new Intl.DateTimeFormat('en-CA', {
+  return trainingEntryOpeningDate(date) > new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Europe/Paris',
     year: 'numeric',
     month: '2-digit',

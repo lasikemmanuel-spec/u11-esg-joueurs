@@ -22,7 +22,7 @@ vi.mock('@/lib/security-logger', () => ({
 
 import { POST } from '@/app/api/educators/training-attendance/route'
 import { saveTrainingAttendance } from '@/lib/training-attendance'
-import { isFutureTrainingDate } from '@/lib/training-attendance-shared'
+import { isTrainingEntryClosed } from '@/lib/training-attendance-shared'
 
 function save(date: string) {
   return POST(new Request('https://club.test/api/educators/training-attendance', {
@@ -54,8 +54,13 @@ describe('présences : pas de saisie sur une séance à venir', () => {
     expect(saveTrainingAttendance).toHaveBeenCalledOnce()
   })
 
-  it('change de jour à minuit, heure de Paris', () => {
-    expect(isFutureTrainingDate('2026-12-24', new Date('2026-12-23T22:59:00Z'))).toBe(true)
-    expect(isFutureTrainingDate('2026-12-24', new Date('2026-12-23T23:00:00Z'))).toBe(false)
+  it('accepte la veille de la séance', async () => {
+    expect((await save('2026-12-24')).status).toBe(200)
+    expect(saveTrainingAttendance).toHaveBeenCalledOnce()
+  })
+
+  it('ouvre la saisie la veille à minuit, heure de Paris', () => {
+    expect(isTrainingEntryClosed('2026-12-25', new Date('2026-12-23T22:59:00Z'))).toBe(true)
+    expect(isTrainingEntryClosed('2026-12-25', new Date('2026-12-23T23:00:00Z'))).toBe(false)
   })
 })

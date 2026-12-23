@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import dynamic from 'next/dynamic'
-import { ChevronLeft, History } from 'lucide-react'
+import { ChevronLeft, ClipboardList } from 'lucide-react'
 import type { TrainingAttendanceView } from '@/components/training-attendance-manager'
 import type { TeamMatchResults } from '@/lib/match-results'
 import type { PublicPlayer } from '@/lib/players'
@@ -45,10 +45,10 @@ export function DashboardPlanningTab({
           <button
             type="button"
             onClick={() => setTraining({ date: null, view: 'history' })}
-            className="mx-auto inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 text-sm font-bold text-foreground transition hover:bg-muted md:max-w-2xl 2xl:max-w-3xl"
+            className="mx-auto inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-sky-700 px-4 text-sm font-bold text-white shadow-sm transition hover:bg-sky-800 md:max-w-2xl 2xl:max-w-3xl"
           >
-            <History aria-hidden="true" className="size-4" />
-            Historique des entraînements
+            <ClipboardList aria-hidden="true" className="size-4" />
+            Gestion entraînement
           </button>
         )}
         <TeamPlanning

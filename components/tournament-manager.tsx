@@ -16,6 +16,7 @@ import {
   comparePlayersByName,
   findPreviousLineup,
   getAttachableCalendarMatches,
+  isLineupReady,
   rosterName,
   shortRosterName,
   sortTournamentsForDisplay,
@@ -32,7 +33,7 @@ type Props = {
   onLaunchLive: (target: TournamentLiveTarget) => void
 }
 
-type MatchDialogState = { tournament: TournamentItem; match: TournamentMatchProgress | null }
+type MatchDialogState = { tournament: TournamentItem; match: TournamentMatchProgress | null; date?: string }
 type LineupDialogState = { tournament: TournamentItem; match: TournamentMatchProgress }
 
 export function TournamentManager({
@@ -60,6 +61,8 @@ export function TournamentManager({
     setSaving: tournaments.setSaving,
     setError: tournaments.setError,
     reload: tournaments.load,
+    // Le tournoi créé s'ouvre directement sur sa première étape : les convocations.
+    onCreated: setOpenTournamentId,
   })
 
   const sortedPlayers = useMemo(() => [...players].sort(comparePlayersByName), [players])
@@ -84,16 +87,27 @@ export function TournamentManager({
     void tournaments.removeMatch(tournament.id, match.id)
   }
 
-  /** Un direct déjà commencé reprend tel quel ; sinon on choisit d'abord la composition. */
+  /** Le direct s'ouvre si la compo est prête ou s'il a déjà commencé ; sinon on passe d'abord par la compo. */
   const openLive = (tournament: TournamentItem, match: TournamentMatchProgress) => {
-    if (match.isLiveInProgress || match.isLiveAwaitingValidation) {
+    if (match.isLiveInProgress || match.isLiveAwaitingValidation || isLineupReady(match, tournament.convokedPlayers)) {
       onLaunchLive(buildLiveTarget(tournament, match))
       return
     }
     setLineupDialog({ tournament, match })
   }
 
-  const confirmLineup = async (
+  const saveLineup = async (
+    tournament: TournamentItem,
+    match: TournamentMatchProgress,
+    starters: number[],
+    substitutes: number[],
+  ) => {
+    await tournaments.saveLineup(tournament, match.id, starters, substitutes)
+    setLineupDialog(null)
+    await tournaments.load()
+  }
+
+  const saveLineupAndLaunch = async (
     tournament: TournamentItem,
     match: TournamentMatchProgress,
     starters: number[],
@@ -177,7 +191,8 @@ export function TournamentManager({
                 onEdit={() => form.startEdit(tournament)}
                 onRemove={() => removeTournament(tournament)}
                 onEditConvocations={() => setConvocationTournament(tournament)}
-                onAddMatch={() => setMatchDialog({ tournament, match: null })}
+                onAddMatch={(date) => setMatchDialog({ tournament, match: null, date })}
+                onEditLineup={(match) => setLineupDialog({ tournament, match })}
                 onEditMatch={(match) => setMatchDialog({ tournament, match })}
                 onOpenLive={(match) => openLive(tournament, match)}
                 onRemoveMatch={(match) => removeMatch(tournament, match)}
@@ -196,7 +211,7 @@ export function TournamentManager({
         <div className="rounded-2xl border border-dashed border-border p-8 text-center">
           <Trophy aria-hidden="true" className="mx-auto size-8 text-amber-500" />
           <p className="mt-2 text-sm font-black">Aucun tournoi enregistré</p>
-          <p className="mt-1 text-xs text-muted-foreground">Crée le tournoi, puis ajoute les matchs.</p>
+          <p className="mt-1 text-xs text-muted-foreground">Crée le tournoi, convoque les joueurs, puis ajoute les matchs.</p>
         </div>
       ) : null}
 
@@ -204,6 +219,7 @@ export function TournamentManager({
         <TournamentMatchFormDialog
           tournament={matchDialog.tournament}
           match={matchDialog.match}
+          defaultDate={matchDialog.date}
           players={players}
           saving={saving}
           onClose={() => setMatchDialog(null)}
@@ -229,7 +245,8 @@ export function TournamentManager({
           previousLineup={findPreviousLineup(lineupDialog.tournament.matches, lineupDialog.match.id)}
           saving={saving}
           onClose={() => setLineupDialog(null)}
-          onConfirm={(starters, substitutes) => confirmLineup(lineupDialog.tournament, lineupDialog.match, starters, substitutes)}
+          onSave={(starters, substitutes) => saveLineup(lineupDialog.tournament, lineupDialog.match, starters, substitutes)}
+          onLaunch={(starters, substitutes) => saveLineupAndLaunch(lineupDialog.tournament, lineupDialog.match, starters, substitutes)}
         />
       )}
     </section>

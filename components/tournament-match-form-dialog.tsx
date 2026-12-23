@@ -120,6 +120,7 @@ function DayAndDuration({ form, tournament }: { form: TournamentMatchForm; tourn
 export function TournamentMatchFormDialog({
   tournament,
   match,
+  defaultDate,
   players,
   saving,
   onClose,
@@ -127,12 +128,13 @@ export function TournamentMatchFormDialog({
 }: {
   tournament: TournamentItem
   match: TournamentMatchProgress | null
+  defaultDate?: string
   players: PublicPlayer[]
   saving: boolean
   onClose: () => void
   onSave: (payload: TournamentMatchFormPayload) => Promise<void>
 }) {
-  const form = useTournamentMatchForm({ tournament, match, players, onSave })
+  const form = useTournamentMatchForm({ tournament, match, defaultDate, players, onSave })
   useCloseOnEscape(onClose, saving)
 
   return (

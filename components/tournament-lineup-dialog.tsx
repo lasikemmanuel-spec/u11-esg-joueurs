@@ -13,7 +13,7 @@ function extraPlayers(numbers: number[], convokedPlayers: number[]) {
   return numbers.filter((n) => !convokedSet.has(n))
 }
 
-/** Choix des titulaires avant de lancer le direct ; les autres joueurs du groupe vont sur le banc. */
+/** Choix des titulaires d'un match, à enregistrer pour plus tard ou à lancer en direct ; les autres joueurs du groupe vont sur le banc. */
 export function TournamentLineupDialog({
   tournament,
   match,
@@ -21,7 +21,8 @@ export function TournamentLineupDialog({
   previousLineup,
   saving,
   onClose,
-  onConfirm,
+  onSave,
+  onLaunch,
 }: {
   tournament: TournamentItem
   match: TournamentMatchProgress
@@ -29,7 +30,8 @@ export function TournamentLineupDialog({
   previousLineup: { starters: number[]; substitutes: number[] } | null
   saving: boolean
   onClose: () => void
-  onConfirm: (starters: number[], substitutes: number[]) => Promise<void>
+  onSave: (starters: number[], substitutes: number[]) => Promise<void>
+  onLaunch: (starters: number[], substitutes: number[]) => Promise<void>
 }) {
   const { convokedPlayers, playersOnPitch } = tournament
   const playerMap = useMemo(() => new Map(players.map((p) => [p.number, p])), [players])
@@ -85,15 +87,15 @@ export function TournamentLineupDialog({
     setSelectedExtras(extraPlayers([...previousLineup.starters, ...previousLineup.substitutes], convokedPlayers))
   }
 
-  const launch = async () => {
+  const submit = async (action: typeof onSave) => {
     if (selectedStarters.length === 0) {
-      setError('Sélectionne au moins 1 titulaire avant de lancer le direct.')
+      setError('Sélectionne au moins 1 titulaire.')
       return
     }
     try {
-      await onConfirm(selectedStarters, substitutes)
+      await action(selectedStarters, substitutes)
     } catch (confirmError) {
-      setError(confirmError instanceof Error ? confirmError.message : 'Impossible de lancer le direct.')
+      setError(confirmError instanceof Error ? confirmError.message : 'Impossible d’enregistrer la composition.')
     }
   }
 
@@ -103,7 +105,7 @@ export function TournamentLineupDialog({
         <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-[#172554] px-4 py-3 text-white sm:px-5">
           <div>
             <p className="text-[10px] font-black uppercase tracking-[0.16em] text-amber-300">
-              Direct · {match.stage || `Match ${match.matchNumber}`} · {match.periods} × {match.minutesPerPeriod} min
+              {match.stage || `Match ${match.matchNumber}`} · {match.periods} × {match.minutesPerPeriod} min
             </p>
             <h3 id="tournament-lineup-dialog-title" className="text-lg font-black">
               Composition vs {match.opponent || 'Adversaire'}
@@ -204,7 +206,7 @@ export function TournamentLineupDialog({
           )}
         </div>
 
-        <footer className="flex shrink-0 justify-end gap-2 border-t border-border bg-muted/30 p-4">
+        <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-border bg-muted/30 p-4">
           <button
             type="button"
             disabled={saving}
@@ -216,7 +218,16 @@ export function TournamentLineupDialog({
           <button
             type="button"
             disabled={saving || selectedStarters.length === 0}
-            onClick={() => void launch()}
+            onClick={() => void submit(onSave)}
+            className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#172554] px-4 text-sm font-black text-amber-300 hover:bg-blue-900 disabled:opacity-50"
+          >
+            <Check aria-hidden="true" className="size-4" />
+            Enregistrer la compo
+          </button>
+          <button
+            type="button"
+            disabled={saving || selectedStarters.length === 0}
+            onClick={() => void submit(onLaunch)}
             className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-emerald-500 px-4 text-sm font-black text-emerald-950 hover:bg-emerald-400 disabled:opacity-50"
           >
             {saving ? <LoaderCircle aria-hidden="true" className="size-4 animate-spin" /> : <Radio aria-hidden="true" className="size-4" />}

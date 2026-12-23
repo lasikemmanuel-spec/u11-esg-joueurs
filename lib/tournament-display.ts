@@ -163,6 +163,32 @@ export function findFirstMatch<T extends Pick<TournamentMatchProgress, 'date' | 
   return [...matches].sort((a, b) => a.date.localeCompare(b.date) || a.matchNumber - b.matchNumber)[0]
 }
 
+/**
+ * Matchs regroupés par jour, avec tous les jours du tournoi même sans match.
+ * Un match resté hors des dates du tournoi garde son propre jour pour ne pas disparaître.
+ */
+export function groupMatchesByDay<T extends Pick<TournamentMatchProgress, 'date'>>(
+  tournament: Pick<TournamentItem, 'startDate' | 'endDate'>,
+  matches: T[],
+) {
+  const tournamentDays = listTournamentDays(tournament.startDate, tournament.endDate)
+  const days = [...new Set([...tournamentDays, ...matches.map((match) => match.date)])].sort()
+  return days.map((date) => ({
+    date,
+    inTournament: date >= tournament.startDate && date <= tournament.endDate,
+    matches: matches.filter((match) => match.date === date),
+  }))
+}
+
+/** Vrai si la compo est faite et contient tous les convoqués ; sinon il faut la revoir avant le direct. */
+export function isLineupReady(
+  match: Pick<TournamentMatchProgress, 'starters' | 'substitutes'>,
+  convokedPlayers: number[],
+) {
+  const squad = new Set([...match.starters, ...match.substitutes])
+  return match.starters.length > 0 && convokedPlayers.every((number) => squad.has(number))
+}
+
 /** Dernière composition saisie avant ce match, pour la proposer à nouveau. */
 export function findPreviousLineup(
   matches: Pick<TournamentMatchProgress, 'id' | 'starters' | 'substitutes'>[],

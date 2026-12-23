@@ -48,7 +48,7 @@ function isHistoryItem(value: unknown): value is HistoryItem {
 
 function playerName(players: PublicPlayer[], number: number) {
   const player = players.find((item) => item.number === number)
-  return player ? `${player.firstName} ${player.lastName}` : `N° ${number}`
+  return player ? player.firstName : `N° ${number}`
 }
 
 function teamName(team: LiveMatchTeam) {

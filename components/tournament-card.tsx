@@ -1,19 +1,25 @@
 'use client'
 
-import { CalendarDays, ChevronDown, ChevronUp, Pencil, Plus, Trash2, Trophy, Users } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { CalendarDays, Check, ChevronDown, ChevronUp, Pencil, Plus, Trash2, Trophy } from 'lucide-react'
 import { TournamentCalendarMatches } from '@/components/tournament-calendar-matches'
 import { TournamentLocationLinks } from '@/components/tournament-location-links'
 import { TournamentMatchCard } from '@/components/tournament-match-card'
 import { TournamentPlayerTotals } from '@/components/tournament-player-totals'
 import {
   displayDate,
+  displayShortDate,
   getTournamentRecord,
+  groupMatchesByDay,
   surfaceLabel,
   teamLabel,
   type CalendarMatch,
   type TournamentItem,
 } from '@/lib/tournament-display'
 import type { TournamentMatchProgress } from '@/lib/tournaments-shared'
+
+const PRIMARY_BUTTON =
+  'inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#172554] px-3 text-xs font-black text-amber-300 hover:bg-blue-900 disabled:opacity-50'
 
 const ACCENT_CLASSES = [
   'border-l-sky-400 bg-sky-500/[0.04]',
@@ -108,6 +114,19 @@ function TournamentCardHeader({
   )
 }
 
+/** Titre d'une étape du tournoi : son numéro, remplacé par une coche quand elle est faite. */
+function StepTitle({ step, done, children }: { step: number; done: boolean; children: ReactNode }) {
+  return (
+    <h4 className="inline-flex items-center gap-2 text-sm font-black">
+      <span className={`grid size-6 shrink-0 place-items-center rounded-full text-xs ${done ? 'bg-emerald-500 text-emerald-950' : 'bg-[#172554] text-amber-300'}`}>
+        {done ? <Check aria-hidden="true" className="size-3.5" /> : step}
+        {done && <span className="sr-only">Étape {step} faite</span>}
+      </span>
+      {children}
+    </h4>
+  )
+}
+
 function ConvokedPlayersSummary({
   convokedPlayers,
   playerName,
@@ -120,16 +139,15 @@ function ConvokedPlayersSummary({
   return (
     <div className="border-b border-border bg-muted/15 px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="inline-flex items-center gap-1.5 text-xs font-black">
-          <Users aria-hidden="true" className="size-3.5 text-sky-600 dark:text-sky-300" />
-          Joueurs convoqués ({convokedPlayers.length})
-        </p>
+        <StepTitle step={1} done={convokedPlayers.length > 0}>Convocations ({convokedPlayers.length})</StepTitle>
         <button
           type="button"
           onClick={onEdit}
-          className="text-[11px] font-bold text-blue-700 underline dark:text-blue-300"
+          className={convokedPlayers.length > 0
+            ? 'min-h-9 text-xs font-bold text-blue-700 underline dark:text-blue-300'
+            : PRIMARY_BUTTON}
         >
-          {convokedPlayers.length > 0 ? 'Modifier' : 'Choisir les joueurs'}
+          {convokedPlayers.length > 0 ? 'Modifier' : 'Convoquer les joueurs'}
         </button>
       </div>
       {convokedPlayers.length > 0 ? (
@@ -144,13 +162,13 @@ function ConvokedPlayersSummary({
           ))}
         </div>
       ) : (
-        <p className="mt-1 text-xs text-muted-foreground">Aucun joueur sélectionné.</p>
+        <p className="mt-1 text-xs text-muted-foreground">Commence par choisir les joueurs convoqués au tournoi.</p>
       )}
     </div>
   )
 }
 
-/** Carte d'un tournoi : résumé toujours visible, et détail (joueurs, matchs, temps de jeu) quand elle est ouverte. */
+/** Carte d'un tournoi : résumé toujours visible, et détail (convocations, puis matchs de chaque journée avec compo et direct) quand elle est ouverte. */
 export function TournamentCard({
   tournament,
   index,
@@ -166,6 +184,7 @@ export function TournamentCard({
   onEditConvocations,
   onAddMatch,
   onEditMatch,
+  onEditLineup,
   onOpenLive,
   onRemoveMatch,
   onCalendarSelectionChange,
@@ -184,14 +203,17 @@ export function TournamentCard({
   onEdit: () => void
   onRemove: () => void
   onEditConvocations: () => void
-  onAddMatch: () => void
+  onAddMatch: (date: string) => void
   onEditMatch: (match: TournamentMatchProgress) => void
+  onEditLineup: (match: TournamentMatchProgress) => void
   onOpenLive: (match: TournamentMatchProgress) => void
   onRemoveMatch: (match: TournamentMatchProgress) => void
   onCalendarSelectionChange: (keys: string[]) => void
   onAttachCalendarMatches: () => void
   onOpenMatches: () => void
 }) {
+  const days = groupMatchesByDay(tournament, tournament.matches)
+
   return (
     <article className={`overflow-hidden rounded-2xl border border-border border-l-4 bg-card shadow-sm transition-shadow hover:shadow-md ${ACCENT_CLASSES[index % ACCENT_CLASSES.length]}`}>
       <TournamentCardHeader
@@ -213,39 +235,49 @@ export function TournamentCard({
 
           <div className="grid gap-4 p-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(280px,0.65fr)]">
             <div>
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h4 className="text-sm font-black">Matchs du tournoi</h4>
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={onAddMatch}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#172554] px-3 text-xs font-black text-amber-300 hover:bg-blue-900 disabled:opacity-50"
-                >
-                  <Plus aria-hidden="true" className="size-4" />
-                  Ajouter un match
-                </button>
-              </div>
+              <StepTitle step={2} done={tournament.matches.length > 0}>
+                {days.length > 1 ? 'Matchs par journée' : 'Matchs de la journée'}
+              </StepTitle>
+              <p className="mb-3 mt-1 text-xs text-muted-foreground">
+                Pour chaque match : prépare la compo, puis lance le direct.
+              </p>
 
-              {tournament.matches.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-border bg-muted/20 p-4 text-center text-xs text-muted-foreground">
-                  <p>Ajoute un match pour renseigner l’adversaire et la durée.</p>
-                </div>
-              ) : (
-                <ol className="space-y-2.5">
-                  {tournament.matches.map((match) => (
-                    <TournamentMatchCard
-                      key={match.id}
-                      match={match}
-                      showTeam={tournament.team === 'both'}
-                      saving={saving}
-                      shortPlayerName={shortPlayerName}
-                      onOpenLive={() => onOpenLive(match)}
-                      onEdit={() => onEditMatch(match)}
-                      onRemove={() => onRemoveMatch(match)}
-                    />
-                  ))}
-                </ol>
-              )}
+              <div className="space-y-4">
+                {days.map((day) => (
+                  <section key={day.date} aria-label={`Matchs du ${displayShortDate(day.date)}`}>
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                      <h5 className="text-xs font-black">{displayShortDate(day.date)}</h5>
+                      {day.inTournament && (
+                        <button type="button" disabled={saving} onClick={() => onAddMatch(day.date)} className={PRIMARY_BUTTON}>
+                          <Plus aria-hidden="true" className="size-4" />
+                          Ajouter un match
+                        </button>
+                      )}
+                    </div>
+                    {day.matches.length === 0 ? (
+                      <p className="rounded-xl border border-dashed border-border bg-muted/20 p-4 text-center text-xs text-muted-foreground">
+                        Aucun match pour cette journée.
+                      </p>
+                    ) : (
+                      <ol className="space-y-2.5">
+                        {day.matches.map((match) => (
+                          <TournamentMatchCard
+                            key={match.id}
+                            match={match}
+                            showTeam={tournament.team === 'both'}
+                            saving={saving}
+                            shortPlayerName={shortPlayerName}
+                            onEditLineup={() => onEditLineup(match)}
+                            onOpenLive={() => onOpenLive(match)}
+                            onEdit={() => onEditMatch(match)}
+                            onRemove={() => onRemoveMatch(match)}
+                          />
+                        ))}
+                      </ol>
+                    )}
+                  </section>
+                ))}
+              </div>
 
               <TournamentCalendarMatches
                 matches={attachableMatches}

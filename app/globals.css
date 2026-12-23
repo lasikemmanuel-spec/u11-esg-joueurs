@@ -146,6 +146,11 @@
     linear-gradient(155deg, #405788 0%, #1d3267 55%, #0a142d 100%);
 }
 
+/* Redescend les éléments fixés en bas quand Safari iOS décale la vue (voir components/ios-viewport-fix.tsx). */
+.ios-viewport-bottom {
+  margin-bottom: calc(-1 * var(--ios-viewport-gap, 0px));
+}
+
 @media (prefers-reduced-motion: reduce) {
   .planning-christmas-flake,
   .planning-christmas-santa,

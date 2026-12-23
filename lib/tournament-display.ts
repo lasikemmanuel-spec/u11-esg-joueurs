@@ -96,17 +96,17 @@ export function listTournamentDays(startDate: string, endDate: string): string[]
 
 /** Nom affiché dans les fenêtres : « Camille Test », ou « N° 7 » hors effectif. */
 export function playerFullName(player: Pick<PublicPlayer, 'firstName' | 'lastName'> | undefined, number: number) {
-  return player ? `${player.firstName} ${player.lastName}` : `N° ${number}`
+  return player ? player.firstName : `N° ${number}`
 }
 
 /** Nom affiché sur les cartes de tournoi : « Camille Test », ou « N°7 » hors effectif. */
 export function rosterName(player: Pick<PublicPlayer, 'firstName' | 'lastName'> | undefined, number: number) {
-  return player ? `${player.firstName} ${player.lastName}` : `N°${number}`
+  return player ? player.firstName : `N°${number}`
 }
 
 /** Nom court : « Camille T. », ou « N°7 » hors effectif. */
 export function shortRosterName(player: Pick<PublicPlayer, 'firstName' | 'lastName'> | undefined, number: number) {
-  return player ? `${player.firstName} ${player.lastName[0]}.` : `N°${number}`
+  return player ? player.firstName : `N°${number}`
 }
 
 export function comparePlayersByName(a: Pick<PublicPlayer, 'firstName' | 'lastName'>, b: Pick<PublicPlayer, 'firstName' | 'lastName'>) {
@@ -164,6 +164,32 @@ export function getAttachableCalendarMatches(
 /** Premier match du tournoi dans l'ordre des dates puis des numéros. */
 export function findFirstMatch<T extends Pick<TournamentMatchProgress, 'date' | 'matchNumber'>>(matches: T[]): T | undefined {
   return [...matches].sort((a, b) => a.date.localeCompare(b.date) || a.matchNumber - b.matchNumber)[0]
+}
+
+/**
+ * Matchs regroupés par jour, avec tous les jours du tournoi même sans match.
+ * Un match resté hors des dates du tournoi garde son propre jour pour ne pas disparaître.
+ */
+export function groupMatchesByDay<T extends Pick<TournamentMatchProgress, 'date'>>(
+  tournament: Pick<TournamentItem, 'startDate' | 'endDate'>,
+  matches: T[],
+) {
+  const tournamentDays = listTournamentDays(tournament.startDate, tournament.endDate)
+  const days = [...new Set([...tournamentDays, ...matches.map((match) => match.date)])].sort()
+  return days.map((date) => ({
+    date,
+    inTournament: date >= tournament.startDate && date <= tournament.endDate,
+    matches: matches.filter((match) => match.date === date),
+  }))
+}
+
+/** Vrai si la compo est faite et contient tous les convoqués ; sinon il faut la revoir avant le direct. */
+export function isLineupReady(
+  match: Pick<TournamentMatchProgress, 'starters' | 'substitutes'>,
+  convokedPlayers: number[],
+) {
+  const squad = new Set([...match.starters, ...match.substitutes])
+  return match.starters.length > 0 && convokedPlayers.every((number) => squad.has(number))
 }
 
 /** Dernière composition saisie avant ce match (ou avant un nouveau match), pour la proposer à nouveau. */

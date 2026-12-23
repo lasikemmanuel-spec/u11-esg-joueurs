@@ -228,7 +228,7 @@ export function EducatorRoster({
   const openPhoneEditor = (player: EducatorPlayer) => {
     setPhoneEditor({
       number: player.number,
-      name: [player.firstName, player.lastName].filter(Boolean).join(' '),
+      name: player.firstName,
       parent: null,
       value: '',
     })
@@ -313,7 +313,7 @@ export function EducatorRoster({
       })
       .map(([position, list]) => [
         position,
-        list.sort((a, b) => a.lastName.localeCompare(b.lastName, 'fr') || a.firstName.localeCompare(b.firstName, 'fr')),
+        list.sort((a, b) => a.firstName.localeCompare(b.firstName, 'fr') || a.lastName.localeCompare(b.lastName, 'fr')),
       ] as const)
   }, [players, query])
 
@@ -641,7 +641,7 @@ export function EducatorRoster({
                         <PhoneActionButtons
                           phone={value}
                           label={label}
-                          playerName={`${player.firstName} ${player.lastName}`}
+                          playerName={player.firstName}
                         />
                       </div>
                     )
@@ -663,14 +663,14 @@ export function EducatorRoster({
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5">
                               <p className="truncate text-base font-bold text-foreground">
-                                {player.firstName} <span className="font-black uppercase tracking-wide text-primary">{player.lastName}</span>
+                                {player.firstName}
                               </p>
                               {educator.role === 'admin' && (
                                 <button
                                   type="button"
                                   onClick={() => openPhoneEditor(player)}
                                   disabled={requestPending}
-                                  aria-label={`Modifier les téléphones de ${player.firstName} ${player.lastName}`}
+                                  aria-label={`Modifier les téléphones de ${player.firstName}`}
                                   title="Modifier les numéros"
                                   className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg border border-accent/40 bg-card text-muted-foreground transition hover:bg-accent/40 hover:text-foreground disabled:opacity-50 sm:size-7 sm:rounded-md"
                                 >
@@ -695,7 +695,7 @@ export function EducatorRoster({
                               <PhoneActionButtons
                                 phone={phone.legacyPhone}
                                 label="l’autre contact"
-                                playerName={`${player.firstName} ${player.lastName}`}
+                                playerName={player.firstName}
                               />
                           </div>
                         )}
@@ -831,7 +831,7 @@ export function EducatorRoster({
         />
       )}
       {(directoryView === 'players' || Boolean(query.trim())) && !query.trim() && hasExpandedVisiblePlayer && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 flex justify-center sm:hidden">
+        <div className="ios-viewport-bottom pointer-events-none fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 flex justify-center sm:hidden">
           <button
             type="button"
             onClick={collapseAllPlayers}

@@ -5,7 +5,7 @@ export type OfficialLineup = { starters: number[]; substitutes: number[] }
 
 export function playerName(players: PublicPlayer[], number: number) {
   const player = players.find((item) => item.number === number)
-  return player ? `${player.firstName} ${player.lastName}` : `N° ${number}`
+  return player ? player.firstName : `N° ${number}`
 }
 
 export function isOfficialLineup(value: unknown): value is OfficialLineup {

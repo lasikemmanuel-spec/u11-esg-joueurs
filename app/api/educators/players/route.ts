@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getEducatorSession, hasEducatorAccess } from '@/lib/educator-auth'
-import { getRoster } from '@/lib/players'
+import { getRoster, withPlayerDisplayNames } from '@/lib/players'
 
 export const runtime = 'nodejs'
 
@@ -32,7 +32,7 @@ export async function GET(request: Request) {
     const roster = await getRoster()
     return NextResponse.json(
       {
-        players: roster.players.map(
+        players: withPlayerDisplayNames(roster.players).map(
           ({ number, lastName, firstName, position, transferStatus, licenseNumber }) => ({
             number,
             lastName,

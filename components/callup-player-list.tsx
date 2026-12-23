@@ -102,10 +102,10 @@ export function CallupPlayerList({
               <button
                 type="button"
                 onClick={() => onSelectPlayer(player.number)}
-                aria-label={`Voir la fiche de ${player.firstName} ${player.lastName}`}
+                aria-label={`Voir la fiche de ${player.firstName}`}
                 className="col-start-1 row-start-1 min-w-0 truncate text-left text-sm font-semibold text-foreground underline-offset-2 hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]"
               >
-                {player.firstName} <span className="font-black uppercase text-primary">{player.lastName}</span>
+                {player.firstName}
               </button>
               <div className="col-span-2 row-start-2 flex flex-wrap items-center gap-1.5 sm:col-start-2 sm:col-span-1 sm:row-start-1">
                 {playerTrainingStatuses.map(({ targetDate, date: sessionDate, status, sessionAvailable, isPrevious, isCancelled }) => {
@@ -164,7 +164,7 @@ export function CallupPlayerList({
               </span>
             </div>
             <label className="sr-only" htmlFor={`callup-status-${player.number}`}>
-              Statut de {player.firstName} {player.lastName}
+              Statut de {player.firstName}
             </label>
             <select
               id={`callup-status-${player.number}`}

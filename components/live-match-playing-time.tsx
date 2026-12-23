@@ -43,7 +43,7 @@ export function LiveMatchPlayingTime({
         {summary.players.map((item) => {
           const isOnPitch = onPitch.has(item.number)
           const player = players.find((p) => p.number === item.number)
-          const displayName = player ? `${player.firstName} ${player.lastName[0]}.` : `N°${item.number}`
+          const displayName = player ? player.firstName : `N°${item.number}`
           const previous = tournamentContext?.previousPlayerTotals.find((total) => total.number === item.number)
           const actualMinutes = item.minutes + (previous?.minutes ?? 0)
           const targetShareMinutes = tournamentContext
@@ -67,7 +67,7 @@ export function LiveMatchPlayingTime({
                   className={`size-2 shrink-0 rounded-full ${isOnPitch ? 'bg-emerald-400 ring-2 ring-emerald-400/30' : 'bg-white/20'}`}
                   title={isOnPitch ? 'Sur le terrain' : 'Sur le banc'}
                 />
-                <span className="truncate font-semibold text-white/90" title={player ? `${player.firstName} ${player.lastName}` : undefined}>
+                <span className="truncate font-semibold text-white/90" title={player ? player.firstName : undefined}>
                   {displayName}
                 </span>
               </div>

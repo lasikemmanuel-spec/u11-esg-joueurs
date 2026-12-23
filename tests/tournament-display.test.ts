@@ -8,6 +8,8 @@ import {
   formatMatchScore,
   getAttachableCalendarMatches,
   getTournamentRecord,
+  groupMatchesByDay,
+  isLineupReady,
   listTournamentDays,
   normalizeDate,
   playerFullName,
@@ -115,11 +117,11 @@ describe('dates', () => {
 describe('noms', () => {
   const camille = { firstName: 'Camille', lastName: 'Test' }
 
-  it('affiche le nom des joueurs, ou leur numéro hors effectif', () => {
-    expect(playerFullName(camille, 7)).toBe('Camille Test')
+  it('affiche seulement le prénom des joueurs, ou leur numéro hors effectif', () => {
+    expect(playerFullName(camille, 7)).toBe('Camille')
     expect(playerFullName(undefined, 7)).toBe('N° 7')
     expect(rosterName(undefined, 7)).toBe('N°7')
-    expect(shortRosterName(camille, 7)).toBe('Camille T.')
+    expect(shortRosterName(camille, 7)).toBe('Camille')
   })
 
   it('trie les numéros par prénom, puis par numéro', () => {
@@ -219,6 +221,26 @@ describe('matchs', () => {
       substitutes: [9],
     })
     expect(buildLiveTarget(tournament(), match({ starters: [1], substitutes: [2] }))).toMatchObject({ starters: [1], substitutes: [2] })
+  })
+})
+
+describe('étapes du tournoi', () => {
+  it('regroupe les matchs par jour, y compris les jours vides et les matchs hors dates', () => {
+    const days = groupMatchesByDay({ startDate: '2026-12-19', endDate: '2026-12-20' }, [
+      match({ id: 'a', date: '2026-12-20' }),
+      match({ id: 'b', date: '2026-12-22' }),
+    ])
+    expect(days.map((day) => [day.date, day.inTournament, day.matches.map((item) => item.id)])).toEqual([
+      ['2026-12-19', true, []],
+      ['2026-12-20', true, ['a']],
+      ['2026-12-22', false, ['b']],
+    ])
+  })
+
+  it('demande de revoir la compo si elle est vide ou si un convoqué manque', () => {
+    expect(isLineupReady({ starters: [], substitutes: [] }, [])).toBe(false)
+    expect(isLineupReady({ starters: [4], substitutes: [7] }, [4, 7])).toBe(true)
+    expect(isLineupReady({ starters: [4], substitutes: [7] }, [4, 7, 9])).toBe(false)
   })
 })
 

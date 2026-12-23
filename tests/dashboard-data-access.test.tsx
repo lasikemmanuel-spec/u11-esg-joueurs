@@ -7,7 +7,8 @@ vi.mock('next/headers', () => ({
 vi.mock('@/lib/educator-auth', () => ({
   getEducatorSession: vi.fn(),
 }))
-vi.mock('@/lib/players', () => ({
+vi.mock('@/lib/players', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/players')>()),
   getRoster: vi.fn(),
   isDateSuspicious: vi.fn(() => false),
 }))

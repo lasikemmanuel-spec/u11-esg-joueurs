@@ -163,7 +163,7 @@ export function PositionBreakdown({
   const selectedStats = selectedPlayer
     ? stats.find((playerStats) => playerStats.number === selectedPlayer.number) ?? {
         number: selectedPlayer.number,
-        name: `${selectedPlayer.firstName} ${selectedPlayer.lastName}`.trim(),
+        name: selectedPlayer.firstName,
         trainingRate: null,
         matchesCalled: null,
         callUpRate: null,
@@ -339,7 +339,7 @@ export function PositionBreakdown({
               const ireStatusKey = playerStat ? ireStatus(playerStat) : 'none'
               const pos = getPositionMeta(player.position)
               const isSelected = player.number === selectedPlayer?.number
-              const initials = `${player.firstName.trim().charAt(0)}${player.lastName.trim().charAt(0)}`.toLocaleUpperCase('fr-FR')
+              const initials = player.firstName.trim().charAt(0).toLocaleUpperCase('fr-FR')
               const cardMetrics = [
                 { label: 'ENTRAÎN.', value: rate === null ? '—' : `${rate}%`, tone: rate !== null && rate >= 75 ? 'text-emerald-300' : 'text-amber-300' },
                 { label: 'CONVOC.', value: playerStat?.callUpRate == null ? '—' : `${playerStat.callUpRate}%`, tone: 'text-sky-300' },
@@ -361,7 +361,7 @@ export function PositionBreakdown({
                   <button
                     type="button"
                     aria-pressed={isSelected}
-                    aria-label={`Fiche de ${player.firstName} ${player.lastName}, numéro ${player.number}, ${pos.label}`}
+                    aria-label={`Fiche de ${player.firstName}, numéro ${player.number}, ${pos.label}`}
                     onClick={() => setSelectedNumber(player.number)}
                     className="relative z-10 flex min-h-[480px] w-full flex-col items-center px-5 pt-16 pb-14 text-center focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-amber-300"
                   >
@@ -388,9 +388,6 @@ export function PositionBreakdown({
                       <h4 className="break-words text-xl font-black leading-tight text-white transition-colors group-hover:text-amber-200 sm:text-2xl">
                         {player.firstName}
                       </h4>
-                      <p className="mt-0.5 break-words text-xs font-semibold uppercase tracking-[0.1em] text-slate-300 sm:text-sm">
-                        {player.lastName}
-                      </p>
                       {player.transferStatus && (
                         <span className="mt-1 inline-flex max-w-full break-words rounded-md bg-amber-400/15 px-2 py-0.5 text-[9px] font-bold text-amber-200">
                           {player.transferStatus}
@@ -410,7 +407,7 @@ export function PositionBreakdown({
                   <button
                     type="button"
                     aria-haspopup="dialog"
-                    aria-label={`Ouvrir le défi jongles de ${player.firstName} ${player.lastName}`}
+                    aria-label={`Ouvrir le défi jongles de ${player.firstName}`}
                     onClick={() => setChallengePlayerNumber(player.number)}
                    className="absolute bottom-5 left-1/2 z-20 inline-flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border-2 border-amber-200 bg-gradient-to-r from-[#101a3d] via-[#1e3a8a] to-[#101a3d] px-2 py-1 text-[11px] font-black text-amber-100 shadow-[0_0_18px_rgba(251,191,36,0.55)] ring-2 ring-amber-400/80 transition hover:-translate-y-1 hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-200"
                   >
@@ -485,7 +482,6 @@ export function PositionBreakdown({
                             </span>
                             <div className="min-w-0">
                               <p className="truncate text-xs sm:text-sm font-black text-foreground">{player.firstName}</p>
-                              <p className="truncate text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{player.lastName}</p>
                             </div>
                           </div>
                           <div className="flex items-center gap-1.5 shrink-0">
@@ -571,7 +567,7 @@ export function PositionBreakdown({
           <section className="rounded-3xl border border-amber-400/60 bg-background p-3 shadow-2xl sm:p-5">
             <header className="mb-3 flex items-center justify-between gap-3">
               <h2 id={`juggling-dialog-title-${challengePlayer.number}`} className="min-w-0 text-lg font-black text-[#172554] dark:text-amber-200">
-                ⚽ Défi foot · {challengePlayer.firstName} {challengePlayer.lastName}
+                ⚽ Défi foot · {challengePlayer.firstName}
               </h2>
               <button
                 type="button"

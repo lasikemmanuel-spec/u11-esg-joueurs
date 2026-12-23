@@ -68,7 +68,7 @@ export function TournamentConvocationDialog({
                 onChange={() => togglePlayer(player.number)}
                 className="size-5 accent-[#1e3a8a]"
               />
-              <span className="flex-1 font-semibold">{player.firstName} {player.lastName}</span>
+              <span className="flex-1 font-semibold">{player.firstName}</span>
               <span className="text-xs text-muted-foreground">N° {player.number}</span>
             </label>
           ))}

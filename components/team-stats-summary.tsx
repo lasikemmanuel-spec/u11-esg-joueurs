@@ -778,7 +778,7 @@ export function TeamStatsSummary({ stats, matchResults, trainingAttendance, conv
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-black text-foreground sm:text-base">
-                          {player.firstName} <span className="uppercase">{player.lastName}</span>
+                          {player.firstName}
                         </span>
                         <span className="mt-1 block text-[11px] font-bold text-rose-700 dark:text-rose-200">
                           {absenceCount} absence{absenceCount > 1 ? 's' : ''} sur {sessionCount} séances

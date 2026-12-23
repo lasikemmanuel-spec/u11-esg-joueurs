@@ -206,7 +206,7 @@ export function CallupScheduleEntry({
     return [...players]
       .filter((player) => !normalizedQuery || `${player.firstName} ${player.lastName}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('fr-FR').includes(normalizedQuery))
       .sort((a, b) => statusPriority(a.number) - statusPriority(b.number) ||
-        a.lastName.localeCompare(b.lastName, 'fr') || a.firstName.localeCompare(b.firstName, 'fr'))
+        a.firstName.localeCompare(b.firstName, 'fr') || a.lastName.localeCompare(b.lastName, 'fr'))
   }, [players, query, selections])
 
   const selectedCount = Object.values(selections).filter(Boolean).length
@@ -408,7 +408,7 @@ export function CallupScheduleEntry({
 
         {error && <p role="alert" className="text-sm font-medium text-destructive">{error}</p>}
         {notice && <p role="status" className="text-sm font-medium text-emerald-700 dark:text-emerald-300">{notice}</p>}
-        <div className="fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 flex justify-center px-3 py-1 xl:inset-x-auto xl:right-24 xl:bottom-6 xl:justify-end xl:px-0">
+        <div className="ios-viewport-bottom fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 flex justify-center px-3 py-1 xl:inset-x-auto xl:right-24 xl:bottom-6 xl:justify-end xl:px-0">
           <div className="flex max-w-full flex-col items-center gap-1">
             {saveDisabledReason && !pending && (
               <p role="status" className="max-w-full rounded-lg bg-white px-3 py-1 text-center text-xs font-semibold text-[#172554] shadow">

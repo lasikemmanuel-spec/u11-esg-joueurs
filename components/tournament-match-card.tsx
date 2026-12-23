@@ -1,6 +1,6 @@
 'use client'
 
-import { Clock, Pencil, Radio, Trash2 } from 'lucide-react'
+import { Clock, Pencil, Radio, Trash2, Users } from 'lucide-react'
 import { displayShortDate, formatMatchScore, teamLabel } from '@/lib/tournament-display'
 import type { TournamentMatchProgress } from '@/lib/tournaments-shared'
 
@@ -15,7 +15,7 @@ function liveButton(match: TournamentMatchProgress) {
   if (match.isLiveAwaitingValidation) return { label: 'Valider le direct', className: 'bg-amber-300 text-[#172554]' }
   if (match.isLiveInProgress) return { label: 'Reprendre le direct', className: 'bg-emerald-500 text-emerald-950' }
   return {
-    label: 'Mode Direct',
+    label: 'Lancer le direct',
     className: 'border border-emerald-600/35 bg-emerald-500/10 text-emerald-800 hover:bg-emerald-500/20 dark:text-emerald-200',
   }
 }
@@ -26,6 +26,7 @@ export function TournamentMatchCard({
   showTeam,
   saving,
   shortPlayerName,
+  onEditLineup,
   onOpenLive,
   onEdit,
   onRemove,
@@ -34,6 +35,7 @@ export function TournamentMatchCard({
   showTeam: boolean
   saving: boolean
   shortPlayerName: (number: number) => string
+  onEditLineup: () => void
   onOpenLive: () => void
   onEdit: () => void
   onRemove: () => void
@@ -43,6 +45,8 @@ export function TournamentMatchCard({
   // Seuls les matchs créés dans le tournoi (colonne 0) ont ces actions ; les autres viennent du calendrier Matchs.
   const isStandalone = match.slotColumn === 0
   const isLiveDone = match.mode === 'live' && !match.isLiveInProgress && !match.isLiveAwaitingValidation
+  const canEditLineup = !isLiveDone && !match.isLiveInProgress && !match.isLiveAwaitingValidation
+  const hasLineup = match.starters.length > 0
   const live = liveButton(match)
 
   return (
@@ -124,6 +128,19 @@ export function TournamentMatchCard({
 
       {isStandalone && (
         <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-border/60 pt-2.5">
+          {canEditLineup && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={onEditLineup}
+              className={`inline-flex min-h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-black transition disabled:opacity-50 ${
+                hasLineup ? 'border border-border bg-muted/50 hover:bg-muted' : 'bg-[#172554] text-amber-300 hover:bg-blue-900'
+              }`}
+            >
+              <Users aria-hidden="true" className="size-3.5" />
+              {hasLineup ? 'Modifier la compo' : 'Faire la compo'}
+            </button>
+          )}
           {!isLiveDone && (
             <button
               type="button"

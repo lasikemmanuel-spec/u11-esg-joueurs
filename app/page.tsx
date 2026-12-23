@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { headers } from 'next/headers'
 import { getEducatorSession } from '@/lib/educator-auth'
 import { withSheetReadBatching } from '@/lib/google-sheets'
-import { getRoster, isDateSuspicious, type MatchDayPlayer, type PublicPlayer, type Roster } from '@/lib/players'
+import { getRoster, isDateSuspicious, withPlayerDisplayNames, type MatchDayPlayer, type PublicPlayer, type Roster } from '@/lib/players'
 import { getStats, type StatsData } from '@/lib/stats'
 import { getConvocations, type ConvocationsData } from '@/lib/convocations'
 import { getMatchResults, type TeamMatchResults } from '@/lib/match-results'
@@ -97,7 +97,7 @@ export default async function Page() {
   const cohesionEvents = planningEventsResult.data.filter((event) => event.type === 'cohesion')
   const trainingAttendance = trainingAttendanceResult.data
   const hasTrainingCancellation = trainingAttendance.some((session) => session.cancellation)
-  const stats = hasTrainingCancellation
+  const rawStats = hasTrainingCancellation
     ? (() => {
       let presents = 0
       let countedSessions = 0
@@ -118,7 +118,7 @@ export default async function Page() {
     : statsResult.data
   const convocations = convocationsResult.data
   const matchResults = matchResultsResult.data
-  const publicPlayers: PublicPlayer[] = roster.players.map(
+  const publicPlayers: PublicPlayer[] = withPlayerDisplayNames(roster.players).map(
     ({ number, lastName, firstName, position, transferStatus }) => ({
       number,
       lastName,
@@ -127,6 +127,15 @@ export default async function Page() {
       transferStatus,
     }),
   )
+  // Les statistiques du classeur portent le nom complet : on affiche le même nom que l'effectif.
+  const displayNameByNumber = new Map(publicPlayers.map((player) => [player.number, player.firstName]))
+  const stats = {
+    ...rawStats,
+    players: rawStats.players.map((player) => ({
+      ...player,
+      name: displayNameByNumber.get(player.number) ?? player.name,
+    })),
+  }
   const matchDayPlayers: MatchDayPlayer[] = educator
     ? roster.players.map(({ number, position }) => ({
       number,

@@ -44,7 +44,7 @@ export function EducatorPlayerCard({
         <PhoneActionButtons
           phone={value}
           label={label}
-          playerName={`${player.firstName} ${player.lastName}`}
+          playerName={player.firstName}
         />
       </div>
     )
@@ -61,7 +61,7 @@ export function EducatorPlayerCard({
         </span>
         <div className="min-w-0 flex-1">
           <h3 className="whitespace-normal break-words text-sm font-black leading-tight sm:text-base">
-            {player.firstName} <span className="uppercase tracking-wide">{player.lastName}</span>
+            {player.firstName}
           </h3>
           <span className="mt-1 inline-flex max-w-full truncate rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-200 ring-1 ring-white/15">
             {position}
@@ -72,7 +72,7 @@ export function EducatorPlayerCard({
             type="button"
             onClick={onEditPhones}
             disabled={requestPending}
-            aria-label={`Modifier les téléphones de ${player.firstName} ${player.lastName}`}
+            aria-label={`Modifier les téléphones de ${player.firstName}`}
             title="Modifier les numéros"
             className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-white/20 text-blue-100 transition hover:bg-white/10 disabled:opacity-50"
           >
@@ -90,7 +90,7 @@ export function EducatorPlayerCard({
               copied ? 'bg-emerald-600 text-white' : 'text-muted-foreground hover:bg-accent/40 hover:text-foreground'
             }`}
             title="Copier le numéro de licence"
-            aria-label={`Copier le numéro de licence de ${player.firstName} ${player.lastName}`}
+            aria-label={`Copier le numéro de licence de ${player.firstName}`}
           >
             {copied ? <Check aria-hidden="true" className="size-3.5" /> : <Copy aria-hidden="true" className="size-3.5" />}
           </button>
@@ -114,7 +114,7 @@ export function EducatorPlayerCard({
               <PhoneActionButtons
                 phone={phone.legacyPhone}
                 label="l’autre contact"
-                playerName={`${player.firstName} ${player.lastName}`}
+                playerName={player.firstName}
               />
             </div>
           )}

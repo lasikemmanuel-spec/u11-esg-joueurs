@@ -15,7 +15,6 @@ import {
   describeCalendarDay,
   formatMonthName,
   getEventsOnDate,
-  orderMonthsFromCurrent,
 } from '@/lib/team-planning-display'
 import type { PlanningCardEvent } from '@/lib/team-planning-match-events'
 import { planningEventOverlapsDateRange } from '@/lib/team-planning-shared'
@@ -41,11 +40,11 @@ export function PlanningMonthCalendar({
   return (
     <section
       aria-label={`Calendrier du mois de ${formatMonthName(monthStart)}`}
-      className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm"
+      className="bg-card"
     >
-      <div className="grid grid-cols-7 border-b border-border bg-muted/40">
+      <div className="grid grid-cols-7 border-b border-border">
         {WEEKDAY_LABELS.map((weekday) => (
-          <span key={weekday} className="py-2 text-center text-[10px] font-bold uppercase text-muted-foreground sm:text-xs">
+          <span key={weekday} className="py-2 text-center text-[11px] font-semibold text-muted-foreground sm:text-xs">
             {weekday}
           </span>
         ))}
@@ -65,9 +64,9 @@ export function PlanningMonthCalendar({
               aria-pressed={isSelected}
               title={title}
               onClick={() => onSelectDate(dateKey)}
-              className={`min-h-[4.25rem] w-full border-b border-r border-border/70 p-1 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:min-h-24 sm:p-1.5 ${isInMonth ? 'hover:bg-muted' : 'cursor-default bg-muted/20 text-muted-foreground/50'} ${isSelected ? 'ring-2 ring-inset ring-primary' : ''}`}
+              className={`min-h-16 w-full border-b border-border p-1 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:min-h-24 sm:p-1.5 ${isInMonth ? 'hover:bg-muted' : 'cursor-default text-muted-foreground/40'} ${isSelected ? 'rounded-xl ring-2 ring-inset ring-primary' : ''}`}
             >
-              <div className="flex justify-center sm:justify-start">
+              <div className="flex justify-center">
                 <time
                   dateTime={dateKey}
                   className={`flex size-6 items-center justify-center rounded-full text-xs font-semibold tabular-nums sm:size-7 sm:text-sm ${dateKey === today ? 'bg-primary font-black text-primary-foreground' : ''}`}
@@ -80,7 +79,7 @@ export function PlanningMonthCalendar({
                   <span
                     key={event.id}
                     title={`${TYPE_LABELS[event.type]} : ${event.title}`}
-                    className={`block h-2 rounded-full sm:h-3 ${EVENT_MARKER_COLORS[event.type]}`}
+                    className={`mx-auto block h-1.5 w-4/5 rounded-full sm:h-2 ${EVENT_MARKER_COLORS[event.type]}`}
                   />
                 ))}
               </div>
@@ -97,7 +96,7 @@ export function PlanningMonthCalendar({
   )
 }
 
-/** Vue « Année » : un mini-calendrier par mois de la saison, à partir du mois en cours. */
+/** Vue « Année » : un mini-calendrier par mois de la saison, de septembre à la fin. */
 export function PlanningYearCalendar({
   startDate,
   endDate,
@@ -116,7 +115,7 @@ export function PlanningYearCalendar({
   onOpenMonth: (monthStart: string) => void
 }) {
   const currentMonthStart = `${today.slice(0, 7)}-01`
-  const monthStarts = orderMonthsFromCurrent(getPlanningMonthStarts(startDate, endDate), today)
+  const monthStarts = getPlanningMonthStarts(startDate, endDate)
 
   return (
     <section aria-label={`Calendrier de la saison ${startDate.slice(0, 4)}–${endDate.slice(0, 4)}`}>

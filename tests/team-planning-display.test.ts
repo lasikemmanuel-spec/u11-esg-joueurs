@@ -9,7 +9,6 @@ import {
   getEventEndDate,
   getEventsOnDate,
   isSecretSantaEvent,
-  orderMonthsFromCurrent,
   sortEvents,
   toDateKey,
   toggleEventTypes,
@@ -112,15 +111,6 @@ describe('liste et filtres', () => {
   it('masque un groupe de types quand tous sont affichés, sinon les affiche tous', () => {
     expect(toggleEventTypes(['training', 'meeting', 'cohesion'], ['meeting', 'cohesion'])).toEqual(['training'])
     expect(toggleEventTypes(['training', 'meeting'], ['meeting', 'cohesion'])).toEqual(['training', 'meeting', 'cohesion'])
-  })
-
-  it('commence la saison au mois en cours', () => {
-    const months = ['2026-09-01', '2026-10-01', '2026-11-01', '2026-12-01', '2027-01-01']
-
-    expect(orderMonthsFromCurrent(months, '2026-12-17')).toEqual([
-      '2026-12-01', '2027-01-01', '2026-09-01', '2026-10-01', '2026-11-01',
-    ])
-    expect(orderMonthsFromCurrent(months, '2027-08-01')).toEqual(months)
   })
 })
 

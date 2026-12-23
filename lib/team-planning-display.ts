@@ -134,14 +134,6 @@ export function describeCalendarDay(dateKey: string, events: Pick<PlanningEvent,
   }
 }
 
-/** Les mois de la saison, en commençant par le mois en cours s'il en fait partie. */
-export function orderMonthsFromCurrent(monthStarts: string[], today: string) {
-  const currentMonthIndex = monthStarts.indexOf(`${today.slice(0, 7)}-01`)
-  return currentMonthIndex > 0
-    ? [...monthStarts.slice(currentMonthIndex), ...monthStarts.slice(0, currentMonthIndex)]
-    : monthStarts
-}
-
 /** Ajoute ou retire un groupe de types : s'ils sont tous affichés on les masque, sinon on les affiche tous. */
 export function toggleEventTypes(
   current: PlanningEvent['type'][],

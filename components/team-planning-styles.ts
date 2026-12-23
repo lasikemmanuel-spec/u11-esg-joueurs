@@ -53,11 +53,11 @@ export const EVENT_COLORS: Record<PlanningEvent['type'], { card: string; badge: 
 }
 
 export const EVENT_MARKER_COLORS: Record<PlanningEvent['type'], string> = {
-  training: 'bg-sky-600',
-  match: 'bg-amber-700',
-  tournament: 'bg-emerald-600',
-  meeting: 'bg-violet-600',
-  cohesion: 'bg-rose-600',
+  training: 'bg-sky-500',
+  match: 'bg-orange-500',
+  tournament: 'bg-emerald-500',
+  meeting: 'bg-violet-500',
+  cohesion: 'bg-rose-500',
 }
 
 export const PLANNING_VIEWS: { id: PlanningPeriodView; label: string }[] = [
@@ -102,4 +102,4 @@ export const TOURNAMENT_FORMAT_LABELS: Record<'futsal' | 'football8', string> = 
 }
 
 export const EVENT_FORM_INPUT_CLASS = 'h-10 min-w-0 w-full rounded-lg border border-[#d4af37]/60 bg-background px-3 text-sm font-normal text-foreground outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]'
-export const PLAN_BUTTON_CLASS = 'group min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-amber-200/70 bg-gradient-to-r from-[#f4d45e] via-[#d4af37] to-[#f4d45e] px-3 text-xs font-black text-blue-950 shadow-md transition duration-200 hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#172554] active:translate-y-0 sm:gap-2 sm:px-4 sm:text-sm md:min-h-11 md:text-base'
+export const PLAN_BUTTON_CLASS = 'inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#f6d65c] px-4 text-sm font-bold text-blue-950 transition hover:bg-[#efca3c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2'

@@ -2,7 +2,8 @@
 
 import { useState } from 'react'
 import dynamic from 'next/dynamic'
-import { ChevronLeft } from 'lucide-react'
+import { ChevronLeft, History } from 'lucide-react'
+import type { TrainingAttendanceView } from '@/components/training-attendance-manager'
 import type { TeamMatchResults } from '@/lib/match-results'
 import type { PublicPlayer } from '@/lib/players'
 import type { TrainingAttendanceSession } from '@/lib/training-attendance'
@@ -16,7 +17,7 @@ const TrainingAttendanceManager = dynamic(() => import('@/components/training-at
 
 /**
  * Onglet « Planning » : le calendrier de l'équipe, ou les présences d'un entraînement
- * ouvert depuis ce calendrier. Quitter l'onglet referme l'entraînement.
+ * ouvert depuis ce calendrier et leur historique. Quitter l'onglet referme l'entraînement.
  */
 export function DashboardPlanningTab({
   canManage,
@@ -35,17 +36,29 @@ export function DashboardPlanningTab({
   trainingAttendanceError: boolean
   onPrepareCancellation: (date: string) => void
 }) {
-  const [trainingFocusDate, setTrainingFocusDate] = useState<string | null>(null)
+  const [training, setTraining] = useState<{ date: string | null; view: TrainingAttendanceView } | null>(null)
 
-  if (!trainingFocusDate) {
+  if (!training) {
     return (
-      <TeamPlanning
-        canManage={canManage}
-        matches={matchResults.entries}
-        players={rosterPlayers}
-        trainingAttendance={trainingAttendance}
-        onOpenTraining={setTrainingFocusDate}
-      />
+      <div className="flex flex-col gap-3">
+        {canTakeAttendance && (
+          <button
+            type="button"
+            onClick={() => setTraining({ date: null, view: 'history' })}
+            className="mx-auto inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 text-sm font-bold text-foreground transition hover:bg-muted md:max-w-2xl 2xl:max-w-3xl"
+          >
+            <History aria-hidden="true" className="size-4" />
+            Historique des entraînements
+          </button>
+        )}
+        <TeamPlanning
+          canManage={canManage}
+          matches={matchResults.entries}
+          players={rosterPlayers}
+          trainingAttendance={trainingAttendance}
+          onOpenTraining={(date) => setTraining({ date, view: 'entry' })}
+        />
+      </div>
     )
   }
 
@@ -53,7 +66,7 @@ export function DashboardPlanningTab({
     <div className="flex flex-col gap-3">
       <button
         type="button"
-        onClick={() => setTrainingFocusDate(null)}
+        onClick={() => setTraining(null)}
         className="inline-flex min-h-10 w-fit items-center gap-1 rounded-lg border border-border px-3 text-sm font-semibold text-foreground transition hover:bg-muted"
       >
         <ChevronLeft aria-hidden="true" className="size-4" />
@@ -64,7 +77,8 @@ export function DashboardPlanningTab({
           players={rosterPlayers}
           sessions={trainingAttendance}
           loadError={trainingAttendanceError}
-          initialDate={trainingFocusDate}
+          initialDate={training.date}
+          initialView={training.view}
           onPrepareCancellation={onPrepareCancellation}
         />
       )}

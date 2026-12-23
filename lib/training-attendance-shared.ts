@@ -23,6 +23,17 @@ export type TrainingAttendanceEntry = {
 
 export type TrainingAttendanceDraft = Record<number, TrainingAttendanceStatus | ''>
 
+/** Une séance à venir ne se saisit pas encore. « Aujourd'hui » s'entend à l'heure de Paris. */
+export function isFutureTrainingDate(date: string, now = new Date()) {
+  // La locale en-CA écrit les dates au format AAAA-MM-JJ, comparable tel quel.
+  return date > new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Paris',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now)
+}
+
 function knownStatus(value: string | undefined): TrainingAttendanceStatus | '' {
   return TRAINING_ATTENDANCE_STATUSES.find((status) => status.value === value)?.value ?? ''
 }

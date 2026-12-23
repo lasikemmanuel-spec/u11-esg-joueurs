@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
-  CalendarDays,
   CircleCheck,
   CircleHelp,
   CloudRain,
@@ -13,6 +12,10 @@ import {
   Save,
   X,
 } from 'lucide-react'
+import { PlayerSearchInput } from '@/components/player-search-input'
+import { TrainingDatePicker } from '@/components/training-date-picker'
+import { TrainingHistory } from '@/components/training-history'
+import { useTeamPlanningEvents } from '@/components/use-team-planning-events'
 import {
   getOfflineAttendance,
   queuePendingAttendance,
@@ -20,14 +23,18 @@ import {
   saveOfflineAttendance,
 } from '@/lib/offline-storage'
 import type { PublicPlayer } from '@/lib/players'
+import { matchesSearch } from '@/lib/search'
 import {
   TRAINING_ATTENDANCE_STATUSES,
   initialAttendanceDraft,
+  isFutureTrainingDate,
   type TrainingAttendanceDraft,
   type TrainingAttendanceSession,
   type TrainingAttendanceStatus,
 } from '@/lib/training-attendance-shared'
-import { MATCH_SEASON_END, MATCH_SEASON_START } from '@/lib/match-season'
+import { getTrainingDays } from '@/lib/training-history'
+
+export type TrainingAttendanceView = 'entry' | 'history'
 
 const ABSENCE_STATUSES = TRAINING_ATTENDANCE_STATUSES.filter((status) => status.value !== 'P')
 
@@ -38,10 +45,11 @@ const ABSENCE_LABELS: Record<Exclude<TrainingAttendanceStatus, 'P'>, string> = {
   E: 'Exempt',
 }
 
-function nextTrainingDate() {
+/** Dernier mardi ou vendredi, aujourd'hui compris : une séance à venir ne se saisit pas. */
+function latestTrainingDate() {
   const date = new Date()
   date.setHours(12, 0, 0, 0)
-  while (date.getDay() !== 2 && date.getDay() !== 5) date.setDate(date.getDate() + 1)
+  while (date.getDay() !== 2 && date.getDay() !== 5) date.setDate(date.getDate() - 1)
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
 
@@ -56,15 +64,20 @@ export function TrainingAttendanceManager({
   sessions,
   loadError,
   initialDate,
+  initialView = 'entry',
   onPrepareCancellation,
 }: {
   players: PublicPlayer[]
   sessions: TrainingAttendanceSession[]
   loadError: boolean
   initialDate: string | null
+  initialView?: TrainingAttendanceView
   onPrepareCancellation: (date: string) => void
 }) {
   const router = useRouter()
+  const { events: planningEvents } = useTeamPlanningEvents()
+  const [view, setView] = useState<TrainingAttendanceView>(initialView)
+  const [query, setQuery] = useState('')
   const [date, setDate] = useState(initialDate ?? '')
   const [statuses, setStatuses] = useState<TrainingAttendanceDraft>({})
   const [savedStatuses, setSavedStatuses] = useState<TrainingAttendanceDraft>({})
@@ -78,11 +91,12 @@ export function TrainingAttendanceManager({
   const [error, setError] = useState('')
 
   useEffect(() => {
-    if (!date) setDate(nextTrainingDate())
+    if (!date) setDate(latestTrainingDate())
   }, [date])
 
   const savedSession = useMemo(() => sessions.find((session) => session.date === date), [sessions, date])
   useEffect(() => {
+    setQuery('')
     setMessage('')
     setError('')
     setShowCancellationForm(false)
@@ -102,12 +116,24 @@ export function TrainingAttendanceManager({
     setStarted(draft.started)
   }, [date, savedSession, players])
 
+  const trainingDays = useMemo(() => getTrainingDays(sessions, planningEvents), [sessions, planningEvents])
+  const visiblePlayers = players.filter((player) => matchesSearch(query, [player.firstName, player.lastName, String(player.number)]))
   const present = players.filter((player) => statuses[player.number] === 'P').length
   const missing = players.filter((player) => !statuses[player.number]).length
   const absent = players.length - present - missing
   const hasUnsavedChanges = players.some(
     (player) => (statuses[player.number] ?? '') !== (savedStatuses[player.number] ?? ''),
   )
+
+  const changeDate = (nextDate: string) => {
+    if (
+      nextDate !== date &&
+      hasUnsavedChanges &&
+      !window.confirm('Tu as des modifications non enregistrées. Changer de date les abandonnera. Continuer ?')
+    ) return false
+    setDate(nextDate)
+    return true
+  }
 
   const setStatus = (number: number, status: TrainingAttendanceStatus) => {
     setStatuses((current) => ({ ...current, [number]: status }))
@@ -194,7 +220,7 @@ export function TrainingAttendanceManager({
       removePendingAttendance(date)
       setSavedStatuses(savedSnapshot)
       setStarted(true)
-      setMessage('Présences enregistrées dans le classeur Google.')
+      setMessage('Enregistré dans le Sheet.')
       router.refresh()
     } catch (cause) {
       const isNetwork =
@@ -217,42 +243,39 @@ export function TrainingAttendanceManager({
 
   const cancellation = savedSession?.cancellation
   const busy = saving || cancellationSaving
-  const canSave = Boolean(date) && !loadError && !cancellation && players.length > 0 && missing === 0 && !busy
+  const upcoming = Boolean(date) && isFutureTrainingDate(date)
+  const canSave = Boolean(date) && !upcoming && !loadError && !cancellation && players.length > 0 && missing === 0 && !busy
 
   return (
-    <section className="flex flex-col gap-3" aria-labelledby="training-attendance-title">
-      <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#14234e] p-3 text-white shadow-md sm:p-4">
-        <div>
-          <h2 id="training-attendance-title" className="text-lg font-black sm:text-2xl">Présences</h2>
-          {!cancellation && !loadError && (
-            <p aria-live="polite" className="text-sm font-bold tabular-nums text-white/85">
-              {present} présent{present > 1 ? 's' : ''} · {absent} absent{absent > 1 ? 's' : ''}
-              {missing > 0 && <span className="text-amber-300"> · {missing} à renseigner</span>}
-            </p>
-          )}
-        </div>
-        <label className="flex items-center gap-2">
-          <CalendarDays aria-hidden="true" className="size-4 text-amber-300" />
-          <span className="sr-only">Date de la séance</span>
-          <input
-            type="date"
-            min={MATCH_SEASON_START}
-            max={MATCH_SEASON_END}
-            value={date}
-            disabled={busy}
-            onChange={(event) => {
-              const nextDate = event.target.value
-              if (!nextDate || nextDate === date) return
-              if (
-                hasUnsavedChanges &&
-                !window.confirm('Tu as des modifications non enregistrées. Changer de date les abandonnera. Continuer ?')
-              ) return
-              setDate(nextDate)
-            }}
-            className="h-11 min-w-0 rounded-xl border border-white/20 bg-white/10 px-3 text-sm font-bold text-white outline-none focus-visible:ring-2 focus-visible:ring-amber-300 disabled:opacity-60 [color-scheme:dark]"
-          />
-        </label>
-      </header>
+    <section className="flex flex-col gap-3" aria-label="Présences aux entraînements">
+      <div role="group" aria-label="Affichage des entraînements" className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+        {([['entry', 'Saisie'], ['history', 'Historique']] as const).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={view === id}
+            onClick={() => setView(id)}
+            className={`min-h-11 rounded-lg text-sm font-black transition ${view === id ? 'bg-[#14234e] text-amber-300 shadow' : 'text-muted-foreground hover:text-foreground'}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {view === 'entry' && (
+        <header className="rounded-2xl bg-[#14234e] p-3 text-white shadow-md sm:p-4">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3">
+            <h2 className="text-lg font-black sm:text-2xl">Présences</h2>
+            {!cancellation && !loadError && (
+              <p aria-live="polite" className="text-sm font-bold tabular-nums text-white/85">
+                {present} présent{present > 1 ? 's' : ''} · {absent} absent{absent > 1 ? 's' : ''}
+                {missing > 0 && <span className="text-amber-300"> · {missing} à renseigner</span>}
+              </p>
+            )}
+          </div>
+          <TrainingDatePicker date={date} days={trainingDays} disabled={busy} onChange={changeDate} />
+        </header>
+      )}
 
       {loadError ? (
         <div role="alert" className="rounded-xl border border-amber-500/50 bg-amber-50 p-4 text-sm text-amber-950">
@@ -260,6 +283,15 @@ export function TrainingAttendanceManager({
           <p className="mt-1">Actualise la page avant de saisir une séance pour éviter d’écraser des données.</p>
           <button type="button" onClick={() => router.refresh()} className="mt-3 font-bold underline"><RefreshCw aria-hidden="true" className="mr-1 inline size-4" />Réessayer</button>
         </div>
+      ) : view === 'history' ? (
+        <TrainingHistory
+          players={players}
+          sessions={sessions}
+          days={trainingDays}
+          onEdit={(nextDate) => {
+            if (changeDate(nextDate)) setView('entry')
+          }}
+        />
       ) : cancellation ? (
         <section className="rounded-2xl border border-sky-300 bg-sky-50 p-4 text-sky-950 shadow-sm" aria-labelledby="training-cancelled-title">
           <h3 id="training-cancelled-title" className="flex items-center gap-2 font-black">
@@ -292,8 +324,13 @@ export function TrainingAttendanceManager({
             )}
           </div>
 
+          <PlayerSearchInput value={query} onChange={setQuery} />
+          {visiblePlayers.length === 0 && (
+            <p role="status" className="rounded-xl bg-muted p-4 text-sm">Aucun joueur ne correspond à « {query} ».</p>
+          )}
+
           <ul className="grid items-start gap-2 sm:grid-cols-2 2xl:grid-cols-3">
-            {players.map((player) => {
+            {visiblePlayers.map((player) => {
               const status = statuses[player.number] ?? ''
               const isPresent = status === 'P'
               const isAbsent = Boolean(status) && !isPresent
@@ -335,21 +372,25 @@ export function TrainingAttendanceManager({
             })}
           </ul>
 
-          <footer className="sticky bottom-20 z-10 grid gap-2 rounded-2xl border border-accent/50 bg-card/95 p-2.5 shadow-xl backdrop-blur xl:bottom-3">
+          {/* Fixé à l'écran : « sticky » ne marche pas dans le cadre de l'application, qui masque ce qui dépasse.
+              La marge de droite laisse la place au bouton « Remonter en haut ». */}
+          <footer className="ios-viewport-bottom fixed right-[4.5rem] bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-3 z-40 mx-auto grid max-w-md gap-2 rounded-2xl border border-accent/50 bg-white p-2 shadow-2xl dark:bg-[#14234e] sm:right-3 xl:bottom-6">
             {message && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-900">{message}</p>}
             {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-800">{error}</p>}
             <button type="button" onClick={() => void save()} disabled={!canSave} className="min-h-12 w-full rounded-xl bg-amber-300 px-4 font-black text-[#14234e] shadow transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50">
               <Save aria-hidden="true" className="mr-2 inline size-4" />
               {saving
                 ? 'Enregistrement…'
-                : missing > 0
-                  ? `Encore ${missing} joueur${missing > 1 ? 's' : ''} à renseigner`
-                  : started ? 'Mettre à jour les présences' : 'Enregistrer les présences'}
+                : upcoming
+                  ? 'Séance à venir : saisie le jour J'
+                  : missing > 0
+                    ? `${missing} à renseigner`
+                    : started ? 'Mettre à jour' : 'Enregistrer les présences'}
             </button>
           </footer>
 
           {!showCancellationForm ? (
-            <div className="flex flex-wrap justify-center gap-x-4">
+            <div className="flex flex-wrap justify-center gap-x-4 pb-24 xl:pb-20">
               <button type="button" onClick={() => setShowCancellationForm(true)} disabled={!date || busy} className="inline-flex min-h-11 items-center gap-1.5 text-xs font-bold text-muted-foreground underline-offset-4 hover:underline disabled:opacity-50">
                 <CloudRain aria-hidden="true" className="size-4" />Annuler la séance
               </button>
@@ -358,7 +399,7 @@ export function TrainingAttendanceManager({
               </button>
             </div>
           ) : (
-            <div className="grid gap-3 rounded-2xl border border-border bg-card p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+            <div className="mb-24 grid gap-3 rounded-2xl border border-border bg-card p-3 xl:mb-20 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
               <label className="grid gap-1 text-sm font-bold text-foreground">
                 Motif de l’annulation
                 <input

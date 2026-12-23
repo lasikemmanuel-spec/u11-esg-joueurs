@@ -3,10 +3,7 @@
 import { Check, ChevronDown, Copy, Pencil } from 'lucide-react'
 import { ParentAvatar } from '@/components/parent-avatar'
 import { PhoneActionButtons } from '@/components/phone-action-buttons'
-import type { Player, PublicPlayer } from '@/lib/players'
-
-export type EducatorPlayer = PublicPlayer & Pick<Player, 'licenseNumber'>
-export type PlayerPhones = { legacyPhone: string; fatherPhone: string; motherPhone: string }
+import type { EducatorPlayer, PlayerPhones } from '@/lib/educator-roster'
 
 export function EducatorPlayerCard({
   player,

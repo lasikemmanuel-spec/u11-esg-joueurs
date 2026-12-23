@@ -29,9 +29,9 @@ export type PlanningEvent = PlanningEventFields & {
 }
 
 export function getPlanningTeamLabel(team: PlanningTeam) {
-  if (team === 'both') return 'Groupe U11 (E1+E2)'
+  if (team === 'both') return 'Groupe U11'
   if (team === 'educators') return 'Éducateurs'
-  return team
+  return team === 'E1' ? 'Équipe 1' : 'Équipe 2'
 }
 
 export const MAX_WEEKLY_RECURRENCE_EVENTS = 52

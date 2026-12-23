@@ -120,9 +120,9 @@ export function PlanningEventFormDialog({
               onChange={(event) => updateDraft('team', event.target.value as PlanningEventFields['team'])}
               className={EVENT_FORM_INPUT_CLASS}
             >
-              <option value="E1">E1</option>
-              <option value="E2">E2</option>
-              <option value="both">Groupe U11 (E1+E2)</option>
+              <option value="E1">Équipe 1</option>
+              <option value="E2">Équipe 2</option>
+              <option value="both">Groupe U11</option>
               <option value="educators">Éducateurs</option>
             </select>
           </label>

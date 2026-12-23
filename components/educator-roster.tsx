@@ -831,7 +831,7 @@ export function EducatorRoster({
         />
       )}
       {(directoryView === 'players' || Boolean(query.trim())) && !query.trim() && hasExpandedVisiblePlayer && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 flex justify-center sm:hidden">
+        <div className="ios-viewport-bottom pointer-events-none fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 flex justify-center sm:hidden">
           <button
             type="button"
             onClick={collapseAllPlayers}

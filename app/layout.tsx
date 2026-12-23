@@ -1,6 +1,7 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { ServiceWorkerRegister } from '@/components/service-worker-register'
+import { IosViewportFix } from '@/components/ios-viewport-fix'
 import { OfflineIndicator } from '@/components/offline-indicator'
 import './globals.css'
 
@@ -33,6 +34,7 @@ export default function RootLayout({
       <body className="antialiased">
         {children}
         <OfflineIndicator />
+        <IosViewportFix />
         <ServiceWorkerRegister />
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>

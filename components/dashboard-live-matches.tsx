@@ -72,7 +72,7 @@ export function DashboardLiveMatches({
   return (
     <>
       {(live.sheetMatches.length > 0 || live.tournamentMatches.length > 0) && (
-        <div className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-3 z-40 flex max-w-[calc(100vw-1.5rem)] flex-col items-end gap-2 xl:bottom-6">
+        <div className="ios-viewport-bottom fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-3 z-40 flex max-w-[calc(100vw-1.5rem)] flex-col items-end gap-2 xl:bottom-6">
           {live.tournamentMatches.map((item) => {
             const phaseLabel = livePhaseLabel(item.phase)
             return (
@@ -105,7 +105,7 @@ export function DashboardLiveMatches({
         </div>
       )}
       {live.error && showError && !sheetMatchToOpen && !tournamentToOpen && (
-        <p role="status" className="fixed right-3 bottom-[calc(9rem+env(safe-area-inset-bottom))] z-40 max-w-[calc(100vw-1.5rem)] rounded-lg bg-rose-950 px-3 py-2 text-xs font-semibold text-white shadow-lg xl:bottom-20">
+        <p role="status" className="ios-viewport-bottom fixed right-3 bottom-[calc(9rem+env(safe-area-inset-bottom))] z-40 max-w-[calc(100vw-1.5rem)] rounded-lg bg-rose-950 px-3 py-2 text-xs font-semibold text-white shadow-lg xl:bottom-20">
           {live.error}
         </p>
       )}

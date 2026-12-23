@@ -98,7 +98,7 @@ export function DashboardMobileNav({
       )}
       <nav
         aria-label="Navigation principale"
-        className="fixed inset-x-0 bottom-0 z-50 overflow-visible border-t border-accent/60 bg-card/95 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-8px_28px_rgba(23,37,84,0.16)] backdrop-blur-xl xl:hidden"
+        className="ios-viewport-bottom fixed inset-x-0 bottom-0 z-50 overflow-visible border-t border-accent/60 bg-card/95 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-8px_28px_rgba(23,37,84,0.16)] backdrop-blur-xl xl:hidden"
       >
         {moreMenuOpen && moreMenuTabs.length > 0 && (
           <div

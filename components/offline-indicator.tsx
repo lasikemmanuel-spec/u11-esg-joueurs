@@ -35,7 +35,7 @@ export function OfflineIndicator() {
   return (
     <aside
       aria-label="État de la connexion hors-ligne"
-      className="fixed bottom-4 right-4 z-50 max-w-sm sm:max-w-md animate-in fade-in slide-in-from-bottom-2 duration-300"
+      className="ios-viewport-bottom fixed bottom-4 right-4 z-50 max-w-sm sm:max-w-md animate-in fade-in slide-in-from-bottom-2 duration-300"
     >
       {legacyPendingCount > 0 && activeAccount && (
         <div role="alert" className="mb-2 flex flex-col gap-2 rounded-2xl border border-amber-300/40 bg-[#0f1b3b]/95 p-3.5 text-xs text-white shadow-2xl backdrop-blur-md">

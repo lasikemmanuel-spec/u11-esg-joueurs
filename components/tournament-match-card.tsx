@@ -105,6 +105,14 @@ export function TournamentMatchCard({
         </div>
       )}
 
+      {match.starters.length === 0 && match.substitutes.length === 0 && match.playedPlayers.length > 0 && (
+        <p className="mt-2 rounded-lg bg-muted/60 px-2.5 py-1.5 text-[11px] leading-relaxed">
+          <strong className="text-foreground">Joueurs :</strong>{' '}
+          {match.playedPlayers.map(shortPlayerName).join(', ')}
+          <span className="text-muted-foreground"> · titulaires non renseignés</span>
+        </p>
+      )}
+
       {(match.starters.length > 0 || match.substitutes.length > 0) && (
         <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
           <p className="rounded-lg bg-sky-500/10 px-2.5 py-1.5 text-[11px] leading-relaxed">

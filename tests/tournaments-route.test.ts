@@ -598,6 +598,82 @@ describe('POST updateMatch', () => {
     expect(response.status).toBe(500)
   })
 
+  describe('composition', () => {
+    const readySession = {
+      date: '2026-12-20',
+      team: 'E1' as const,
+      slotColumn: 0,
+      phase: 'ready' as const,
+      elapsedSeconds: 0,
+      runningSince: null,
+      starters: [4, 7, 10, 11, 12],
+      substitutes: [13],
+      events: [],
+      completed: false,
+    }
+
+    it('enregistre titulaires et remplaçants et les reporte sur un direct pas encore lancé', async () => {
+      respondWith(match({ liveSession: readySession, starters: [4, 7, 10, 11, 12], substitutes: [13] }))
+
+      const response = await post({
+        action: 'updateMatch', ...validMatchBody, goalsFor: 1, goalsAgainst: 0,
+        playedPlayers: [4, 7, 10], starters: [4, 7], substitutes: [10, 99],
+      })
+
+      expect(response.status).toBe(200)
+      expect((await response.json()).match).toMatchObject({
+        starters: [4, 7],
+        substitutes: [10],
+        liveSession: { phase: 'ready', starters: [4, 7], substitutes: [10] },
+      })
+    })
+
+    it.each(['firstHalf', 'finished'] as const)('refuse de changer la composition d’un direct lancé (%s)', async (phase) => {
+      respondWith(match({ liveSession: { ...readySession, phase }, starters: [4, 7, 10, 11, 12], substitutes: [13] }))
+
+      const response = await post({ action: 'updateMatch', ...validMatchBody, starters: [4], substitutes: [7] })
+
+      expect(response.status).toBe(409)
+      expect((await response.json()).error).toContain('modifie la composition depuis le direct')
+    })
+
+    it('garde la composition d’un direct lancé quand elle n’est pas envoyée', async () => {
+      const running = { ...readySession, phase: 'firstHalf' as const }
+      respondWith(match({ liveSession: running, starters: [4, 7, 10, 11, 12], substitutes: [13] }))
+
+      const response = await post({ action: 'updateMatch', ...validMatchBody, opponent: 'Templeuve B' })
+
+      expect(response.status).toBe(200)
+      expect((await response.json()).match).toMatchObject({
+        opponent: 'Templeuve B',
+        starters: [4, 7, 10, 11, 12],
+        substitutes: [13],
+        liveSession: running,
+      })
+    })
+
+    it('ne touche pas à la composition quand elle n’est pas envoyée', async () => {
+      respondWith(match({ starters: [4, 7], substitutes: [10] }))
+
+      const response = await post({ action: 'updateMatch', ...validMatchBody })
+
+      expect((await response.json()).match).toMatchObject({ starters: [4, 7], substitutes: [10] })
+    })
+
+    it.each([
+      ['plus de titulaires que de joueurs sur le terrain', { starters: [4, 7, 10, 11, 12, 14], substitutes: [] }, 'maximum 5 titulaires'],
+      ['un joueur titulaire et remplaçant', { starters: [4], substitutes: [4] }, 'à la fois titulaire et remplaçant'],
+      ['des remplaçants sans titulaire', { starters: [], substitutes: [4] }, 'titulaires avant les remplaçants'],
+    ])('refuse %s', async (_label, lineup, error) => {
+      respondWith(match())
+
+      const response = await post({ action: 'updateMatch', ...validMatchBody, ...lineup })
+
+      expect(response.status).toBe(400)
+      expect((await response.json()).error).toContain(error)
+    })
+  })
+
   describe('match terminé en direct', () => {
     const liveSession = {
       date: '2026-12-20',
@@ -632,6 +708,18 @@ describe('POST updateMatch', () => {
         players: [{ number: 7, minutes: 10, goals: 2, assists: 0 }],
         playedPlayers: [4, 7, 10, 11, 12],
       })
+    })
+
+    it('ignore la composition envoyée tant que l’éducateur ne corrige pas les statistiques', async () => {
+      respondWith(liveMatch)
+
+      const response = await post({
+        action: 'updateMatch', ...validMatchBody, goalsFor: 2, goalsAgainst: 1,
+        starters: [4, 7, 10, 11, 12, 14], substitutes: [],
+      })
+
+      expect(response.status).toBe(200)
+      expect((await response.json()).match).toMatchObject({ mode: 'live', liveSession, playedPlayers: [4, 7, 10, 11, 12] })
     })
 
     it('passe en saisie manuelle quand l’éducateur corrige les statistiques', async () => {

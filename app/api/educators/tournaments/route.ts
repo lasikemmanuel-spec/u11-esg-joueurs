@@ -713,6 +713,16 @@ export async function POST(request: Request) {
       const rosterNumbers = new Set(roster.players.map((player) => player.number))
       const players = parsePlayerMatchStats(body.players, rosterNumbers)
       const playedPlayers = normalizePlayerNumberList(body.playedPlayers).filter((n) => rosterNumbers.has(n))
+      // Composition : absente des anciens envois, elle reste alors inchangée.
+      const hasLineup = Array.isArray(body.starters) && Array.isArray(body.substitutes)
+      const starters = normalizePlayerNumberList(body.starters).filter((n) => rosterNumbers.has(n))
+      const substitutes = normalizePlayerNumberList(body.substitutes).filter((n) => rosterNumbers.has(n))
+      if (starters.some((n) => substitutes.includes(n))) {
+        return jsonResponse({ error: 'Un joueur ne peut pas être à la fois titulaire et remplaçant.' }, 400)
+      }
+      if (starters.length === 0 && substitutes.length > 0) {
+        return jsonResponse({ error: 'Choisis les titulaires avant les remplaçants.' }, 400)
+      }
 
       if (goalsFor !== null) {
         const attributedGoals = players.reduce((sum, player) => sum + player.goals, 0)
@@ -728,6 +738,15 @@ export async function POST(request: Request) {
           throw new TournamentInputError('La date du match doit être comprise dans les dates du tournoi.')
         }
         const isCompletedLive = Boolean(current.liveSession?.completed)
+        const isLiveRunning = Boolean(current.liveSession && !current.liveSession.completed && current.liveSession.phase !== 'ready')
+        // La composition n'est enregistrée que hors direct lancé, ou lors d'une correction manuelle d'un direct terminé.
+        const storesLineup = hasLineup && (isCompletedLive ? body.editStats === true : !isLiveRunning)
+        if (hasLineup && isLiveRunning) {
+          throw new TournamentInputError('Le direct de ce match est lancé : modifie la composition depuis le direct.', 409)
+        }
+        if (storesLineup && starters.length > tournament.playersOnPitch) {
+          throw new TournamentInputError(`Ce tournoi autorise au maximum ${tournament.playersOnPitch} titulaires sur le terrain.`)
+        }
         if (isCompletedLive) {
           // If the match was recorded via Live, preserve live stats unless user explicitly switched to manual edit
           const nextMode = body.editStats === true ? 'manual' : current.mode
@@ -745,12 +764,15 @@ export async function POST(request: Request) {
             ...(body.editStats === true ? {
               players,
               playedPlayers,
+              ...(storesLineup ? { starters, substitutes } : {}),
               liveSession: null,
               mode: goalsFor !== null ? 'manual' : 'pending',
             } : { mode: nextMode }),
           }
         }
 
+        // Un direct préparé mais pas lancé suit la composition saisie.
+        const lineup = storesLineup ? { starters, substitutes } : null
         return {
           ...current,
           date,
@@ -764,6 +786,8 @@ export async function POST(request: Request) {
           shootout,
           playedPlayers,
           players,
+          ...(lineup ?? {}),
+          ...(lineup && current.liveSession ? { liveSession: { ...current.liveSession, ...lineup } } : {}),
           mode: goalsFor !== null ? 'manual' : 'pending',
         }
       })

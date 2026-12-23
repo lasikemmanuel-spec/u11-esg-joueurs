@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
+  applyLineupToEntries,
   buildInitialPlayerEntries,
   buildMatchPayload,
   collectPlayerStats,
+  countStarters,
   isDrawScore,
   type MatchFormFields,
   type PlayerMatchEntry,
@@ -11,7 +13,7 @@ import {
 function entries(values: Record<number, Partial<PlayerMatchEntry>>) {
   return new Map(Object.entries(values).map(([number, entry]) => [
     Number(number),
-    { goals: 0, assists: 0, minutes: 0, played: true, ...entry },
+    { goals: 0, assists: 0, minutes: 0, played: true, starter: false, ...entry },
   ]))
 }
 
@@ -32,6 +34,8 @@ function fields(overrides: Partial<MatchFormFields> = {}): MatchFormFields {
     shootoutAgainst: '0',
     isLiveRecorded: false,
     editLiveStats: false,
+    playersOnPitch: 5,
+    lineupLocked: false,
     entries: new Map(),
     ...overrides,
   }
@@ -40,8 +44,8 @@ function fields(overrides: Partial<MatchFormFields> = {}): MatchFormFields {
 describe('lignes joueurs au départ', () => {
   it('coche tous les convoqués pour un nouveau match', () => {
     expect([...buildInitialPlayerEntries([4, 7], null).entries()]).toEqual([
-      [4, { goals: 0, assists: 0, minutes: 0, played: true }],
-      [7, { goals: 0, assists: 0, minutes: 0, played: true }],
+      [4, { goals: 0, assists: 0, minutes: 0, played: true, starter: false }],
+      [7, { goals: 0, assists: 0, minutes: 0, played: true, starter: false }],
     ])
   })
 
@@ -53,9 +57,19 @@ describe('lignes joueurs au départ', () => {
       players: [{ number: 4, goals: 2, assists: 1, minutes: 10 }],
     })
 
-    expect(map.get(4)).toEqual({ goals: 2, assists: 1, minutes: 10, played: true })
+    expect(map.get(4)).toEqual({ goals: 2, assists: 1, minutes: 10, played: true, starter: false })
     expect(map.get(7)?.played).toBe(false)
-    expect(map.get(12)?.played).toBe(true)
+    expect(map.get(12)).toMatchObject({ played: true, starter: true })
+  })
+
+  it('applique la composition du match précédent', () => {
+    const map = applyLineupToEntries(entries({ 4: { goals: 1 }, 7: {}, 9: {} }), { starters: [4], substitutes: [9, 12] })
+
+    expect([...map.entries()].filter(([, entry]) => entry.played).map(([number, entry]) => [number, entry.starter])).toEqual([
+      [4, true], [9, false], [12, false],
+    ])
+    expect(map.get(4)?.goals).toBe(1)
+    expect(countStarters(map)).toBe(1)
   })
 })
 
@@ -68,11 +82,43 @@ describe('statistiques envoyées', () => {
       10: { played: false, assists: 1 },
     }))).toEqual({
       playedPlayers: [4, 7, 10],
+      starters: [],
+      substitutes: [],
       players: [
         { number: 4, minutes: 0, goals: 1, assists: 0 },
         { number: 10, minutes: 0, goals: 0, assists: 1 },
       ],
     })
+  })
+})
+
+describe('composition envoyée', () => {
+  it('sépare titulaires et remplaçants parmi les joueurs qui ont joué', () => {
+    expect(collectPlayerStats(entries({
+      4: { starter: true },
+      7: {},
+      9: { played: false, starter: true },
+    }))).toMatchObject({ playedPlayers: [4, 7], starters: [4], substitutes: [7] })
+  })
+
+  it('refuse plus de titulaires que de joueurs sur le terrain', () => {
+    const starters = entries({ 1: { starter: true }, 2: { starter: true }, 3: { starter: true } })
+
+    expect(buildMatchPayload(fields({ playersOnPitch: 2, entries: starters }))).toEqual({
+      error: 'Maximum 2 titulaires sur le terrain pour ce tournoi.',
+    })
+    expect(buildMatchPayload(fields({ entries: starters }))).toEqual({
+      payload: expect.objectContaining({ starters: [1, 2, 3], substitutes: [] }),
+    })
+  })
+
+  it('n’envoie pas la composition d’un direct lancé, qui garde la sienne', () => {
+    const lineup = entries({ 1: { starter: true }, 2: { starter: true }, 3: { starter: true }, 4: {} })
+    const result = buildMatchPayload(fields({ playersOnPitch: 2, lineupLocked: true, entries: lineup }))
+
+    expect(result).toEqual({ payload: expect.objectContaining({ playedPlayers: [1, 2, 3, 4] }) })
+    expect('payload' in result && 'starters' in result.payload).toBe(false)
+    expect('payload' in result && 'substitutes' in result.payload).toBe(false)
   })
 })
 

@@ -122,6 +122,7 @@ export function TournamentMatchFormDialog({
   match,
   defaultDate,
   players,
+  previousLineup,
   saving,
   onClose,
   onSave,
@@ -130,11 +131,12 @@ export function TournamentMatchFormDialog({
   match: TournamentMatchProgress | null
   defaultDate?: string
   players: PublicPlayer[]
+  previousLineup: { starters: number[]; substitutes: number[] } | null
   saving: boolean
   onClose: () => void
   onSave: (payload: TournamentMatchFormPayload) => Promise<void>
 }) {
-  const form = useTournamentMatchForm({ tournament, match, defaultDate, players, onSave })
+  const form = useTournamentMatchForm({ tournament, match, defaultDate, players, previousLineup, onSave })
   useCloseOnEscape(onClose, saving)
 
   return (
@@ -227,16 +229,20 @@ export function TournamentMatchFormDialog({
                       onChange={(event) => form.setEditLiveStats(event.target.checked)}
                       className="size-4 accent-[#1e3a8a]"
                     />
-                    Ce match vient du mode Direct (minutes enregistrées). Coche ici seulement si tu veux remplacer manuellement les buts/passes.
+                    Ce match vient du mode Direct (minutes et composition enregistrées). Coche ici seulement si tu veux remplacer manuellement la composition, les buts et les passes.
                   </label>
-                )}
-
-                {(!form.isLiveRecorded || form.editLiveStats) && (
-                  <TournamentMatchPlayerStats form={form} hasConvokedPlayers={tournament.convokedPlayers.length > 0} />
                 )}
               </div>
             )}
           </div>
+
+          {(!form.isLiveRecorded || form.editLiveStats) && (
+            <TournamentMatchPlayerStats
+              form={form}
+              hasConvokedPlayers={tournament.convokedPlayers.length > 0}
+              showStats={form.hasResult}
+            />
+          )}
 
           {form.formError && (
             <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs font-bold text-destructive">

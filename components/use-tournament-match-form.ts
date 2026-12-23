@@ -9,23 +9,26 @@ import {
   type TournamentMatchFormPayload,
 } from '@/lib/tournament-display'
 import {
+  applyLineupToEntries,
   buildInitialPlayerEntries,
   buildMatchPayload,
   countAttributedGoals,
+  countStarters,
   defaultMatchTeam,
   isDrawScore,
   type PlayerMatchEntry,
 } from '@/lib/tournament-match-form'
 import type { TournamentMatchProgress } from '@/lib/tournaments-shared'
 
-const NO_STATS: PlayerMatchEntry = { goals: 0, assists: 0, minutes: 0, played: false }
+const NO_STATS: PlayerMatchEntry = { goals: 0, assists: 0, minutes: 0, played: false, starter: false }
 
-/** État du formulaire d'un match de tournoi : infos, score, tirs au but et statistiques des joueurs. */
+/** État du formulaire d'un match de tournoi : infos, score, tirs au but, composition et statistiques des joueurs. */
 export function useTournamentMatchForm({
   tournament,
   match,
   defaultDate,
   players,
+  previousLineup,
   onSave,
 }: {
   tournament: TournamentItem
@@ -33,6 +36,7 @@ export function useTournamentMatchForm({
   /** Jour proposé pour un nouveau match. */
   defaultDate?: string
   players: PublicPlayer[]
+  previousLineup: { starters: number[]; substitutes: number[] } | null
   onSave: (payload: TournamentMatchFormPayload) => Promise<void>
 }) {
   const days = useMemo(
@@ -68,8 +72,12 @@ export function useTournamentMatchForm({
   }, [playerMap, playerStats, players, showAllRoster, tournament.convokedPlayers])
 
   const totalAttributedGoals = useMemo(() => countAttributedGoals(playerStats), [playerStats])
+  const starterCount = useMemo(() => countStarters(playerStats), [playerStats])
+  const playedCount = useMemo(() => [...playerStats.values()].filter((entry) => entry.played).length, [playerStats])
   const isDraw = isDrawScore({ hasResult, goalsFor, goalsAgainst })
   const isLiveRecorded = match?.mode === 'live' && !match.isLiveInProgress
+  // Direct lancé (ou en attente de validation) : la composition se gère depuis le direct.
+  const isLineupLocked = Boolean(match?.isLiveInProgress)
 
   const getPlayerStats = (number: number) => playerStats.get(number) ?? NO_STATS
 
@@ -77,7 +85,7 @@ export function useTournamentMatchForm({
   const adjustPlayerStat = (number: number, field: 'goals' | 'assists', delta: number) => {
     setPlayerStats((current) => {
       const next = new Map(current)
-      const prev = next.get(number) ?? { goals: 0, assists: 0, minutes: 0, played: true }
+      const prev = next.get(number) ?? { goals: 0, assists: 0, minutes: 0, played: true, starter: false }
       const updatedValue = Math.max(0, prev[field] + delta)
       next.set(number, { ...prev, [field]: updatedValue, played: updatedValue > 0 ? true : prev.played })
 
@@ -91,12 +99,37 @@ export function useTournamentMatchForm({
   }
 
   const togglePlayed = (number: number) => {
+    setFormError('')
     setPlayerStats((current) => {
       const next = new Map(current)
       const prev = next.get(number) ?? NO_STATS
-      next.set(number, { ...prev, played: !prev.played })
+      next.set(number, { ...prev, played: !prev.played, starter: prev.played ? false : prev.starter })
       return next
     })
+  }
+
+  /** Passe un joueur titulaire ou remplaçant ; un titulaire a forcément joué. */
+  const toggleStarter = (number: number) => {
+    if (isLineupLocked) return
+    setFormError('')
+    const prev = playerStats.get(number) ?? NO_STATS
+    const becomesStarter = !(prev.played && prev.starter)
+    if (becomesStarter && starterCount >= tournament.playersOnPitch) {
+      setFormError(`Maximum ${tournament.playersOnPitch} titulaires sur le terrain pour ce tournoi.`)
+      return
+    }
+    setPlayerStats((current) => {
+      const next = new Map(current)
+      const entry = next.get(number) ?? NO_STATS
+      next.set(number, { ...entry, played: true, starter: becomesStarter })
+      return next
+    })
+  }
+
+  const applyPreviousLineup = () => {
+    if (!previousLineup || isLineupLocked) return
+    setFormError('')
+    setPlayerStats((current) => applyLineupToEntries(current, previousLineup))
   }
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -119,6 +152,8 @@ export function useTournamentMatchForm({
       shootoutAgainst,
       isLiveRecorded,
       editLiveStats,
+      playersOnPitch: tournament.playersOnPitch,
+      lineupLocked: isLineupLocked,
       entries: playerStats,
     })
     if ('error' in result) {
@@ -153,11 +188,18 @@ export function useTournamentMatchForm({
     formError,
     visiblePlayerNumbers,
     totalAttributedGoals,
+    starterCount,
+    playedCount,
+    playersOnPitch: tournament.playersOnPitch,
+    hasPreviousLineup: !isLineupLocked && Boolean(previousLineup && previousLineup.starters.length > 0),
     isDraw,
     isLiveRecorded,
+    isLineupLocked,
     getPlayerStats,
     adjustPlayerStat,
     togglePlayed,
+    toggleStarter,
+    applyPreviousLineup,
     handleSubmit,
   }
 }

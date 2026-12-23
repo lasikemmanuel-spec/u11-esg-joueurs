@@ -4,9 +4,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { MatchSheetEntry } from '@/lib/match-results'
 import type { TournamentLiveContext, TournamentLiveTarget } from '@/lib/tournaments-shared'
 import {
+  getLiveBase,
   getOfflineLiveMatch,
   getUnsentLiveSession,
   liveMatchKey,
+  LIVE_SYNCED_EVENT,
+  saveLiveBase,
+  type LiveSyncedDetail,
   queuePendingLiveMatch,
   removePendingLiveMatch,
   saveOfflineLiveMatch,
@@ -80,6 +84,7 @@ export function useLiveMatchSession({
     }
 
     try {
+      const base = getLiveBase(liveMatchKey(nextSession))
       const response = await fetch(
         tournamentTarget ? '/api/educators/tournaments/live' : '/api/educators/live-match',
         {
@@ -92,16 +97,25 @@ export function useLiveMatchSession({
                   tournamentId: tournamentTarget.tournamentId,
                   matchId: tournamentTarget.matchId,
                   session: nextSession,
+                  base,
                 }
-              : { action, session: nextSession },
+              : { action, session: nextSession, base },
           ),
         },
       )
       const result = await response.json() as { error?: string; session?: LiveMatchSession }
+      // Validation refusée parce qu'un autre éducateur a saisi entre-temps : on affiche l'ensemble.
+      if (response.status === 409 && result.session) {
+        removePendingLiveMatch(liveMatchKey(result.session))
+        saveLiveBase(result.session)
+        saveOfflineLiveMatch(result.session)
+        setSession(result.session)
+      }
       if (!response.ok) throw new Error(result.error ?? 'Impossible de sauvegarder le match.')
       if (!result.session) throw new Error('La sauvegarde du match est invalide.')
       removePendingLiveMatch(liveMatchKey(nextSession))
       setSession(result.session)
+      saveLiveBase(result.session)
       saveOfflineLiveMatch(result.session)
       setOfflineNotice(false)
       setNow(Date.now())
@@ -232,6 +246,8 @@ export function useLiveMatchSession({
           )
           setSelectedFormatId(matchingFormat?.id ?? '')
           saveOfflineLiveMatch(initial)
+          // Avec une saisie en attente, la base reste celle d'avant la coupure.
+          if (!unsent) saveLiveBase(result.session ?? initial)
         }
       } catch (loadError) {
         if (!active) return
@@ -265,6 +281,7 @@ export function useLiveMatchSession({
           setSession(offlineFresh)
           setSelectedFormatId('')
           saveOfflineLiveMatch(offlineFresh)
+          saveLiveBase(offlineFresh)
           setOfflineNotice(true)
         } else {
           setError(loadError instanceof Error ? loadError.message : 'Impossible de charger le match.')
@@ -276,6 +293,19 @@ export function useLiveMatchSession({
     void load()
     return () => { active = false }
   }, [match.date, match.slotColumn, match.team, starters, substitutes, tournamentTarget])
+
+  // Une saisie en attente vient de partir : on reprend la version fusionnée du serveur.
+  useEffect(() => {
+    const onSynced = (event: Event) => {
+      const { key, session: synced, error: syncError } = (event as CustomEvent<LiveSyncedDetail>).detail
+      if (key !== liveMatchKey({ ...match, tournamentMatchId: tournamentTarget?.matchId })) return
+      setSession(synced)
+      setOfflineNotice(false)
+      if (syncError) setError(syncError)
+    }
+    window.addEventListener(LIVE_SYNCED_EVENT, onSynced)
+    return () => window.removeEventListener(LIVE_SYNCED_EVENT, onSynced)
+  }, [match, tournamentTarget])
 
   // Polling léger pour synchroniser les actions effectuées depuis un autre appareil (ex: deux éducateurs en direct)
   useEffect(() => {
@@ -334,6 +364,7 @@ export function useLiveMatchSession({
           const nextRemote = current.phase === 'ready' && remote.phase === 'ready' && localReadyFormatRef.current
             ? { ...remote, format: current.format }
             : remote
+          saveLiveBase(remote)
           if (areLiveSessionsEqual(current, nextRemote)) return current
 
           // Si le direct a changé sur le serveur (action d'un autre éducateur)

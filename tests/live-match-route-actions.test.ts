@@ -357,3 +357,24 @@ describe('PATCH /api/educators/live-match', () => {
     expect((await patch({ id: 'h-1', durationMinutes: 0 })).status).toBe(400)
   })
 })
+
+describe('direct du calendrier · deux éducateurs', () => {
+  const kickoff = session({ runningSince: '2026-12-05T10:00:00.000Z' })
+  const theirs = session({ events: [{ id: 'b', kind: 'goal', side: 'against', minute: 1 }] })
+  const mine = session({ events: [{ id: 'c', kind: 'goal', side: 'for', minute: 1 }] })
+
+  it('enregistre les deux saisies et renvoie le match complet', async () => {
+    vi.mocked(getSavedLiveMatch).mockResolvedValue(theirs)
+
+    const response = await POST(new Request(URL_BASE, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'save', session: mine, base: kickoff }),
+    }))
+    const body = await response.json() as { session: LiveMatchSession }
+
+    expect(response.status).toBe(200)
+    expect(body.session.events.map((event) => event.id)).toEqual(['b', 'c'])
+    expect(saveLiveMatchSession).toHaveBeenCalledWith(body.session)
+  })
+})

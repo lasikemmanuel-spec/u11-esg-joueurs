@@ -42,6 +42,8 @@ const PENDING_LIVE_SUFFIX = 'pending_live_'
 const PENDING_ATTENDANCE_SUFFIX = 'pending_att_'
 const PENDING_LINEUP_SUFFIX = 'pending_lineup_'
 const LIVE_SESSION_SUFFIX = 'live_session_'
+const LIVE_BASE_SUFFIX = 'live_base_'
+export const LIVE_SYNCED_EVENT = 'esg-live-synced'
 const ATTENDANCE_SUFFIX = 'attendance_'
 const LINEUPS_CACHE_SUFFIX = 'all_lineups'
 const LEGACY_PENDING_PREFIXES = [
@@ -165,6 +167,23 @@ export function getOfflineLiveMatch(
   }
 }
 
+/** Dernière version du serveur dont part la session affichée : elle permet de fusionner deux saisies. */
+export function saveLiveBase(session: LiveMatchSession): void {
+  safeSetItem(scopedKey(LIVE_BASE_SUFFIX, liveMatchKey(session)), JSON.stringify(session))
+}
+
+export function getLiveBase(key: string): LiveMatchSession | undefined {
+  const data = safeGetItem(scopedKey(LIVE_BASE_SUFFIX, key))
+  if (!data) return undefined
+  try {
+    return JSON.parse(data) as LiveMatchSession
+  } catch {
+    return undefined
+  }
+}
+
+export type LiveSyncedDetail = { key: string; session: LiveMatchSession; error: string }
+
 export function queuePendingLiveMatch(
   session: LiveMatchSession,
   action: 'save' | 'finalize' | 'reset' = 'save',
@@ -217,6 +236,7 @@ export function getUnsentLiveSession(key: string, remote?: LiveMatchSession | nu
 export function discardPendingLiveMatches(): void {
   for (const item of getPendingLiveMatches()) {
     safeRemoveItem(scopedKey(LIVE_SESSION_SUFFIX, item.key))
+    safeRemoveItem(scopedKey(LIVE_BASE_SUFFIX, item.key))
     removePendingLiveMatch(item.key)
   }
 }
@@ -451,6 +471,7 @@ export async function syncAllPendingData(): Promise<{
   const pendingLive = getPendingLiveMatches()
   for (const item of pendingLive) {
     try {
+      const base = getLiveBase(item.key)
       const isTournament = Boolean(item.session.tournamentId && item.session.tournamentMatchId)
       const response = await fetch(
         isTournament ? '/api/educators/tournaments/live' : '/api/educators/live-match',
@@ -464,16 +485,25 @@ export async function syncAllPendingData(): Promise<{
                   tournamentId: item.session.tournamentId,
                   matchId: item.session.tournamentMatchId,
                   session: item.session,
+                  base,
                 }
-              : { action: item.action, session: item.session },
+              : { action: item.action, session: item.session, base },
           ),
         },
       )
-      if (!response.ok) {
-        const body = (await response.json().catch(() => ({}))) as { error?: string }
-        throw new Error(body.error ?? `Erreur serveur (${response.status})`)
-      }
+      const body = (await response.json().catch(() => ({}))) as { error?: string; session?: LiveMatchSession }
+      // Un refus accompagné d'une session signifie que les saisies sont fusionnées sur le serveur.
+      const mergedRefusal = response.status === 409 && Boolean(body.session)
+      if (!response.ok && !mergedRefusal) throw new Error(body.error ?? `Erreur serveur (${response.status})`)
       removeIfUnchanged(scopedKey(PENDING_LIVE_SUFFIX, item.key), item.queuedAt)
+      if (body.session && !getPendingLiveMatch(item.key)) {
+        saveLiveBase(body.session)
+        saveOfflineLiveMatch(body.session)
+        window.dispatchEvent?.(new CustomEvent<LiveSyncedDetail>(LIVE_SYNCED_EVENT, {
+          detail: { key: item.key, session: body.session, error: mergedRefusal ? body.error ?? '' : '' },
+        }))
+      }
+      if (mergedRefusal) throw new Error(body.error)
       synced += 1
     } catch (cause) {
       failed += 1

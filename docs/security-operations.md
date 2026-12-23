@@ -14,6 +14,12 @@ Ne pas committer ces valeurs et ne pas les exposer dans des variables `NEXT_PUBL
 En développement local sans Upstash, le compteur reste en mémoire et ne convient pas à la production.
 La valeur IP provient des en-têtes de proxy ; n’accepter cette configuration qu’avec l’hébergement Vercel prévu et vérifier que le proxy remplace ces en-têtes avant qu’une requête atteigne l’application.
 
+### Maintien en activité de la base Upstash
+
+Upstash archive les bases gratuites inutilisées, ce qui bloquerait les connexions (HTTP 503). La tâche planifiée déclarée dans `vercel.json` appelle `/api/cron/upstash-keepalive` chaque lundi à 6 h UTC et lit la base sans rien écrire.
+
+Elle exige la variable `CRON_SECRET` (chaîne aléatoire d’au moins 16 caractères) dans l’environnement Vercel **Production** ; Vercel l’envoie automatiquement dans l’en-tête `Authorization`. Sans elle, la route refuse tous les appels. Après déploiement, lancer la tâche depuis l’onglet des tâches planifiées (Cron Jobs) de Vercel et vérifier qu’elle répond 200.
+
 ## Google Sheets et secrets
 
 - Restreindre le classeur aux comptes et au compte de service strictement nécessaires ; ne pas le rendre public.
@@ -35,6 +41,7 @@ Configurer au minimum les variables suivantes dans l’environnement Vercel Prod
 - `GOOGLE_SHEET_ID` : identifiant du classeur privé.
 - `GOOGLE_SERVICE_ACCOUNT_EMAIL` et `GOOGLE_PRIVATE_KEY` : compte de service autorisé à lire et écrire le classeur.
 - `UPSTASH_REDIS_REST_URL` et `UPSTASH_REDIS_REST_TOKEN` : limitation distribuée des tentatives de connexion.
+- `CRON_SECRET` : secret de la tâche planifiée qui maintient la base Upstash active.
 
 `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` et `GOOGLE_REFRESH_TOKEN` constituent une alternative OAuth au compte de service. Ne pas stocker ces valeurs dans le dépôt.
 

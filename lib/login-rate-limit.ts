@@ -160,6 +160,11 @@ export async function clearLoginAccountAttempts(username: string) {
   await executeScript(clearAccountScript, [`u11:login:account:${hashKey(account)}`])
 }
 
+// Upstash archive les bases gratuites sans activité : cette lecture, sans écriture, suffit à l’éviter.
+export async function pingLoginRateLimiter() {
+  await executeScript(getCountsScript, ['u11:keepalive', 'u11:keepalive'])
+}
+
 export function isLoginAttemptLimitReached(counts: AttemptCounts) {
   return counts.account >= MAX_ACCOUNT_ATTEMPTS || counts.ip >= MAX_IP_ATTEMPTS
 }

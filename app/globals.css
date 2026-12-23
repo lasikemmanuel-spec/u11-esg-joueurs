@@ -196,6 +196,16 @@
   --sidebar-ring: oklch(0.55 0.08 272);
 }
 
+/* Planning en thème clair : fond blanc et bordures fines, sans toucher aux autres onglets. */
+:root:not(.dark) .planning-surface {
+  --background: oklch(1 0 0);
+  --card: oklch(1 0 0);
+  --muted: oklch(0.968 0.01 255);
+  --muted-foreground: oklch(0.47 0.04 265);
+  --border: oklch(0.925 0.012 260);
+  --primary: oklch(0.52 0.14 255);
+}
+
 .dark {
   color-scheme: dark;
 

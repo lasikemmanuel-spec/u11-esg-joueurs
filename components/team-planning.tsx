@@ -14,8 +14,8 @@ import { PlanningEventCard } from '@/components/team-planning-event-card'
 import { PlanningEventFormDialog } from '@/components/team-planning-event-form'
 import {
   PlanEventButton,
-  PlanningLegend,
   PlanningPeriodNav,
+  PlanningRefreshButton,
   PlanningToolbar,
   PlanningViewSwitch,
 } from '@/components/team-planning-toolbar'
@@ -172,21 +172,19 @@ export function TeamPlanning({
             <CalendarDays aria-hidden="true" className="size-6 text-primary md:size-7" />
             Planning
           </h2>
-          {canManage && <PlanEventButton onClick={openNewEventForm} placement="mobile" />}
+          <div className="flex shrink-0 items-center gap-1.5">
+            {canManage && <PlanEventButton onClick={openNewEventForm} />}
+            <PlanningRefreshButton loading={loading} onClick={() => void planning.loadEvents()} />
+          </div>
         </div>
       </header>
 
       <PlanningToolbar
-        canManage={canManage}
         selectedTypes={selectedTypes}
-        loading={loading}
         onToggleTypes={(types) => setSelectedTypes((current) => toggleEventTypes(current, types))}
         onShowAllTypes={showAllTypes}
-        onPlan={openNewEventForm}
-        onRefresh={() => void planning.loadEvents()}
       />
       <PlanningViewSwitch view={view} onChange={changeView} />
-      <PlanningLegend />
 
       {notice && <p role="status" className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm">{notice}</p>}
       {actionError && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">{actionError}</p>}

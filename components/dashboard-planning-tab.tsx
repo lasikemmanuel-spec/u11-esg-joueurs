@@ -40,12 +40,12 @@ export function DashboardPlanningTab({
 
   if (!training) {
     return (
-      <div className="flex flex-col gap-3">
+      <div className="planning-surface flex flex-col gap-3 rounded-3xl bg-card p-3 sm:p-5">
         {canTakeAttendance && (
           <button
             type="button"
             onClick={() => setTraining({ date: null, view: 'history' })}
-            className="mx-auto inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-sky-700 px-4 text-sm font-bold text-white shadow-sm transition hover:bg-sky-800 md:max-w-2xl 2xl:max-w-3xl"
+            className="mx-auto inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-sky-700 px-4 text-sm font-bold text-white shadow-sm transition hover:bg-sky-800 md:max-w-2xl 2xl:max-w-3xl"
           >
             <ClipboardList aria-hidden="true" className="size-4" />
             Gestion entraînement

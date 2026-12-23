@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
+  CalendarClock,
   CircleCheck,
   CircleHelp,
   CloudRain,
@@ -266,7 +267,7 @@ export function TrainingAttendanceManager({
         <header className="rounded-2xl bg-[#14234e] p-3 text-white shadow-md sm:p-4">
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3">
             <h2 className="text-lg font-black sm:text-2xl">Présences</h2>
-            {!cancellation && !loadError && (
+            {!cancellation && !loadError && !upcoming && (
               <p aria-live="polite" className="text-sm font-bold tabular-nums text-white/85">
                 {present} présent{present > 1 ? 's' : ''} · {absent} absent{absent > 1 ? 's' : ''}
                 {missing > 0 && <span className="text-amber-300"> · {missing} à renseigner</span>}
@@ -309,88 +310,96 @@ export function TrainingAttendanceManager({
           </div>
           {cancellationError && <p role="alert" className="mt-3 text-sm font-semibold text-rose-700">{cancellationError}</p>}
         </section>
-      ) : players.length === 0 ? (
+      ) : players.length === 0 && !upcoming ? (
         <p role="status" className="rounded-xl bg-muted p-4 text-sm">Aucun joueur dans l’effectif.</p>
       ) : (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-            <p className="text-sm text-muted-foreground">
-              {started ? 'Touche un joueur pour changer sa présence.' : 'Tout le monde est présent : touche seulement les absents.'}
-            </p>
-            {missing > 0 && (
-              <button type="button" onClick={completeWithPresent} disabled={busy} className="min-h-10 rounded-xl border border-emerald-300 bg-emerald-50 px-3 text-xs font-bold text-emerald-900 hover:bg-emerald-100 disabled:opacity-50">
-                Mettre les autres présents
-              </button>
+          {upcoming ? (
+            <div role="status" className="rounded-2xl border border-border bg-card p-5 text-center shadow-sm">
+              <CalendarClock aria-hidden="true" className="mx-auto size-8 text-muted-foreground" />
+              <p className="mt-2 font-black text-foreground">Séance à venir</p>
+              <p className="mt-1 text-sm text-muted-foreground">Les présences pourront être saisies à partir du {formatDate(date)}.</p>
+            </div>
+          ) : (
+            <>
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+              <p className="text-sm text-muted-foreground">
+                {started ? 'Touche un joueur pour changer sa présence.' : 'Tout le monde est présent : touche seulement les absents.'}
+              </p>
+              {missing > 0 && (
+                <button type="button" onClick={completeWithPresent} disabled={busy} className="min-h-10 rounded-xl border border-emerald-300 bg-emerald-50 px-3 text-xs font-bold text-emerald-900 hover:bg-emerald-100 disabled:opacity-50">
+                  Mettre les autres présents
+                </button>
+              )}
+            </div>
+
+            <PlayerSearchInput value={query} onChange={setQuery} />
+            {visiblePlayers.length === 0 && (
+              <p role="status" className="rounded-xl bg-muted p-4 text-sm">Aucun joueur ne correspond à « {query} ».</p>
             )}
-          </div>
 
-          <PlayerSearchInput value={query} onChange={setQuery} />
-          {visiblePlayers.length === 0 && (
-            <p role="status" className="rounded-xl bg-muted p-4 text-sm">Aucun joueur ne correspond à « {query} ».</p>
-          )}
+            <ul className="grid items-start gap-2 sm:grid-cols-2 2xl:grid-cols-3">
+              {visiblePlayers.map((player) => {
+                const status = statuses[player.number] ?? ''
+                const isPresent = status === 'P'
+                const isAbsent = Boolean(status) && !isPresent
+                const StatusIcon = isPresent ? CircleCheck : isAbsent ? X : CircleHelp
+                const label = isPresent ? 'Présent' : isAbsent ? 'Absent' : 'À renseigner'
+                return (
+                  <li key={player.number} className={`overflow-hidden rounded-xl border bg-card shadow-sm ${isPresent ? 'border-border' : isAbsent ? 'border-rose-400' : 'border-amber-400'}`}>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      aria-label={`${player.firstName}, n°${player.number} : ${label}. Marquer ${isPresent ? 'absent' : 'présent'}`}
+                      onClick={() => setStatus(player.number, isPresent ? 'AJ' : 'P')}
+                      className="flex min-h-14 w-full items-center gap-3 px-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-60"
+                    >
+                      <span className="w-7 shrink-0 text-center text-sm font-black tabular-nums text-muted-foreground">{player.number}</span>
+                      <span className="min-w-0 flex-1 break-words text-base font-bold text-foreground">{player.firstName}</span>
+                      <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-black ${isPresent ? 'bg-emerald-100 text-emerald-900' : isAbsent ? 'bg-rose-100 text-rose-900' : 'bg-amber-100 text-amber-950'}`}>
+                        <StatusIcon aria-hidden="true" className="size-4" />{label}
+                      </span>
+                    </button>
+                    {isAbsent && (
+                      <div role="group" aria-label={`Motif de l’absence de ${player.firstName}`} className="grid grid-cols-4 gap-1 px-2 pb-2">
+                        {ABSENCE_STATUSES.map((option) => (
+                          <button
+                            key={option.value}
+                            type="button"
+                            disabled={busy}
+                            aria-pressed={status === option.value}
+                            onClick={() => setStatus(player.number, option.value)}
+                            className={`min-h-10 rounded-lg border px-1 text-[11px] font-bold transition disabled:opacity-60 ${status === option.value ? 'border-[#14234e] bg-[#14234e] text-white' : 'border-border bg-background text-foreground hover:bg-muted'}`}
+                          >
+                            {ABSENCE_LABELS[option.value]}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
 
-          <ul className="grid items-start gap-2 sm:grid-cols-2 2xl:grid-cols-3">
-            {visiblePlayers.map((player) => {
-              const status = statuses[player.number] ?? ''
-              const isPresent = status === 'P'
-              const isAbsent = Boolean(status) && !isPresent
-              const StatusIcon = isPresent ? CircleCheck : isAbsent ? X : CircleHelp
-              const label = isPresent ? 'Présent' : isAbsent ? 'Absent' : 'À renseigner'
-              return (
-                <li key={player.number} className={`overflow-hidden rounded-xl border bg-card shadow-sm ${isPresent ? 'border-border' : isAbsent ? 'border-rose-400' : 'border-amber-400'}`}>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    aria-label={`${player.firstName}, n°${player.number} : ${label}. Marquer ${isPresent ? 'absent' : 'présent'}`}
-                    onClick={() => setStatus(player.number, isPresent ? 'AJ' : 'P')}
-                    className="flex min-h-14 w-full items-center gap-3 px-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-60"
-                  >
-                    <span className="w-7 shrink-0 text-center text-sm font-black tabular-nums text-muted-foreground">{player.number}</span>
-                    <span className="min-w-0 flex-1 break-words text-base font-bold text-foreground">{player.firstName}</span>
-                    <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-black ${isPresent ? 'bg-emerald-100 text-emerald-900' : isAbsent ? 'bg-rose-100 text-rose-900' : 'bg-amber-100 text-amber-950'}`}>
-                      <StatusIcon aria-hidden="true" className="size-4" />{label}
-                    </span>
-                  </button>
-                  {isAbsent && (
-                    <div role="group" aria-label={`Motif de l’absence de ${player.firstName}`} className="grid grid-cols-4 gap-1 px-2 pb-2">
-                      {ABSENCE_STATUSES.map((option) => (
-                        <button
-                          key={option.value}
-                          type="button"
-                          disabled={busy}
-                          aria-pressed={status === option.value}
-                          onClick={() => setStatus(player.number, option.value)}
-                          className={`min-h-10 rounded-lg border px-1 text-[11px] font-bold transition disabled:opacity-60 ${status === option.value ? 'border-[#14234e] bg-[#14234e] text-white' : 'border-border bg-background text-foreground hover:bg-muted'}`}
-                        >
-                          {ABSENCE_LABELS[option.value]}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
-
-          {/* Fixé à l'écran : « sticky » ne marche pas dans le cadre de l'application, qui masque ce qui dépasse.
-              La marge de droite laisse la place au bouton « Remonter en haut ». */}
-          <footer className="ios-viewport-bottom fixed right-[4.5rem] bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-3 z-40 mx-auto grid max-w-md gap-2 rounded-2xl border border-accent/50 bg-white p-2 shadow-2xl dark:bg-[#14234e] sm:right-3 xl:bottom-6">
-            {message && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-900">{message}</p>}
-            {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-800">{error}</p>}
-            <button type="button" onClick={() => void save()} disabled={!canSave} className="min-h-12 w-full rounded-xl bg-amber-300 px-4 font-black text-[#14234e] shadow transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50">
-              <Save aria-hidden="true" className="mr-2 inline size-4" />
-              {saving
-                ? 'Enregistrement…'
-                : upcoming
-                  ? 'Séance à venir : saisie le jour J'
+            {/* Fixé à l'écran : « sticky » ne marche pas dans le cadre de l'application, qui masque ce qui dépasse.
+                La marge de droite laisse la place au bouton « Remonter en haut ». */}
+            <footer className="ios-viewport-bottom fixed right-[4.5rem] bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-3 z-40 mx-auto grid max-w-md gap-2 rounded-2xl border border-accent/50 bg-white p-2 shadow-2xl dark:bg-[#14234e] sm:right-3 xl:bottom-6">
+              {message && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-900">{message}</p>}
+              {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-800">{error}</p>}
+              <button type="button" onClick={() => void save()} disabled={!canSave} className="min-h-12 w-full rounded-xl bg-amber-300 px-4 font-black text-[#14234e] shadow transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50">
+                <Save aria-hidden="true" className="mr-2 inline size-4" />
+                {saving
+                  ? 'Enregistrement…'
                   : missing > 0
                     ? `${missing} à renseigner`
                     : started ? 'Mettre à jour' : 'Enregistrer les présences'}
-            </button>
-          </footer>
+              </button>
+            </footer>
+            </>
+          )}
 
           {!showCancellationForm ? (
-            <div className="flex flex-wrap justify-center gap-x-4 pb-24 xl:pb-20">
+            <div className={`flex flex-wrap justify-center gap-x-4 ${upcoming ? '' : 'pb-24 xl:pb-20'}`}>
               <button type="button" onClick={() => setShowCancellationForm(true)} disabled={!date || busy} className="inline-flex min-h-11 items-center gap-1.5 text-xs font-bold text-muted-foreground underline-offset-4 hover:underline disabled:opacity-50">
                 <CloudRain aria-hidden="true" className="size-4" />Annuler la séance
               </button>
@@ -399,7 +408,7 @@ export function TrainingAttendanceManager({
               </button>
             </div>
           ) : (
-            <div className="mb-24 grid gap-3 rounded-2xl border border-border bg-card p-3 xl:mb-20 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+            <div className={`grid gap-3 rounded-2xl border border-border bg-card p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end ${upcoming ? '' : 'mb-24 xl:mb-20'}`}>
               <label className="grid gap-1 text-sm font-bold text-foreground">
                 Motif de l’annulation
                 <input

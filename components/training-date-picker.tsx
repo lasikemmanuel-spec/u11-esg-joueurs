@@ -6,11 +6,13 @@ import { WEEKDAY_INITIALS } from '@/components/team-planning-styles'
 import { MATCH_SEASON_END, MATCH_SEASON_START } from '@/lib/match-season'
 import { getPlanningMonthCalendarDays, shiftPlanningPeriod } from '@/lib/team-planning-calendar'
 import { formatDate, formatMonthName } from '@/lib/team-planning-display'
+import { isFutureTrainingDate } from '@/lib/training-attendance-shared'
 import { getAdjacentTrainingDates, type TrainingDayState } from '@/lib/training-history'
 
-const DAY_STATES: Record<TrainingDayState, { label: string; className: string }> = {
+const DAY_STATES: Record<TrainingDayState | 'upcoming', { label: string; className: string }> = {
   recorded: { label: 'Saisie', className: 'bg-emerald-600 text-white' },
   todo: { label: 'À saisir', className: 'bg-amber-300 text-amber-950' },
+  upcoming: { label: 'À venir', className: 'bg-sky-100 text-sky-900' },
   cancelled: { label: 'Annulée', className: 'bg-slate-300 text-slate-700 line-through' },
 }
 
@@ -32,7 +34,12 @@ export function TrainingDatePicker({
   /** Mois affiché ; null quand le calendrier est replié. */
   const [openMonth, setOpenMonth] = useState<string | null>(null)
   const { previous, next } = getAdjacentTrainingDates(days, date)
-  const state = days.get(date)
+  // Une séance à venir n'est pas « à saisir » : elle ne peut pas encore l'être.
+  const displayState = (day: string) => {
+    const state = days.get(day)
+    return state === 'todo' && isFutureTrainingDate(day) ? 'upcoming' : state
+  }
+  const state = displayState(date)
 
   const select = (nextDate: string) => {
     if (nextDate === date || onChange(nextDate)) setOpenMonth(null)
@@ -82,7 +89,7 @@ export function TrainingDatePicker({
             ))}
             {getPlanningMonthCalendarDays(openMonth).map((day) => {
               if (day.slice(0, 7) !== openMonth.slice(0, 7)) return <span key={day} aria-hidden="true" />
-              const dayState = days.get(day)
+              const dayState = displayState(day)
               return (
                 <button
                   key={day}
@@ -97,7 +104,7 @@ export function TrainingDatePicker({
               )
             })}
           </div>
-          <ul className="mt-2 flex justify-center gap-4 text-[11px] font-semibold text-slate-700">
+          <ul className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 text-[11px] font-semibold text-slate-700">
             {Object.values(DAY_STATES).map((item) => (
               <li key={item.label} className="flex items-center gap-1.5">
                 <span aria-hidden="true" className={`size-3 rounded ${item.className}`} />{item.label}

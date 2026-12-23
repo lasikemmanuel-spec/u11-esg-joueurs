@@ -92,7 +92,7 @@ export async function POST(request: Request) {
   if (!isSameOriginRequest(request)) return jsonResponse({ error: 'Requête non autorisée.' }, 403)
   const access = await authorizeEducator(request, AUTH_ERROR_LOG)
   if (access.response) return access.response
-  const read = await readJsonBody(request, 32_000, 'Les données du match sont trop volumineuses.')
+  const read = await readJsonBody(request, 96_000, 'Les données du match sont trop volumineuses.')
   if (read.response) return read.response
   const { body } = read
   if (!isRecord(body) || !isLiveSession(body.session) ||
@@ -101,7 +101,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    return resultResponse(await saveCalendarLiveMatch(body.action, body.session, liveMatchAuditor(request, access.educator)))
+    return resultResponse(await saveCalendarLiveMatch(body.action, body.session, liveMatchAuditor(request, access.educator), isLiveSession(body.base) ? body.base : undefined))
   } catch (error) {
     console.error('Erreur d’enregistrement du match en direct:', error)
     return jsonResponse({ error: error instanceof Error ? error.message : 'Impossible d’enregistrer le match en direct.' }, 500)

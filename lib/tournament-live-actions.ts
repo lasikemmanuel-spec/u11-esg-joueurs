@@ -7,6 +7,7 @@ import {
   isResetLiveSession,
   validateEventTimeline,
 } from '@/lib/live-match-validation'
+import { FINALIZE_CONFLICT, hasRemoteChanges, mergeLiveSessions, withMatchLock } from '@/lib/live-match-merge'
 import { getRoster } from '@/lib/players'
 import { getTournaments, updateTournamentMatch } from '@/lib/tournaments-store'
 import { normalizePlayerNumberList, type TournamentMatch, type TournamentWithMatches } from '@/lib/tournaments-shared'
@@ -83,15 +84,26 @@ function withLiveFormat(current: TournamentMatch, session: LiveMatchSession) {
 }
 
 /** Sauvegarde, validation ou réinitialisation du direct d'un match de tournoi. */
-export async function saveTournamentLiveMatch(
+export function saveTournamentLiveMatch(
   action: 'save' | 'finalize' | 'reset',
   id: TournamentMatchId,
   sentSession: LiveMatchSession,
   audit: LiveMatchAudit,
+  base?: LiveMatchSession,
+): Promise<ApiResult> {
+  return withMatchLock(`tournament-${id.matchId}`, () => saveMatch(action, id, sentSession, audit, base))
+}
+
+async function saveMatch(
+  action: 'save' | 'finalize' | 'reset',
+  id: TournamentMatchId,
+  sentSession: LiveMatchSession,
+  audit: LiveMatchAudit,
+  base: LiveMatchSession | undefined,
 ): Promise<ApiResult> {
   const rosterNumbers = await getRosterNumbers()
   const { tournamentId, matchId } = id
-  const session: LiveMatchSession = { ...sentSession, tournamentId, tournamentMatchId: matchId, slotColumn: 0 }
+  let session: LiveMatchSession = { ...sentSession, tournamentId, tournamentMatchId: matchId, slotColumn: 0 }
   if ([...session.starters, ...session.substitutes].some((number) => !rosterNumbers.has(number))) {
     return apiError('La composition contient un joueur absent de l’effectif.')
   }
@@ -123,7 +135,17 @@ export async function saveTournamentLiveMatch(
   }
 
   if (currentMatch.liveSession?.completed) return apiError('Ce match de tournoi a déjà été validé.', 409)
-  if (currentMatch.liveSession && getLiveElapsedSeconds(session) + 2 < getLiveElapsedSeconds(currentMatch.liveSession)) {
+  const existing = currentMatch.liveSession
+  const sent = session
+  const merged = Boolean(existing && base)
+  if (existing && base) {
+    try {
+      session = { ...mergeLiveSessions(base, sent, existing), tournamentId, tournamentMatchId: matchId, slotColumn: 0 }
+    } catch (error) {
+      return apiError(error instanceof Error ? error.message : 'Saisies incompatibles.', 409)
+    }
+  }
+  if (!merged && currentMatch.liveSession && getLiveElapsedSeconds(session) + 2 < getLiveElapsedSeconds(currentMatch.liveSession)) {
     return apiError('Le chronomètre ne peut pas reculer.', 409)
   }
 
@@ -142,6 +164,12 @@ export async function saveTournamentLiveMatch(
       liveSession: session,
     }))
     return { body: { ok: true, session, match: updated } }
+  }
+
+  // Le récapitulatif validé doit montrer les saisies de tout le monde.
+  if (merged && hasRemoteChanges(sent, session)) {
+    await updateTournamentMatch(tournamentId, matchId, (current) => ({ ...current, liveSession: session }))
+    return { body: { error: FINALIZE_CONFLICT, session }, status: 409 }
   }
 
   const blocker = getFinalizeBlocker(session)

@@ -10,6 +10,7 @@ import {
   saveLiveMatchSession,
   updateLiveMatchHistoryEntry,
 } from '@/lib/live-match-store'
+import { FINALIZE_CONFLICT, hasRemoteChanges, mergeLiveSessions, withMatchLock } from '@/lib/live-match-merge'
 import { buildLinkedTournamentContext } from '@/lib/live-match-tournament-context'
 import {
   dateKey,
@@ -132,7 +133,7 @@ async function resetLiveMatch(session: LiveMatchSession, existing: LiveMatchSess
  * ensuite, elle ne change qu'au coup d'envoi d'un direct vierge ou pour corriger un direct lancé,
  * et doit alors correspondre à la feuille de match enregistrée.
  */
-async function checkLineup(session: LiveMatchSession, existing: LiveMatchSession | null, entries: MatchSheetEntry[]): Promise<ApiResult | null> {
+async function checkLineup(session: LiveMatchSession, existing: LiveMatchSession | null, entries: MatchSheetEntry[], merged: boolean): Promise<ApiResult | null> {
   if (!existing) {
     const lineup = await findOfficialLineup(entries, session)
     if (!lineup || !sameLineup(lineup, session)) {
@@ -150,7 +151,8 @@ async function checkLineup(session: LiveMatchSession, existing: LiveMatchSession
       return apiError('La composition corrigée doit correspondre à la feuille de match enregistrée.', 409)
     }
   }
-  if (getLiveElapsedSeconds(session) + 2 < getLiveElapsedSeconds(existing)) {
+  // Après une fusion, un chronomètre arrêté plus tôt est voulu (pause envoyée en retard).
+  if (!merged && getLiveElapsedSeconds(session) + 2 < getLiveElapsedSeconds(existing)) {
     return apiError('Le chronomètre ne peut pas reculer.', 409)
   }
   return null
@@ -172,11 +174,22 @@ async function checkTournamentKickoff(session: LiveMatchSession): Promise<ApiRes
 }
 
 /** Sauvegarde, validation ou réinitialisation du direct d'un match du calendrier. */
-export async function saveCalendarLiveMatch(
+export function saveCalendarLiveMatch(
   action: 'save' | 'finalize' | 'reset',
   session: LiveMatchSession,
   audit: LiveMatchAudit,
+  base?: LiveMatchSession,
 ): Promise<ApiResult> {
+  return withMatchLock(`${session.date}-${session.team}-${session.slotColumn}`, () => saveMatch(action, session, audit, base))
+}
+
+async function saveMatch(
+  action: 'save' | 'finalize' | 'reset',
+  sent: LiveMatchSession,
+  audit: LiveMatchAudit,
+  base: LiveMatchSession | undefined,
+): Promise<ApiResult> {
+  let session = sent
   const { match, results } = await findCalendarMatch(session)
   const existing = await getSavedLiveMatch(match)
   assertSavedSession(existing, session)
@@ -189,13 +202,22 @@ export async function saveCalendarLiveMatch(
     return apiError('Un résultat existe déjà pour ce match. Le direct ne peut démarrer que sur un match à jouer.', 409)
   }
 
+  const merged = Boolean(existing && base && isSameMatch(base, session))
+  if (existing && base && merged) {
+    try {
+      session = mergeLiveSessions(base, sent, existing)
+    } catch (error) {
+      return apiError(error instanceof Error ? error.message : 'Saisies incompatibles.', 409)
+    }
+  }
+
   const roster = await getRoster()
   const rosterNumbers = new Set(roster.players.map((player) => player.number))
   if ([...session.starters, ...session.substitutes].some((number) => !rosterNumbers.has(number))) {
     return apiError('La composition contient un joueur absent de l’effectif.')
   }
 
-  const refusal = await checkTournamentKickoff(session) ?? await checkLineup(session, existing, results.entries)
+  const refusal = await checkTournamentKickoff(session) ?? await checkLineup(session, existing, results.entries, merged)
   if (refusal) return refusal
 
   validateEventTimeline(session)
@@ -206,6 +228,12 @@ export async function saveCalendarLiveMatch(
     await saveLiveMatchSession(session)
     audit(`action=save team=${session.team} date=${session.date} phase=${session.phase}`)
     return { body: { ok: true, session } }
+  }
+
+  // Le récapitulatif validé doit montrer les saisies de tout le monde.
+  if (merged && hasRemoteChanges(sent, session)) {
+    await saveLiveMatchSession(session)
+    return { body: { error: FINALIZE_CONFLICT, session }, status: 409 }
   }
 
   const blocker = getFinalizeBlocker(session)

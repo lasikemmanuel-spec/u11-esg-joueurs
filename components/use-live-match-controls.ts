@@ -11,7 +11,7 @@ import {
   startLiveSession,
 } from '@/lib/live-match-controls'
 import { verifyLiveMatchLineup } from '@/lib/live-match-lineup-verification'
-import { createLiveMatchSession, getLiveMatchFormat } from '@/lib/live-match-shared'
+import { createLiveMatchSession, getLiveMatchFormat, type LiveMatchSession } from '@/lib/live-match-shared'
 import type { MatchSheetEntry } from '@/lib/match-results'
 import { saveOfflineLiveMatch } from '@/lib/offline-storage'
 import type { TournamentLiveTarget } from '@/lib/tournaments-shared'
@@ -45,6 +45,10 @@ export function useLiveMatchControls({
    * Avant le coup d'envoi, la composition et le format sont revérifiés auprès du serveur.
    * S'ils ont changé, l'écran se met à jour et l'éducateur doit appuyer de nouveau sur Démarrer.
    */
+  /** Enregistre un geste sur le chronomètre, avec son heure. */
+  const persistClock = (nextSession: LiveMatchSession) =>
+    persistSession({ ...nextSession, clockChangedAt: new Date().toISOString() })
+
   const startOrResume = async () => {
     if (!session) return
     unlockAudio()
@@ -86,23 +90,23 @@ export function useLiveMatchControls({
       setSession(sessionToStart)
       saveOfflineLiveMatch(sessionToStart)
     }
-    await persistSession(startLiveSession(sessionToStart, now, new Date().toISOString()))
+    await persistClock(startLiveSession(sessionToStart, now, new Date().toISOString()))
   }
 
   const pause = async () => {
     if (!session) return
-    await persistSession(pauseLiveSession(session, now))
+    await persistClock(pauseLiveSession(session, now))
   }
 
   const endPeriod = async () => {
     if (!session) return
     const nextSession = endLivePeriod(session, now)
-    if (nextSession) await persistSession(nextSession)
+    if (nextSession) await persistClock(nextSession)
   }
 
   const finishMatch = async () => {
     if (!session) return
-    await persistSession(finishLiveSession(session, now))
+    await persistClock(finishLiveSession(session, now))
   }
 
   const resetMatch = async () => {

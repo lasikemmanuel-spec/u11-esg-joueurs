@@ -31,6 +31,8 @@ export type LiveMatchSession = {
   tournamentMatchId?: string
   startedAt?: string
   historyStartedAt?: string
+  /** Heure du dernier geste sur le chronomètre, pour départager deux saisies. */
+  clockChangedAt?: string
   phase: 'ready' | 'firstHalf' | 'halftime' | 'secondHalf' | 'secondHalftime' | 'thirdPeriod' | 'finished'
   elapsedSeconds: number
   runningSince: string | null

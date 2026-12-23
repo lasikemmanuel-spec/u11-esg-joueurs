@@ -51,7 +51,7 @@ export async function POST(request: Request) {
   if (!isSameOriginRequest(request)) return jsonResponse({ error: 'Requête non autorisée.' }, 403)
   const access = await authorizeEducator(request, AUTH_ERROR_LOG)
   if (access.response) return access.response
-  const read = await readJsonBody(request, 48_000, 'Les données du match sont trop volumineuses.')
+  const read = await readJsonBody(request, 128_000, 'Les données du match sont trop volumineuses.')
   if (read.response) return read.response
   const { body } = read
   if (!isRecord(body) || typeof body.tournamentId !== 'string' || typeof body.matchId !== 'string') {
@@ -67,7 +67,7 @@ export async function POST(request: Request) {
     if ((action !== 'save' && action !== 'finalize' && action !== 'reset') || !isTournamentLiveSession(body.session)) {
       return jsonResponse({ error: 'Les données du match en direct sont invalides.' }, 400)
     }
-    return resultResponse(await saveTournamentLiveMatch(action, id, body.session, liveMatchAuditor(request, access.educator)))
+    return resultResponse(await saveTournamentLiveMatch(action, id, body.session, liveMatchAuditor(request, access.educator), isTournamentLiveSession(body.base) ? body.base : undefined))
   } catch (error) {
     return failureResponse(error, 'Erreur d’enregistrement du direct tournoi:', 'Impossible d’enregistrer le direct du tournoi.')
   }

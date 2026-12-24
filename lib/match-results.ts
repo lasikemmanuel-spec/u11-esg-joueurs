@@ -489,8 +489,8 @@ export async function writeMatchResult(input: MatchResultInput) {
       values: [[input.homeAway]],
     },
     { range: cellRange(targetColumn, resultRowIndex), values: [[input.resultLabel]] },
-    { range: cellRange(targetColumn, goalsForRowIndex), values: [[hasScore ? String(input.goalsFor) : '']] },
-    { range: cellRange(targetColumn, goalsAgainstRowIndex), values: [[hasScore ? String(input.goalsAgainst) : '']] },
+    { range: cellRange(targetColumn, goalsForRowIndex), values: [[hasScore ? input.goalsFor! : '']] },
+    { range: cellRange(targetColumn, goalsAgainstRowIndex), values: [[hasScore ? input.goalsAgainst! : '']] },
   ]
   if (previousDateKey && previousDateKey !== dateKey) {
     updates.push(...await getMatchDetailsDeletionUpdates([{

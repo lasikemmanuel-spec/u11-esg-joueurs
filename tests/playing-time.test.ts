@@ -20,7 +20,7 @@ function entry(minutes: Record<number, number>, extra: Partial<MatchSheetEntry> 
 }
 
 describe('buildSeasonPlayingTime', () => {
-  it('cumule minutes et parts équitables, les moins servis en premier', () => {
+  it('fait la moyenne par match, les moins servis en premier', () => {
     const { countedMatches, players } = buildSeasonPlayingTime([
       entry({ 1: 50, 2: 30, 3: 10 }),
       entry({ 1: 40, 2: 20 }, { team: 'E2' }),
@@ -28,14 +28,14 @@ describe('buildSeasonPlayingTime', () => {
 
     expect(countedMatches).toBe(2)
     expect(players.map((player) => player.number)).toEqual([3, 2, 1])
-    expect(players[0]).toMatchObject({ matches: 1, minutes: 10, fairMinutes: 30, status: 'under' })
-    expect(players[1]).toMatchObject({ matches: 2, minutes: 50, fairMinutes: 60, status: 'under' })
-    expect(players[2]).toMatchObject({ matches: 2, minutes: 90, fairMinutes: 60, status: 'over' })
+    expect(players[0]).toMatchObject({ matches: 1, minutes: 10, average: 10, status: 'under' })
+    expect(players[1]).toMatchObject({ matches: 2, minutes: 50, average: 25, status: 'ok' })
+    expect(players[2]).toMatchObject({ matches: 2, minutes: 90, average: 45, status: 'ok' })
   })
 
-  it('compte un remplaçant resté à zéro', () => {
-    const { players } = buildSeasonPlayingTime([entry({ 1: 50, 2: 0 })])
-    expect(players[0]).toMatchObject({ number: 2, fairMinutes: 25, ratio: 0 })
+  it('compte un remplaçant resté à zéro dans la moyenne', () => {
+    const { players } = buildSeasonPlayingTime([entry({ 1: 50, 2: 48 }), entry({ 1: 50, 2: 0 })])
+    expect(players[0]).toMatchObject({ number: 2, average: 24, status: 'under' })
   })
 
   it('ignore les matchs sans minutes, annulés et les entraînements', () => {

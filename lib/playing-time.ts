@@ -1,24 +1,25 @@
 import type { MatchSheetEntry } from '@/lib/match-results'
 
-export type PlayingTimeStatus = 'under' | 'fair' | 'over'
+/** Temps de jeu moyen que chaque joueur doit au moins atteindre par match. */
+export const MIN_AVERAGE_MINUTES = 25
+
+export type PlayingTimeStatus = 'under' | 'ok'
 
 export type SeasonPlayingTime = {
   number: number
   matches: number
   minutes: number
-  fairMinutes: number
-  /** Minutes jouées rapportées à la part équitable : 1 = exactement sa part. */
-  ratio: number
+  /** Moyenne par match, sur les matchs dont les minutes sont notées. */
+  average: number
   status: PlayingTimeStatus
 }
 
 /**
- * Cumul de la saison. Sur chaque match, la part équitable est le total des minutes jouées
- * partagé entre les joueurs dont les minutes sont notées (un remplaçant resté à 0 compte).
- * Les seuils sont ceux de l'indice de justesse (IRE) : entre 0,90 et 1,10, c'est équitable.
+ * Cumul de la saison, les moins servis en premier. Un remplaçant resté à 0 compte dans la moyenne.
+ * Les matchs sans aucune minute notée, annulés ou d'entraînement sont ignorés.
  */
 export function buildSeasonPlayingTime(entries: MatchSheetEntry[]) {
-  const totals = new Map<number, { matches: number; minutes: number; fairMinutes: number }>()
+  const totals = new Map<number, { matches: number; minutes: number }>()
   let countedMatches = 0
 
   for (const entry of entries) {
@@ -26,23 +27,21 @@ export function buildSeasonPlayingTime(entries: MatchSheetEntry[]) {
     const teamMinutes = played.reduce((sum, player) => sum + player.minutes, 0)
     if (teamMinutes === 0 || /annul|entra[iî]nement/i.test(`${entry.resultLabel} ${entry.competition}`)) continue
     countedMatches += 1
-    const share = teamMinutes / played.length
     for (const { number, minutes } of played) {
-      const total = totals.get(number) ?? { matches: 0, minutes: 0, fairMinutes: 0 }
+      const total = totals.get(number) ?? { matches: 0, minutes: 0 }
       total.matches += 1
       total.minutes += minutes
-      total.fairMinutes += share
       totals.set(number, total)
     }
   }
 
   const players: SeasonPlayingTime[] = [...totals.entries()]
     .map(([number, total]) => {
-      const ratio = total.minutes / total.fairMinutes
-      const status: PlayingTimeStatus = ratio < 0.9 ? 'under' : ratio > 1.1 ? 'over' : 'fair'
-      return { number, ...total, ratio, status }
+      const average = total.minutes / total.matches
+      const status: PlayingTimeStatus = average < MIN_AVERAGE_MINUTES ? 'under' : 'ok'
+      return { number, ...total, average, status }
     })
-    .sort((a, b) => a.ratio - b.ratio || a.number - b.number)
+    .sort((a, b) => a.average - b.average || a.number - b.number)
 
   return { countedMatches, players }
 }

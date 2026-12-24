@@ -17,7 +17,7 @@ import type { Convocation } from '@/lib/convocations'
 import type { MatchSheetEntry } from '@/lib/match-results'
 import type { PublicPlayer } from '@/lib/players'
 import type { MatchLineup } from '@/lib/match-lineups'
-import { buildSeasonPlayingTime } from '@/lib/playing-time'
+import { buildSeasonPlayingTime, MIN_AVERAGE_MINUTES } from '@/lib/playing-time'
 import type { TournamentLineupLimit } from '@/lib/tournaments-shared'
 import type { PlayerStats } from '@/lib/stats'
 import type { TrainingAttendanceSession } from '@/lib/training-attendance-shared'
@@ -336,10 +336,10 @@ export function MatchLineupEntry({
     dateKey(match.date),
     match.team,
   ))
-  // Repère de la saison : les convoqués sous leur part équitable de temps de jeu.
+  // Repère de la saison : les convoqués sous la moyenne de temps de jeu visée.
   const underPlayed = new Map(buildSeasonPlayingTime(matchEntries).players
     .filter((item) => item.status === 'under')
-    .map((item) => [item.number, Math.round(item.ratio * 100)]))
+    .map((item) => [item.number, Math.floor(item.average)]))
   const starters = calledPlayers.filter((player) => assignments[player.number] === 'starter')
   const substitutes = calledPlayers.filter((player) => assignments[player.number] === 'substitute')
   const selectedPlayer = players.find((player) => player.number === selectedPlayerNumber) ?? null
@@ -522,7 +522,7 @@ export function MatchLineupEntry({
               {limitNotice && <p role="alert" className="mt-2 text-[10px] font-bold text-rose-700">{limitNotice}</p>}
               <p className="mt-2 text-[10px] font-medium text-slate-500">Appuie sur un nom pour ouvrir sa fiche. Tu peux retirer un rôle avec ×.</p>
               {calledPlayers.some((player) => underPlayed.has(player.number)) && (
-                <p className="mt-1 text-[10px] font-medium text-amber-800">« À faire jouer » : moins de 90 % de sa part équitable de temps de jeu cette saison.</p>
+                <p className="mt-1 text-[10px] font-medium text-amber-800">« À faire jouer » : moins de {MIN_AVERAGE_MINUTES} min de jeu en moyenne par match cette saison.</p>
               )}
             </div>
             <ul className="grid gap-2">
@@ -541,7 +541,7 @@ export function MatchLineupEntry({
                       <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-slate-400" />
                       {underPlayed.has(player.number) && (
                         <span className="ml-1 shrink-0 rounded-full border border-amber-500/60 bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-950">
-                          À faire jouer · {underPlayed.get(player.number)} %
+                          À faire jouer · {underPlayed.get(player.number)} min
                         </span>
                       )}
                     </button>

@@ -1,23 +1,27 @@
 'use client'
 
 import dynamic from 'next/dynamic'
+import { useState, type ReactNode } from 'react'
+import { ChevronDown } from 'lucide-react'
+import { PlayerSeasonList } from '@/components/player-season-list'
+import { SeasonScoreboard, TeamResultList, TeamSwitch } from '@/components/season-results'
 import { TeamStatsSummary } from '@/components/team-stats-summary'
+import { TeamWatchList } from '@/components/team-watch-list'
 import type { CohesionDay } from '@/lib/cohesion'
 import type { Convocation } from '@/lib/convocations'
 import type { TeamMatchResults } from '@/lib/match-results'
 import type { PublicPlayer } from '@/lib/players'
+import type { TeamKey } from '@/lib/season-stats'
 import type { PlayerStats as PlayerStat } from '@/lib/stats'
 import type { PlanningEvent } from '@/lib/team-planning-shared'
 import type { TrainingAttendanceSession } from '@/lib/training-attendance'
 
-export type StatsSection = 'players' | 'playingTime' | 'dynamics' | 'matches' | 'midSeason'
+export type StatsSection = 'team' | 'players' | 'matches'
 
 const SECTIONS: { key: StatsSection; label: string }[] = [
-  { key: 'players', label: 'Joueurs' },
-  { key: 'playingTime', label: 'Temps de jeu' },
-  { key: 'dynamics', label: 'Forme & Équipes' },
-  { key: 'matches', label: 'Événements & Convocations' },
-  { key: 'midSeason', label: 'Focus mi-saison' },
+  { key: 'team', label: 'L’équipe' },
+  { key: 'players', label: 'Les joueurs' },
+  { key: 'matches', label: 'Les matchs' },
 ]
 
 const MatchCallupBreakdown = dynamic(() => import('@/components/match-callup-breakdown').then((module) => module.MatchCallupBreakdown), {
@@ -29,14 +33,26 @@ const TeamFormDynamics = dynamic(() => import('@/components/team-form-dynamics')
 const MidSeasonReport = dynamic(() => import('@/components/mid-season-report').then((module) => module.MidSeasonReport), {
   loading: () => <p role="status" className="p-4 text-sm text-muted-foreground">Chargement du focus mi-saison…</p>,
 })
-const SeasonPlayingTime = dynamic(() => import('@/components/season-playing-time').then((module) => module.SeasonPlayingTime), {
-  loading: () => <p role="status" className="p-4 text-sm text-muted-foreground">Chargement du temps de jeu…</p>,
-})
-const PlayerStats = dynamic(() => import('@/components/player-stats').then((module) => module.PlayerStats), {
-  loading: () => <p role="status" className="p-4 text-sm text-muted-foreground">Chargement des statistiques joueurs…</p>,
-})
+/** Bloc replié par défaut : son contenu n'est chargé qu'à l'ouverture. */
+function Fold({ title, children }: { title: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="flex flex-col gap-3">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 text-left font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]"
+      >
+        {title}
+        <ChevronDown aria-hidden="true" className={`size-5 shrink-0 ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && children}
+    </div>
+  )
+}
 
-/** Onglet « Statistiques U11 » et ses cinq rubriques. */
+/** Onglet « Statistiques U11 » et ses trois rubriques. */
 export function DashboardStatsTab({
   section,
   onSectionChange,
@@ -64,9 +80,11 @@ export function DashboardStatsTab({
   matchDataErrors: string[]
   onOpenPlayer: (playerNumber: number) => void
 }) {
+  const [team, setTeam] = useState<TeamKey>('E1')
+
   return (
     <div className="flex flex-col gap-4">
-      <nav aria-label="Statistiques" className="grid grid-cols-2 gap-2 sm:flex rounded-xl border border-accent/50 bg-muted/50 p-1.5">
+      <nav aria-label="Statistiques" className="flex gap-1.5 rounded-xl border border-accent/50 bg-muted/50 p-1.5">
         {SECTIONS.map(({ key, label }) => (
           <button
             key={key}
@@ -85,42 +103,59 @@ export function DashboardStatsTab({
           </button>
         ))}
       </nav>
-      {section === 'players' && (
-        <div className="flex flex-col gap-4">
-          <TeamStatsSummary
-            stats={{ players, teamTrainingRate }}
-            matchResults={matchResults}
-            trainingAttendance={trainingAttendance}
-            convocations={convocations}
+      {section === 'team' && (
+        <div className="flex flex-col gap-6">
+          <SeasonScoreboard entries={matchResults.entries} team={team} onTeamChange={setTeam} />
+          <TeamWatchList
+            entries={matchResults.entries}
             rosterPlayers={rosterPlayers}
+            trainingAttendance={trainingAttendance}
+            teamTrainingRate={teamTrainingRate}
             onOpenPlayer={onOpenPlayer}
           />
-          <PlayerStats players={players} />
+          <div className="flex flex-col gap-2">
+            <Fold title="Bilan détaillé et PDF">
+              <TeamStatsSummary
+                stats={{ players, teamTrainingRate }}
+                matchResults={matchResults}
+                trainingAttendance={trainingAttendance}
+                convocations={convocations}
+              />
+            </Fold>
+            <Fold title="Forme des deux équipes">
+              <TeamFormDynamics matchResults={matchResults} />
+            </Fold>
+            <Fold title="Focus mi-saison">
+              <MidSeasonReport
+                rosterPlayers={rosterPlayers}
+                trainingAttendance={trainingAttendance}
+                convocations={convocations}
+                cohesionDays={cohesionDays}
+                cohesionEvents={cohesionEvents}
+                matchTypes={matchResults.matchTypes}
+                playerStats={players}
+              />
+            </Fold>
+          </div>
         </div>
       )}
-      {section === 'playingTime' && (
-        <SeasonPlayingTime entries={matchResults.entries} rosterPlayers={rosterPlayers} onOpenPlayer={onOpenPlayer} />
+      {section === 'players' && (
+        <PlayerSeasonList players={players} rosterPlayers={rosterPlayers} entries={matchResults.entries} onOpenPlayer={onOpenPlayer} />
       )}
-      {section === 'dynamics' && <TeamFormDynamics matchResults={matchResults} />}
       {section === 'matches' && (
-        <MatchCallupBreakdown
-          convocations={convocations}
-          matchResults={matchResults}
-          cohesionDays={cohesionDays}
-          invitedCount={rosterPlayers.length}
-          dataErrors={matchDataErrors}
-        />
-      )}
-      {section === 'midSeason' && (
-        <MidSeasonReport
-          rosterPlayers={rosterPlayers}
-          trainingAttendance={trainingAttendance}
-          convocations={convocations}
-          cohesionDays={cohesionDays}
-          cohesionEvents={cohesionEvents}
-          matchTypes={matchResults.matchTypes}
-          playerStats={players}
-        />
+        <div className="flex flex-col gap-3">
+          <TeamSwitch team={team} onChange={setTeam} />
+          <TeamResultList entries={matchResults.entries} team={team} />
+          <Fold title="Convocations et événements">
+            <MatchCallupBreakdown
+              convocations={convocations}
+              matchResults={matchResults}
+              cohesionDays={cohesionDays}
+              invitedCount={rosterPlayers.length}
+              dataErrors={matchDataErrors}
+            />
+          </Fold>
+        </div>
       )}
     </div>
   )

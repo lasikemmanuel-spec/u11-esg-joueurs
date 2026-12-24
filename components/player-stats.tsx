@@ -5,7 +5,6 @@ import { useState } from 'react'
 import { Check, Pencil, X, Sparkles, Trophy, Timer, Shirt, Users, Star, ArrowUpRight } from 'lucide-react'
 import { ClubCrest } from '@/components/club-crest'
 import { TrainingEvolutionChart } from '@/components/training-evolution-chart'
-import { PlayerOffensiveRankings } from '@/components/player-offensive-rankings'
 import { ireStatus, type IreStatus, type PlayerStats as Stats } from '@/lib/stats-shared'
 import type { Convocation, MatchStatus } from '@/lib/convocations'
 import type { PublicPlayer } from '@/lib/players'
@@ -595,8 +594,4 @@ export function PlayerCard({
       </p>
     </article>
   )
-}
-
-export function PlayerStats({ players }: { players: Stats[] }) {
-  return <PlayerOffensiveRankings players={players} />
 }

@@ -80,7 +80,7 @@ export function DashboardTabs({
 }) {
   const router = useRouter()
   const [activeTab, setActiveTab] = useState<TabKey>('matches')
-  const [statsSection, setStatsSection] = useState<StatsSection>('players')
+  const [statsSection, setStatsSection] = useState<StatsSection>('team')
   const [whatsAppPrefill, setWhatsAppPrefill] = useState<WhatsAppPrefill | null>(null)
   const [rosterFocusNumber, setRosterFocusNumber] = useState<number | null>(null)
   const [returnToMatchesAfterLogin, setReturnToMatchesAfterLogin] = useState(false)

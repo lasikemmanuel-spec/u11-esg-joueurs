@@ -47,7 +47,6 @@ export function PositionBreakdown({
   matchResults,
   trainingAttendance,
   canManageChallenges,
-  initialSelectedNumber,
 }: {
   players: PublicPlayer[]
   stats: PlayerStats[]
@@ -56,7 +55,6 @@ export function PositionBreakdown({
   matchResults: TeamMatchResults
   trainingAttendance: TrainingAttendanceSession[]
   canManageChallenges: boolean
-  initialSelectedNumber?: number | null
 }) {
   const [selectedNumber, setSelectedNumber] = useState<number | null>(null)
   const [challengePlayerNumber, setChallengePlayerNumber] = useState<number | null>(null)
@@ -70,10 +68,6 @@ export function PositionBreakdown({
   const [canScrollLeft, setCanScrollLeft] = useState(false)
   const [canScrollRight, setCanScrollRight] = useState(false)
   const shouldScrollToTopAfterCollapse = useRef(false)
-
-  useEffect(() => {
-    if (initialSelectedNumber) setSelectedNumber(initialSelectedNumber)
-  }, [initialSelectedNumber])
 
   const searchTerm = normalizeName(query.trim())
 

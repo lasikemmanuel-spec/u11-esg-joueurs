@@ -8,6 +8,7 @@ import { getEducatorSession } from '@/lib/educator-auth'
 import { withSheetReadBatching } from '@/lib/google-sheets'
 import { getRoster, withPlayerDisplayNames, type MatchDayPlayer, type PublicPlayer, type Roster } from '@/lib/players'
 import { getStats, type StatsData } from '@/lib/stats'
+import { withMatchSheetMinutes } from '@/lib/playing-time'
 import { getConvocations, type ConvocationsData } from '@/lib/convocations'
 import { getMatchResults, type TeamMatchResults } from '@/lib/match-results'
 import { getCohesionDays, type CohesionDay } from '@/lib/cohesion'
@@ -131,7 +132,7 @@ export default async function Page() {
   const displayNameByNumber = new Map(publicPlayers.map((player) => [player.number, player.firstName]))
   const stats = {
     ...rawStats,
-    players: rawStats.players.map((player) => ({
+    players: withMatchSheetMinutes(rawStats.players, matchResults.entries).map((player) => ({
       ...player,
       name: displayNameByNumber.get(player.number) ?? player.name,
     })),

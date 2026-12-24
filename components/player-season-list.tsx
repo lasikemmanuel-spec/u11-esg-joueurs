@@ -24,6 +24,7 @@ function valueOf({ stats, time }: Row, metric: Metric): number | null {
   if (metric === 'goals') return stats.goals
   if (metric === 'assists') return stats.assists
   if (metric === 'training') return stats.trainingRate
+  if (stats.matchesWithMinutes !== undefined) return stats.matchesWithMinutes
   return stats.starts === null && stats.subs === null ? null : (stats.starts ?? 0) + (stats.subs ?? 0)
 }
 

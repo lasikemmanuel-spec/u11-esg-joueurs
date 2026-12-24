@@ -7,6 +7,8 @@ export type PlayerStats = {
   starts: number | null
   subs: number | null
   minutes: number | null
+  /** Matchs dont les minutes sont notées sur les feuilles de match. */
+  matchesWithMinutes?: number
   goals: number | null
   assists: number | null
   ire: number | null

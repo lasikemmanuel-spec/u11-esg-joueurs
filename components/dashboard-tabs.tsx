@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from 'react'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
+import { CallupPlayerDialog } from '@/components/callup-player-dialog'
 import { DashboardHeader } from '@/components/dashboard-header'
 import { DashboardLiveMatches } from '@/components/dashboard-live-matches'
 import { DashboardLogin } from '@/components/dashboard-login'
@@ -82,7 +83,7 @@ export function DashboardTabs({
   const [activeTab, setActiveTab] = useState<TabKey>('matches')
   const [statsSection, setStatsSection] = useState<StatsSection>('team')
   const [whatsAppPrefill, setWhatsAppPrefill] = useState<WhatsAppPrefill | null>(null)
-  const [rosterFocusNumber, setRosterFocusNumber] = useState<number | null>(null)
+  const [statsPlayerNumber, setStatsPlayerNumber] = useState<number | null>(null)
   const [returnToMatchesAfterLogin, setReturnToMatchesAfterLogin] = useState(false)
   const [profilePhotoOpen, setProfilePhotoOpen] = useState(false)
   const [profilePhotoRevision, setProfilePhotoRevision] = useState(0)
@@ -152,10 +153,19 @@ export function DashboardTabs({
                 cohesionDays={cohesionDays}
                 cohesionEvents={cohesionEvents}
                 matchDataErrors={matchDataErrors}
-                onOpenPlayer={(playerNumber) => {
-                  setActiveTab('roster')
-                  setRosterFocusNumber(playerNumber)
-                }}
+                onOpenPlayer={setStatsPlayerNumber}
+              />
+            )}
+            {activeTab === 'stats' && (
+              // La fiche s'ouvre par-dessus les statistiques : à la fermeture, on est resté au même endroit.
+              <CallupPlayerDialog
+                player={rosterPlayers.find((player) => player.number === statsPlayerNumber) ?? null}
+                playerStats={players}
+                trainingAttendance={trainingAttendance}
+                convocations={convocations}
+                matchEntries={matchResults.entries}
+                matchesPlayed={matchesPlayed}
+                onClose={() => setStatsPlayerNumber(null)}
               />
             )}
             {activeTab === 'matches' && (
@@ -214,7 +224,6 @@ export function DashboardTabs({
                 matchResults={matchResults}
                 trainingAttendance={trainingAttendance}
                 canManageChallenges={isManager}
-                initialSelectedNumber={rosterFocusNumber}
               />
             )}
             {activeTab === 'educator' && (

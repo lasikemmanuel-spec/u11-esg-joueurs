@@ -1,4 +1,5 @@
 import type { MatchSheetEntry } from '@/lib/match-results'
+import type { PlayerStats } from '@/lib/stats-shared'
 
 /** Temps de jeu moyen que chaque joueur doit au moins atteindre par match. */
 export const MIN_AVERAGE_MINUTES = 25
@@ -44,4 +45,16 @@ export function buildSeasonPlayingTime(entries: MatchSheetEntry[]) {
     .sort((a, b) => a.average - b.average || a.number - b.number)
 
   return { countedMatches, players }
+}
+
+/**
+ * Les feuilles de match font foi pour le temps de jeu : l'onglet des statistiques du classeur
+ * peut avoir des matchs de retard. Un joueur sans aucune minute notée garde les chiffres du classeur.
+ */
+export function withMatchSheetMinutes(players: PlayerStats[], entries: MatchSheetEntry[]): PlayerStats[] {
+  const times = new Map(buildSeasonPlayingTime(entries).players.map((player) => [player.number, player]))
+  return players.map((player) => {
+    const time = times.get(player.number)
+    return time ? { ...player, minutes: time.minutes, matchesWithMinutes: time.matches } : player
+  })
 }

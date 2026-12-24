@@ -195,11 +195,11 @@ describe('live match sheet persistence', () => {
 
     expect(updateAuthenticatedSheetValues).toHaveBeenCalledWith(expect.arrayContaining([
       { range: "'⚽ Feuille de Match Equipe 1'!C6", values: [['Match gagné']] },
-      { range: "'⚽ Feuille de Match Equipe 1'!C7", values: [['2']] },
-      { range: "'⚽ Feuille de Match Equipe 1'!C8", values: [['1']] },
-      { range: "'⚽ Feuille de Match Equipe 1'!D12", values: [['50']] },
-      { range: "'⚽ Feuille de Match Equipe 1'!E12", values: [['1']] },
-      { range: "'⚽ Feuille de Match Equipe 1'!F12", values: [['1']] },
+      { range: "'⚽ Feuille de Match Equipe 1'!C7", values: [[2]] },
+      { range: "'⚽ Feuille de Match Equipe 1'!C8", values: [[1]] },
+      { range: "'⚽ Feuille de Match Equipe 1'!D12", values: [[50]] },
+      { range: "'⚽ Feuille de Match Equipe 1'!E12", values: [[1]] },
+      { range: "'⚽ Feuille de Match Equipe 1'!F12", values: [[1]] },
     ]))
     expect(setAuthenticatedSheetDropdownValues).toHaveBeenCalledWith(
       MATCH_TABS.E1,
@@ -227,9 +227,9 @@ describe('live match sheet persistence', () => {
     })
 
     expect(updateAuthenticatedSheetValues).toHaveBeenCalledWith(expect.arrayContaining([
-      { range: "'⚽ Feuille de Match Equipe 1'!D12", values: [['1']] },
-      { range: "'⚽ Feuille de Match Equipe 1'!E12", values: [['1']] },
-      { range: "'⚽ Feuille de Match Equipe 1'!F12", values: [['50']] },
+      { range: "'⚽ Feuille de Match Equipe 1'!D12", values: [[1]] },
+      { range: "'⚽ Feuille de Match Equipe 1'!E12", values: [[1]] },
+      { range: "'⚽ Feuille de Match Equipe 1'!F12", values: [[50]] },
     ]))
   })
 
@@ -251,9 +251,9 @@ describe('live match sheet persistence', () => {
     })
 
     expect(updateAuthenticatedSheetValues).toHaveBeenCalledWith(expect.arrayContaining([
-      { range: "'⚽ Feuille de Match Equipe 1'!D12", values: [['50']] },
-      { range: "'⚽ Feuille de Match Equipe 1'!E12", values: [['1']] },
-      { range: "'⚽ Feuille de Match Equipe 1'!F12", values: [['1']] },
+      { range: "'⚽ Feuille de Match Equipe 1'!D12", values: [[50]] },
+      { range: "'⚽ Feuille de Match Equipe 1'!E12", values: [[1]] },
+      { range: "'⚽ Feuille de Match Equipe 1'!F12", values: [[1]] },
     ]))
   })
 

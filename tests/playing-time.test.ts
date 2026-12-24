@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MatchSheetEntry } from '@/lib/match-results'
-import { buildSeasonPlayingTime } from '@/lib/playing-time'
+import { buildSeasonPlayingTime, withMatchSheetMinutes } from '@/lib/playing-time'
 
 function entry(minutes: Record<number, number>, extra: Partial<MatchSheetEntry> = {}): MatchSheetEntry {
   return {
@@ -46,5 +46,18 @@ describe('buildSeasonPlayingTime', () => {
       entry({ 1: 50 }, { competition: 'Entraînement' }),
     ])
     expect(result).toEqual({ countedMatches: 0, players: [] })
+  })
+})
+
+describe('withMatchSheetMinutes', () => {
+  const stats = (number: number) => ({
+    number, name: 'Joueur', trainingRate: null, matchesCalled: 13, callUpRate: null,
+    starts: 7, subs: 5, minutes: 290, goals: 0, assists: 0, ire: null,
+  })
+
+  it('remplace les minutes du classeur par celles des feuilles de match', () => {
+    const players = withMatchSheetMinutes([stats(1), stats(2)], [entry({ 1: 40 }), entry({ 1: 35 })])
+    expect(players[0]).toMatchObject({ minutes: 75, matchesWithMinutes: 2 })
+    expect(players[1]).toEqual(stats(2))
   })
 })

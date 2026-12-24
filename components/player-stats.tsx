@@ -381,10 +381,11 @@ export function PlayerCard({
           message: 'Chaque entraînement compte pour progresser avec les copains.',
         }
 
-  const countedMatches = stats.matchesCalled === null
+  const countedMatches = stats.matchesWithMinutes ?? (stats.matchesCalled === null
     ? null
-    : Math.max(0, stats.matchesCalled - cancelledMatchesForPlayer)
-  const minutesPerMatch = countedMatches ? Math.round((stats.minutes ?? 0) / countedMatches) : null
+    : Math.max(0, stats.matchesCalled - cancelledMatchesForPlayer))
+  // Arrondi à la minute inférieure, comme dans les statistiques et le repère des 25 min.
+  const minutesPerMatch = countedMatches ? Math.floor((stats.minutes ?? 0) / countedMatches) : null
 
   return (
     <article

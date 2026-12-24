@@ -631,8 +631,9 @@ export async function ensureAuthenticatedSheetColumnCount(sheetTitle: string, mi
   invalidateSpreadsheetMetadataCache()
 }
 
+/** Écriture en mode RAW : un nombre reste un nombre dans la feuille, une chaîne reste du texte. */
 export async function updateAuthenticatedSheetValues(
-  updates: Array<{ range: string; values: string[][] }>,
+  updates: Array<{ range: string; values: (string | number)[][] }>,
 ) {
   const accessToken = await getGoogleAccessToken()
   if (!accessToken) throw new Error('Authentification Google indisponible pour modifier les coordonnées.')

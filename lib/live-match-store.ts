@@ -317,14 +317,14 @@ export async function finalizeLiveMatch(session: LiveMatchSession, summary: Live
   )
 
   const escapedTitle = sheetTitle.replace(/'/g, "''")
-  const updates: Array<{ range: string; values: string[][] }> = []
+  const updates: Array<{ range: string; values: (string | number)[][] }> = []
   const cellRange = (column: number, rowIndex: number) =>
     `'${escapedTitle}'!${columnName(column)}${rowIndex + 1}`
   if (!scoreAlreadySaved) {
     updates.push(
       { range: cellRange(session.slotColumn, resultRow), values: [[outcome]] },
-      { range: cellRange(session.slotColumn, goalsForRow), values: [[String(summary.goalsFor)]] },
-      { range: cellRange(session.slotColumn, goalsAgainstRow), values: [[String(summary.goalsAgainst)]] },
+      { range: cellRange(session.slotColumn, goalsForRow), values: [[summary.goalsFor]] },
+      { range: cellRange(session.slotColumn, goalsAgainstRow), values: [[summary.goalsAgainst]] },
     )
   }
 
@@ -334,15 +334,16 @@ export async function finalizeLiveMatch(session: LiveMatchSession, summary: Live
       throw new Error(`Le joueur n°${player.number} est introuvable dans la feuille ${session.team}.`)
     }
     const statValues = [
-      { column: statColumnIndexes.minutes, value: String(player.minutes) },
-      { column: statColumnIndexes.goals, value: String(player.goals) },
-      { column: statColumnIndexes.assists, value: String(player.assists) },
+      { column: statColumnIndexes.minutes, value: player.minutes },
+      { column: statColumnIndexes.goals, value: player.goals },
+      { column: statColumnIndexes.assists, value: player.assists },
     ]
+    // La feuille se relit en texte : on compare en texte, on écrit des nombres pour que SUMIF les compte.
     const currentValues = statValues.map(({ column }) => rows[rowIndex][column] ?? '')
-    if (currentValues.some(Boolean) && !currentValues.every((value, index) => value === statValues[index].value)) {
+    if (currentValues.some(Boolean) && !currentValues.every((value, index) => value === String(statValues[index].value))) {
       throw new Error(`Des statistiques existent déjà pour le joueur n°${player.number}. Aucune statistique n’a été remplacée.`)
     }
-    if (currentValues.every((value, index) => value === statValues[index].value)) continue
+    if (currentValues.every((value, index) => value === String(statValues[index].value))) continue
     statValues.forEach(({ column, value }) => {
       updates.push({
         range: cellRange(column, rowIndex),

@@ -5,7 +5,8 @@ import { Check, LoaderCircle, Radio, Users, X } from 'lucide-react'
 import { TournamentDialogOverlay, useCloseOnEscape } from '@/components/tournament-dialog-parts'
 import type { PublicPlayer } from '@/lib/players'
 import { playerFullName, sortNumbersByFirstName, type TournamentItem } from '@/lib/tournament-display'
-import { cycleLineup, initialLineup } from '@/lib/tournament-day'
+import { formatPlayingTime } from '@/lib/live-match-shared'
+import { cycleLineup, hasPlayingTime, initialLineup, needsPlayingTime } from '@/lib/tournament-day'
 import { requiredSquad, type TournamentMatchProgress } from '@/lib/tournaments-shared'
 
 /** Joueurs d'un match (titulaires et banc), à enregistrer pour plus tard ou à lancer en direct. */
@@ -33,6 +34,8 @@ export function TournamentLineupDialog({
   const shared = tournament.team === 'both'
   const convokedPlayers = useMemo(() => requiredSquad(tournament), [tournament])
   const playerMap = useMemo(() => new Map(players.map((p) => [p.number, p])), [players])
+  const totals = useMemo(() => new Map(tournament.playerTotals.map((total) => [total.number, total])), [tournament])
+  const showPlayingTime = hasPlayingTime(tournament)
   const [showAllRoster, setShowAllRoster] = useState(tournament.convokedPlayers.length === 0)
   const [lineup, setLineup] = useState(() => initialLineup(match, convokedPlayers, playersOnPitch))
   const { starters: selectedStarters, substitutes } = lineup
@@ -129,10 +132,14 @@ export function TournamentLineupDialog({
                 </button>
               )}
             </div>
+            {showPlayingTime && (
+              <p className="mb-2 text-[11px] text-muted-foreground">Sous chaque nom : temps joué sur le tournoi (min:s).</p>
+            )}
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {squadNumbers.map((number) => {
                 const isStarter = selectedStarters.includes(number)
                 const isSub = substitutes.includes(number)
+                const total = totals.get(number)
                 return (
                   <button
                     key={number}
@@ -146,7 +153,19 @@ export function TournamentLineupDialog({
                           : 'border-border bg-background text-muted-foreground hover:bg-muted'
                     }`}
                   >
-                    <span className="truncate">{playerFullName(playerMap.get(number), number)}</span>
+                    <span className="min-w-0">
+                      <span className="block truncate">{playerFullName(playerMap.get(number), number)}</span>
+                      {showPlayingTime && (
+                        <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-semibold tabular-nums">
+                          {formatPlayingTime((total?.minutes ?? 0) * 60)}
+                          {total && needsPlayingTime(total) && (
+                            <span className="rounded-full border border-amber-600 bg-amber-100 px-1.5 text-[9px] font-black uppercase text-amber-900">
+                              À faire jouer
+                            </span>
+                          )}
+                        </span>
+                      )}
+                    </span>
                     <span className="shrink-0 text-[10px] font-black uppercase">{isStarter ? 'Titulaire' : isSub ? 'Banc' : ''}</span>
                   </button>
                 )

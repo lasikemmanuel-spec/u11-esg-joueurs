@@ -5,6 +5,7 @@ import { TournamentCalendarMatches } from '@/components/tournament-calendar-matc
 import { TournamentLocationLinks } from '@/components/tournament-location-links'
 import { TournamentDayBoard } from '@/components/tournament-day-board'
 import { TournamentPlayerTotals } from '@/components/tournament-player-totals'
+import { hasPlayingTime } from '@/lib/tournament-day'
 import {
   displayDate,
   getTournamentRecord,
@@ -112,22 +113,17 @@ function TournamentCardHeader({
 }
 
 function ConvokedPlayersSummary({
-  tournament,
+  convokedPlayers,
   playerName,
+  showNames,
   onEdit,
 }: {
-  tournament: TournamentItem
+  convokedPlayers: number[]
+  /** Faux dès que la liste des temps de jeu affiche déjà les noms. */
+  showNames: boolean
   playerName: (number: number) => string
   onEdit: () => void
 }) {
-  const { convokedPlayers, playerTeams = {} } = tournament
-  const groups = tournament.team === 'both'
-    ? [
-        ...(['E1', 'E2'] as const).map((team) => ({ label: teamLabel(team), numbers: convokedPlayers.filter((n) => playerTeams[n] === team || playerTeams[n] === 'both') })),
-        { label: 'À répartir', numbers: convokedPlayers.filter((n) => !playerTeams[n]) },
-      ].filter((group) => group.label !== 'À répartir' || group.numbers.length > 0)
-    : [{ label: '', numbers: convokedPlayers }]
-
   return (
     <div className="border-y border-border bg-muted/15 px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -143,18 +139,14 @@ function ConvokedPlayersSummary({
         </button>
       </div>
       {convokedPlayers.length > 0 ? (
-        <div className="mt-2 space-y-2">
-          {groups.map((group) => (
-            <div key={group.label}>
-              {group.label && <p className="mb-1 text-xs font-black">{group.label} ({group.numbers.length})</p>}
-              <div className="flex flex-wrap gap-1.5">
-                {group.numbers.map((number) => (
-                  <span key={number} className="rounded-full border border-border bg-background px-2.5 py-0.5 text-[11px] font-bold">
-                    {playerName(number)}
-                  </span>
-                ))}
-              </div>
-            </div>
+        showNames && <div className="mt-2 flex flex-wrap gap-1.5">
+          {convokedPlayers.map((number) => (
+            <span
+              key={number}
+              className="rounded-full border border-border bg-background px-2.5 py-0.5 text-[11px] font-bold"
+            >
+              {playerName(number)}
+            </span>
           ))}
         </div>
       ) : (
@@ -235,8 +227,9 @@ export function TournamentCard({
           />
 
           <ConvokedPlayersSummary
-            tournament={tournament}
+            convokedPlayers={tournament.convokedPlayers}
             playerName={playerName}
+            showNames={!hasPlayingTime(tournament)}
             onEdit={onEditConvocations}
           />
 
@@ -249,12 +242,14 @@ export function TournamentCard({
               onAttach={onAttachCalendarMatches}
               onOpenMatches={onOpenMatches}
             />
-            <details>
-              <summary className="min-h-9 cursor-pointer text-sm font-black">Détail : objectif de temps, buts et passes</summary>
-              <div className="mt-2">
-                <TournamentPlayerTotals totals={tournament.playerTotals} playerName={playerName} />
-              </div>
-            </details>
+            {hasPlayingTime(tournament) && (
+              <details>
+                <summary className="min-h-9 cursor-pointer text-sm font-black">Détail : objectif de temps, buts et passes</summary>
+                <div className="mt-2">
+                  <TournamentPlayerTotals totals={tournament.playerTotals} playerName={playerName} />
+                </div>
+              </details>
+            )}
           </div>
         </div>
       )}

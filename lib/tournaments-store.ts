@@ -15,7 +15,7 @@ import type {
   TournamentPlayerMatchStat,
   TournamentWithMatches,
 } from '@/lib/tournaments-shared'
-import { getTournamentPlayersOnPitch, normalizePlayerNumberList, normalizePlayerTeams, normalizeGuests, tournamentMatchKey } from '@/lib/tournaments-shared'
+import { getTournamentPlayersOnPitch, normalizePlayerNumberList, normalizeGuests, tournamentMatchKey } from '@/lib/tournaments-shared'
 
 const TOURNAMENTS_TAB = '🏆 Tournois'
 const TOURNAMENT_MATCHES_TAB = '🏆 Matchs tournoi'
@@ -104,11 +104,6 @@ function parseNumberListCell(raw: string): number[] {
   return normalizePlayerNumberList(raw.split(',').map((part) => Number(part.trim())))
 }
 
-/** Cellule « 4:E1,7:E2 ». */
-function parsePlayerTeamsCell(raw: string, convokedPlayers: number[]) {
-  return normalizePlayerTeams(Object.fromEntries(raw.split(',').map((part) => part.trim().split(':'))), convokedPlayers)
-}
-
 function parseGuestsCell(raw: string) {
   try {
     return normalizeGuests(JSON.parse(raw))
@@ -151,7 +146,6 @@ function parseTournament(row: string[]): Tournament | null {
     meetingTime: cell(row, 15),
     location: [address, city].filter(Boolean).join(', '),
     convokedPlayers: parseNumberListCell(cell(row, 11)),
-    ...(cell(row, 16) ? { playerTeams: parsePlayerTeamsCell(cell(row, 16), parseNumberListCell(cell(row, 11))) } : {}),
     ...(cell(row, 17) ? { guests: parseGuestsCell(cell(row, 17)) } : {}),
     finalRanking: cell(row, 12),
   }
@@ -304,9 +298,8 @@ function serializeTournamentRow(tournament: Tournament): string[] {
     tournament.address,
     tournament.city,
     tournament.meetingTime ?? '',
-    Object.entries(normalizePlayerTeams(tournament.playerTeams, tournament.convokedPlayers))
-      .map(([number, team]) => `${number}:${team}`)
-      .join(','),
+    // Colonne « Répartition équipes » abandonnée : gardée vide pour ne pas décaler la suivante.
+    '',
     tournament.guests?.length ? JSON.stringify(tournament.guests) : '',
   ]
 }

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Minus, Plus } from 'lucide-react'
 
 const OVERLAY_LAYERS = {
@@ -22,7 +23,8 @@ export function TournamentDialogOverlay({
   layer?: keyof typeof OVERLAY_LAYERS
   children: ReactNode
 }) {
-  return (
+  // Rendue dans le corps de la page : sinon les boutons flottants (flèche du haut) passent devant.
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
@@ -33,7 +35,8 @@ export function TournamentDialogOverlay({
       className={OVERLAY_LAYERS[layer]}
     >
       {children}
-    </div>
+    </div>,
+    document.body,
   )
 }
 

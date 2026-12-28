@@ -1,6 +1,6 @@
 'use client'
 
-import { squadForTeam, withGuests } from '@/lib/tournaments-shared'
+import { requiredSquad, withGuests } from '@/lib/tournaments-shared'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronUp, LoaderCircle, Plus, RefreshCw, Trophy } from 'lucide-react'
 import { TournamentCard } from '@/components/tournament-card'
@@ -102,7 +102,7 @@ export function TournamentManager({
 
   /** Le direct s'ouvre si la compo est prête ou s'il a déjà commencé ; sinon on passe d'abord par la compo. */
   const openLive = (tournament: TournamentItem, match: TournamentMatchProgress) => {
-    if (match.isLiveInProgress || match.isLiveAwaitingValidation || isLineupReady(match, squadForTeam(tournament, match.team))) {
+    if (match.isLiveInProgress || match.isLiveAwaitingValidation || isLineupReady(match, requiredSquad(tournament))) {
       onLaunchLive(buildLiveTarget(tournament, match))
       return
     }
@@ -247,7 +247,7 @@ export function TournamentManager({
           players={players}
           saving={saving}
           onClose={() => setConvocationTournament(null)}
-          onSave={(numbers, playerTeams, guests) => tournaments.saveConvocations(convocationTournament.id, numbers, playerTeams, guests, () => setConvocationTournament(null))}
+          onSave={(numbers, guests) => tournaments.saveConvocations(convocationTournament.id, numbers, guests, () => setConvocationTournament(null))}
         />
       )}
 
@@ -256,7 +256,10 @@ export function TournamentManager({
           tournament={lineupDialog.tournament}
           match={lineupDialog.match}
           players={withGuests(players, lineupDialog.tournament.guests)}
-          previousLineup={findPreviousLineup(lineupDialog.tournament.matches, lineupDialog.match.id)}
+          previousLineup={findPreviousLineup(
+            lineupDialog.tournament.matches.filter((item) => item.team === lineupDialog.match.team),
+            lineupDialog.match.id,
+          )}
           saving={saving}
           onClose={() => setLineupDialog(null)}
           onSave={(starters, substitutes) => saveLineup(lineupDialog.tournament, lineupDialog.match, starters, substitutes)}

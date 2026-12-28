@@ -33,7 +33,6 @@ import {
   getTournamentPlayersOnPitch,
   tournamentMatchKey,
   type Tournament,
-  normalizePlayerTeams,
   normalizeGuests,
   type TournamentGuest,
 } from '@/lib/tournaments-shared'
@@ -180,7 +179,6 @@ export async function updateTournamentConvocations(body: RequestBody): Promise<T
     ...current,
     convokedPlayers: numbers,
     ...(guests ? { guests } : {}),
-    playerTeams: normalizePlayerTeams(body.playerTeams ?? current.playerTeams, numbers),
   }))
   return { body: { ok: true, tournament: updated } }
 }

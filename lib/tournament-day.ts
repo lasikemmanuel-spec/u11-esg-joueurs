@@ -1,6 +1,6 @@
 import { formatPlayingTime } from '@/lib/live-match-shared'
 import { displayDate, formatMatchScore, getTournamentRecord, type TournamentItem } from '@/lib/tournament-display'
-import { getTournamentMaxSubstitutes, squadForTeam, type TournamentMatchProgress } from '@/lib/tournaments-shared'
+import { getTournamentMaxSubstitutes, type TournamentMatchProgress } from '@/lib/tournaments-shared'
 
 export type TournamentMatchState = 'live' | 'toValidate' | 'missingTime' | 'done' | 'upcoming'
 
@@ -26,6 +26,11 @@ export function findNextMatch(matches: TournamentMatchProgress[], today: string)
     ?? ordered.find((match) => getMatchState(match) === 'upcoming' && match.date >= today)
 }
 
+/** Tant que personne n'a joué, les temps de jeu et les détails n'apprennent rien : ils restent masqués. */
+export function hasPlayingTime(tournament: Pick<TournamentItem, 'playerTotals'>) {
+  return tournament.playerTotals.some((total) => total.minutes > 0 || total.goals > 0 || total.assists > 0)
+}
+
 /** Convoqués et leur temps de jeu sur le tournoi, les moins utilisés en premier. */
 export function sortByPlayingTime(tournament: Pick<TournamentItem, 'convokedPlayers' | 'playerTotals'>) {
   const totals = new Map(tournament.playerTotals.map((total) => [total.number, total]))
@@ -37,17 +42,13 @@ export function sortByPlayingTime(tournament: Pick<TournamentItem, 'convokedPlay
 
 /**
  * Composition proposée : les convoqués les moins utilisés commencent.
- * Pour un groupe E1 + E2, seuls les joueurs de l'équipe du match sont proposés ; pas de
- * proposition tant que personne n'est réparti, ni quand les convoqués dépassent les places sur le terrain et le banc.
+ * Pas de proposition pour un groupe E1 + E2 (l'équipe se compose à chaque match), ni quand les convoqués dépassent les places sur le terrain et le banc.
  */
 export function proposeLineup(
-  tournament: Pick<TournamentItem, 'team' | 'surface' | 'playersOnPitch' | 'convokedPlayers' | 'playerTeams' | 'playerTotals'>,
-  matchTeam: 'E1' | 'E2' = 'E1',
+  tournament: Pick<TournamentItem, 'team' | 'surface' | 'playersOnPitch' | 'convokedPlayers' | 'playerTotals'>,
 ) {
-  const { team, surface, playersOnPitch, playerTeams = {} } = tournament
-  if (team === 'both' && !tournament.convokedPlayers.some((number) => playerTeams[number])) return null
-  const convokedPlayers = squadForTeam(tournament, matchTeam)
-  if (convokedPlayers.length === 0) return null
+  const { team, surface, playersOnPitch, convokedPlayers } = tournament
+  if (team === 'both' || convokedPlayers.length === 0) return null
   if (convokedPlayers.length > playersOnPitch + getTournamentMaxSubstitutes(surface)) return null
   const convoked = new Set(convokedPlayers)
   const ordered = sortByPlayingTime(tournament).map((total) => total.number).filter((number) => convoked.has(number))

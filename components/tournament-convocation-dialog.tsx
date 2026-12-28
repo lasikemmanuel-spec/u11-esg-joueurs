@@ -4,8 +4,8 @@ import { useMemo, useState } from 'react'
 import { LoaderCircle, Search, X } from 'lucide-react'
 import { TournamentDialogOverlay } from '@/components/tournament-dialog-parts'
 import type { PublicPlayer } from '@/lib/players'
-import { comparePlayersByName, teamLabel, type TournamentItem } from '@/lib/tournament-display'
-import { FIRST_GUEST_NUMBER, normalizePlayerTeams, withGuests, type PlayerTeams, type TournamentGuest } from '@/lib/tournaments-shared'
+import { comparePlayersByName, type TournamentItem } from '@/lib/tournament-display'
+import { FIRST_GUEST_NUMBER, withGuests, type TournamentGuest } from '@/lib/tournaments-shared'
 
 /** Choix des joueurs convoqués pour un tournoi déjà créé. */
 export function TournamentConvocationDialog({
@@ -19,12 +19,9 @@ export function TournamentConvocationDialog({
   players: PublicPlayer[]
   saving: boolean
   onClose: () => void
-  onSave: (numbers: number[], playerTeams: PlayerTeams, guests: TournamentGuest[]) => Promise<void>
+  onSave: (numbers: number[], guests: TournamentGuest[]) => Promise<void>
 }) {
   const [selected, setSelected] = useState(() => new Set(tournament.convokedPlayers))
-  const [playerTeams, setPlayerTeams] = useState<PlayerTeams>(() => ({ ...tournament.playerTeams }))
-  const splitTeams = tournament.team === 'both'
-  const teamCount = (team: 'E1' | 'E2') => [...selected].filter((number) => playerTeams[number] === team || playerTeams[number] === 'both').length
   const [guests, setGuests] = useState<TournamentGuest[]>(() => tournament.guests ?? [])
   const [guestName, setGuestName] = useState('')
   const [query, setQuery] = useState('')
@@ -43,22 +40,6 @@ export function TournamentConvocationDialog({
     return next
   })
 
-  /** E1 et E2 se cochent séparément : un joueur peut dépanner dans les deux équipes. */
-  const toggleTeam = (number: number, team: 'E1' | 'E2') => {
-    const current = selected.has(number) ? playerTeams[number] : undefined
-    const inE1 = team === 'E1' ? !(current === 'E1' || current === 'both') : current === 'E1' || current === 'both'
-    const inE2 = team === 'E2' ? !(current === 'E2' || current === 'both') : current === 'E2' || current === 'both'
-    setPlayerTeams((teams) => {
-      const next = { ...teams }
-      if (inE1 && inE2) next[number] = 'both'
-      else if (inE1) next[number] = 'E1'
-      else if (inE2) next[number] = 'E2'
-      else delete next[number]
-      return next
-    })
-    setSelected((numbers) => new Set(numbers).add(number))
-  }
-
   const addGuest = () => {
     const name = guestName.trim()
     if (!name) return
@@ -72,7 +53,7 @@ export function TournamentConvocationDialog({
 
   const save = () => {
     setSaveError('')
-    void onSave([...selected], normalizePlayerTeams(playerTeams, [...selected]), guests).catch((error: unknown) =>
+    void onSave([...selected], guests).catch((error: unknown) =>
       setSaveError(error instanceof Error ? error.message : 'Impossible d’enregistrer la sélection.'))
   }
 
@@ -82,7 +63,7 @@ export function TournamentConvocationDialog({
         <header className="flex items-center justify-between border-b border-border bg-muted/40 px-4 py-3">
           <div>
             <h2 id="tournament-convocations-title" className="text-base font-black">Joueurs convoqués</h2>
-            <p className="text-xs text-muted-foreground">{tournament.name} · {selected.size} sélectionné{selected.size === 1 ? '' : 's'}{splitTeams ? ` · E1 : ${teamCount('E1')} · E2 : ${teamCount('E2')}` : ''}</p>
+            <p className="text-xs text-muted-foreground">{tournament.name} · {selected.size} sélectionné{selected.size === 1 ? '' : 's'}</p>
           </div>
           <button type="button" onClick={onClose} disabled={saving} aria-label="Fermer" className="grid size-9 place-items-center rounded-full border border-border bg-background disabled:opacity-50">
             <X aria-hidden="true" className="size-4" />
@@ -94,8 +75,7 @@ export function TournamentConvocationDialog({
         </label>
         <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
           {filteredPlayers.map((player) => (
-            <div key={player.number} className="flex min-h-11 items-center gap-2 border-b border-border/60 px-2 text-sm">
-              <label className="flex min-h-11 flex-1 cursor-pointer items-center gap-3">
+            <label key={player.number} className="flex min-h-11 cursor-pointer items-center gap-3 border-b border-border/60 px-2 text-sm">
               <input
                 type="checkbox"
                 checked={selected.has(player.number)}
@@ -104,23 +84,7 @@ export function TournamentConvocationDialog({
               />
               <span className="flex-1 font-semibold">{player.firstName}</span>
               <span className="text-xs text-muted-foreground">{player.number >= FIRST_GUEST_NUMBER ? 'Ajouté' : `N° ${player.number}`}</span>
-              </label>
-              {splitTeams && (['E1', 'E2'] as const).map((team) => {
-                const active = selected.has(player.number) && (playerTeams[player.number] === team || playerTeams[player.number] === 'both')
-                return (
-                  <button
-                    key={team}
-                    type="button"
-                    aria-pressed={active}
-                    aria-label={`${player.firstName} en ${teamLabel(team)}`}
-                    onClick={() => toggleTeam(player.number, team)}
-                    className={`min-h-9 min-w-10 rounded-lg border text-xs font-black ${active ? 'border-[#172554] bg-[#172554] text-amber-300' : 'border-border bg-background'}`}
-                  >
-                    {team}
-                  </button>
-                )
-              })}
-            </div>
+            </label>
           ))}
           {filteredPlayers.length === 0 && <p className="p-4 text-center text-sm text-muted-foreground">Aucun joueur trouvé.</p>}
         </div>

@@ -13,9 +13,6 @@ export const TOURNAMENT_STAGE_PRESETS = [
   'Match de classement',
 ] as const
 
-/** `both` : le joueur dépanne et joue dans les deux équipes. */
-export type PlayerTeams = Record<number, 'E1' | 'E2' | 'both'>
-
 /** Joueur ajouté à un tournoi alors qu'il n'est pas dans l'effectif. */
 export type TournamentGuest = { number: number; name: string }
 
@@ -40,8 +37,6 @@ export type Tournament = {
   minutesPerPeriod: number
   playersOnPitch: 5 | 8
   convokedPlayers: number[]
-  /** Groupe E1 + E2 : l'équipe de chaque convoqué, par numéro de joueur. */
-  playerTeams?: PlayerTeams
   guests?: TournamentGuest[]
   finalRanking: string
   createdAt: string
@@ -251,30 +246,6 @@ export function normalizePlayerNumberList(values: unknown): number[] {
   return result
 }
 
-/** Ne garde que les affectations E1 / E2 valides de joueurs convoqués. */
-export function normalizePlayerTeams(value: unknown, convokedPlayers: number[]): PlayerTeams {
-  if (!value || typeof value !== 'object') return {}
-  const teams: PlayerTeams = {}
-  for (const number of convokedPlayers) {
-    const team = (value as Record<number, unknown>)[number]
-    if (team === 'E1' || team === 'E2' || team === 'both') teams[number] = team
-  }
-  return teams
-}
-
-/**
- * Convoqués qui peuvent jouer un match de cette équipe. Tant qu'aucun joueur d'un groupe
- * E1 + E2 n'est réparti, tout le groupe est proposé.
- */
-export function squadForTeam(
-  tournament: Pick<Tournament, 'team' | 'convokedPlayers' | 'playerTeams'>,
-  team: 'E1' | 'E2',
-): number[] {
-  const { convokedPlayers, playerTeams = {} } = tournament
-  if (tournament.team !== 'both' || !convokedPlayers.some((number) => playerTeams[number])) return convokedPlayers
-  return convokedPlayers.filter((number) => playerTeams[number] === team || playerTeams[number] === 'both')
-}
-
 export function normalizeGuests(value: unknown): TournamentGuest[] {
   if (!Array.isArray(value)) return []
   const seen = new Set<number>()
@@ -294,4 +265,12 @@ export function withGuests(players: PublicPlayer[], guests: TournamentGuest[] = 
     ...players,
     ...guests.map(({ number, name }) => ({ number, firstName: name, lastName: '', position: null, transferStatus: null })),
   ]
+}
+
+/**
+ * Convoqués qui doivent tous figurer dans la compo d'un match. Avec deux équipes, aucun :
+ * le groupe est partagé match par match.
+ */
+export function requiredSquad(tournament: Pick<Tournament, 'team' | 'convokedPlayers'>): number[] {
+  return tournament.team === 'both' ? [] : tournament.convokedPlayers
 }

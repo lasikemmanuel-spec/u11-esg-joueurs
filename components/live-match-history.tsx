@@ -9,7 +9,7 @@ import type {
   LiveMatchSummary,
   LiveMatchTeam,
 } from '@/lib/live-match-shared'
-import { formatLiveMinute, getLiveMatchFormat } from '@/lib/live-match-shared'
+import { formatLiveEventTime, getLiveMatchFormat } from '@/lib/live-match-shared'
 import type { PublicPlayer } from '@/lib/players'
 
 type HistoryItem = LiveMatchHistoryEntry & { summary: LiveMatchSummary }
@@ -374,7 +374,7 @@ export function LiveMatchHistory({
                               .map(({ event }) => (
                                 <li key={event.id} className="flex items-start gap-2 text-sm">
                                   <span className="shrink-0 rounded-md bg-white/10 px-1.5 py-0.5 text-xs font-black text-amber-200">
-                                    {formatLiveMinute(event.minute, getLiveMatchFormat(selected.session))}
+                                    {formatLiveEventTime(event, getLiveMatchFormat(selected.session))}
                                   </span>
                                   <span>{describeEvent(event, selected, players)}</span>
                                 </li>

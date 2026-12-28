@@ -1,4 +1,4 @@
-import type { LiveMatchEvent, LiveMatchSession } from '@/lib/live-match-shared'
+import { compareLiveEvents, type LiveMatchEvent, type LiveMatchSession } from '@/lib/live-match-shared'
 
 /*
  * Deux éducateurs peuvent saisir le même match. Chaque appareil envoie sa session et la « base » :
@@ -14,7 +14,11 @@ export const FINALIZE_CONFLICT = 'Un autre éducateur a modifié le match entre-
 function eventContent(event: LiveMatchEvent) {
   return JSON.stringify(event.kind === 'goal'
     ? [event.minute, event.side, event.scorerNumber ?? null, event.assistNumber ?? null]
-    : [event.minute, event.playerOut, event.playerIn])
+    : [event.minute, event.playerOut, event.playerIn, event.atSecond ?? null])
+}
+
+function twinContent(event: LiveMatchEvent) {
+  return eventContent(event.kind === 'substitution' ? { ...event, atSecond: undefined } : event)
 }
 
 function clock(session: LiveMatchSession) {
@@ -47,13 +51,13 @@ function mergeEvents(base: LiveMatchEvent[], mine: LiveMatchEvent[], theirs: Liv
   const unmatched = theirs.filter((event) => !baseById.has(event.id) && !mineById.has(event.id))
   for (const event of mine) {
     if (baseById.has(event.id) || theirIds.has(event.id)) continue
-    const twin = unmatched.findIndex((other) => other.kind === event.kind && eventContent(other) === eventContent(event))
+    const twin = unmatched.findIndex((other) => other.kind === event.kind && twinContent(other) === twinContent(event))
     if (twin >= 0) unmatched.splice(twin, 1)
     else events.push(event)
   }
 
   // Le tri est stable : à la même minute, l'ordre de saisie est conservé.
-  return events.sort((left, right) => left.minute - right.minute)
+  return events.sort(compareLiveEvents)
 }
 
 export function mergeLiveSessions(

@@ -19,6 +19,8 @@ export type LiveMatchEvent =
       id: string
       minute: number
       kind: 'substitution'
+      /** Chronomètre exact du changement ; absent sur les anciennes saisies, à la minute près. */
+      atSecond?: number
       playerOut: number
       playerIn: number
     }
@@ -59,6 +61,8 @@ export type LiveMatchHistoryEntry = {
 export type LivePlayerSummary = {
   number: number
   minutes: number
+  /** Temps exact, présent dès qu'un changement du match est saisi à la seconde. */
+  seconds?: number
   goals: number
   assists: number
 }
@@ -174,6 +178,27 @@ export function formatLiveMinute(minute: number, _format: LiveMatchFormat = DEFA
   return `${minute}′`
 }
 
+export function formatPlayingTime(seconds: number) {
+  const total = Math.max(0, Math.round(seconds))
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
+}
+
+export function formatLiveEventTime(event: LiveMatchEvent, format?: LiveMatchFormat) {
+  return event.kind === 'substitution' && event.atSecond !== undefined
+    ? formatPlayingTime(event.atSecond)
+    : formatLiveMinute(event.minute, format)
+}
+
+/** Minute de match correspondant à une seconde du chronomètre (même règle que getLiveMinute). */
+export function getLiveMinuteAtSecond(session: LiveMatchSession, second: number) {
+  const { minutesPerPeriod } = getLiveMatchFormat(session)
+  const ends = session.periodEndSeconds ?? []
+  const period = ends.filter((end) => second > end).length
+  if (period === 0) return Math.max(1, Math.ceil(second / 60))
+  const start = ends[period - 1]
+  return Math.max(period * minutesPerPeriod, Math.ceil(start / 60)) + Math.floor((second - start) / 60) + 1
+}
+
 export function getLivePlayersOnPitch(session: LiveMatchSession) {
   const onPitch = new Set(session.starters)
   for (const event of session.events) {
@@ -195,13 +220,22 @@ export function getLivePlayersAtMinute(session: LiveMatchSession, minute: number
   return onPitch
 }
 
+/** Par minute, puis à la seconde près entre deux changements horodatés. */
+export function compareLiveEvents(left: LiveMatchEvent, right: LiveMatchEvent) {
+  if (left.minute !== right.minute) return left.minute - right.minute
+  return left.kind === 'substitution' && right.kind === 'substitution' &&
+    left.atSecond !== undefined && right.atSecond !== undefined
+    ? left.atSecond - right.atSecond
+    : 0
+}
+
 export function insertLiveMatchEvent(
   session: LiveMatchSession,
   event: LiveMatchEvent,
 ): LiveMatchSession {
   const events = [...session.events, event]
     .map((item, index) => ({ item, index }))
-    .sort((left, right) => left.item.minute - right.item.minute || left.index - right.index)
+    .sort((left, right) => compareLiveEvents(left.item, right.item) || left.index - right.index)
     .map(({ item }) => item)
   return { ...session, events }
 }
@@ -339,12 +373,15 @@ export function calculateLiveMatchSummary(session: LiveMatchSession, now = Date.
 
   const availablePlayers = new Set(allPlayers)
   const onPitch = new Set(session.starters)
+  /** Seconde d'entrée sur le terrain de chaque joueur présent. */
   const enteredAt = new Map<number, number>(session.starters.map((number) => [number, 0]))
   const secondsPlayed = new Map<number, number>(allPlayers.map((number) => [number, 0]))
   const goals = new Map<number, number>()
   const assists = new Map<number, number>()
   const format = getLiveMatchFormat(session)
   const currentMinute = getLiveMinute(session, now)
+  const elapsedSeconds = getLiveElapsedSeconds(session, now)
+  const isTimed = session.events.some((event) => event.kind === 'substitution' && event.atSecond !== undefined)
   let goalsFor = 0
   let goalsAgainst = 0
 
@@ -384,28 +421,22 @@ export function calculateLiveMatchSummary(session: LiveMatchSession, now = Date.
     ) {
       throw new Error('Remplacement invalide : vérifie les joueurs présents sur le terrain et sur le banc.')
     }
-    const startMinute = enteredAt.get(playerOut)
-    if (startMinute === undefined) throw new Error('Impossible de calculer le temps de jeu du joueur remplacé.')
-    secondsPlayed.set(
-      playerOut,
-      (secondsPlayed.get(playerOut) ?? 0) +
-        elapsedSecondsAtMinute(event.minute, format) - elapsedSecondsAtMinute(startMinute, format),
-    )
+    const enteredSecond = enteredAt.get(playerOut)
+    if (enteredSecond === undefined) throw new Error('Impossible de calculer le temps de jeu du joueur remplacé.')
+    const changeSecond = event.atSecond === undefined
+      ? elapsedSecondsAtMinute(event.minute, format)
+      : Math.min(event.atSecond, elapsedSeconds)
+    secondsPlayed.set(playerOut, (secondsPlayed.get(playerOut) ?? 0) + Math.max(0, changeSecond - enteredSecond))
     enteredAt.delete(playerOut)
     onPitch.delete(playerOut)
     onPitch.add(playerIn)
-    enteredAt.set(playerIn, event.minute)
+    enteredAt.set(playerIn, changeSecond)
   }
 
-  const elapsedSeconds = getLiveElapsedSeconds(session, now)
   for (const number of onPitch) {
-    const startMinute = enteredAt.get(number)
-    if (startMinute !== undefined) {
-      secondsPlayed.set(
-        number,
-        (secondsPlayed.get(number) ?? 0) +
-        Math.max(0, elapsedSeconds - elapsedSecondsAtMinute(startMinute, format)),
-      )
+    const enteredSecond = enteredAt.get(number)
+    if (enteredSecond !== undefined) {
+      secondsPlayed.set(number, (secondsPlayed.get(number) ?? 0) + Math.max(0, elapsedSeconds - enteredSecond))
     }
   }
 
@@ -416,6 +447,7 @@ export function calculateLiveMatchSummary(session: LiveMatchSession, now = Date.
     players: allPlayers.map((number) => ({
       number,
       minutes: Math.round((secondsPlayed.get(number) ?? 0) / 60),
+      ...(isTimed ? { seconds: secondsPlayed.get(number) ?? 0 } : {}),
       goals: goals.get(number) ?? 0,
       assists: assists.get(number) ?? 0,
     })),
@@ -460,7 +492,7 @@ export function areLiveSessionsEqual(
         return false
       }
     } else if (a.kind === 'substitution' && b.kind === 'substitution') {
-      if (a.playerOut !== b.playerOut || a.playerIn !== b.playerIn) return false
+      if (a.playerOut !== b.playerOut || a.playerIn !== b.playerIn || a.atSecond !== b.atSecond) return false
     }
   }
 

@@ -233,7 +233,8 @@ function parseTournamentMatch(row: string[], tournamentDefaults?: Map<string, To
           !Number.isSafeInteger(goals) || goals < 0 ||
           !Number.isSafeInteger(assists) || assists < 0
         ) return []
-        return [{ number, minutes: Math.round(minutes), goals, assists }]
+        const seconds = Number(item.seconds)
+        return [{ number, minutes: Math.round(minutes), ...(Number.isSafeInteger(seconds) && seconds >= 0 ? { seconds } : {}), goals, assists }]
       })
     : []
 

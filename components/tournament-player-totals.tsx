@@ -1,3 +1,4 @@
+import { formatPlayingTime } from '@/lib/live-match-shared'
 import type { TournamentPlayerTotal } from '@/lib/tournaments-shared'
 
 function differenceClassName(difference: number) {
@@ -30,7 +31,7 @@ export function TournamentPlayerTotals({
           <div className="divide-y divide-border">
             {totals.map((player) => {
               const hasTarget = player.targetMinutes > 0
-              const difference = Math.round(player.minutes - player.targetMinutes)
+              const difference = player.minutes - player.targetMinutes
               const name = playerName(player.number)
               return (
                 <div key={player.number} className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-2 px-3 py-2 text-xs">
@@ -38,15 +39,15 @@ export function TournamentPlayerTotals({
                     {name}
                     {hasTarget && (
                       <small className={`ml-1.5 font-bold ${differenceClassName(difference)}`}>
-                        {difference > 0 ? '+' : ''}
-                        {difference}′
+                        {Math.round(difference * 60) > 0 ? '+' : Math.round(difference * 60) < 0 ? '−' : ''}
+                        {formatPlayingTime(Math.abs(difference) * 60)}
                       </small>
                     )}
                   </span>
                   <span className="font-mono font-black tabular-nums">
-                    {player.minutes}′
+                    {formatPlayingTime(player.minutes * 60)}
                     {hasTarget && (
-                      <small className="ml-1 text-muted-foreground">/{Math.round(player.targetMinutes)}′</small>
+                      <small className="ml-1 text-muted-foreground">/{formatPlayingTime(player.targetMinutes * 60)}</small>
                     )}
                   </span>
                   <span className="w-4 text-center font-bold tabular-nums">{player.goals}</span>
@@ -56,7 +57,7 @@ export function TournamentPlayerTotals({
             })}
           </div>
           <p className="border-t border-border bg-muted/30 px-3 py-2 text-[10px] text-muted-foreground">
-            B = Buts · P = Passes · Min = minutes jouées en direct
+            B = Buts · P = Passes · Min = temps joué en direct (min:s)
           </p>
         </div>
       )}

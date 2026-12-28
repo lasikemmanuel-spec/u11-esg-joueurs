@@ -1,4 +1,5 @@
 import {
+  compareLiveEvents,
   DEFAULT_LIVE_MATCH_FORMAT,
   getLiveElapsedSeconds,
   getLiveMatchFormat,
@@ -126,7 +127,11 @@ export function editLiveEvent(
   const events = session.events
     .map((event) => {
       if (event.id !== eventId) return event
-      if (event.kind !== 'goal' || event.side !== 'for') return { ...event, minute: edit.minute }
+      if (event.kind === 'substitution') {
+        // Une minute corrigée à la main remplace l'horodatage exact.
+        return edit.minute === event.minute ? event : { ...event, minute: edit.minute, atSecond: undefined }
+      }
+      if (event.side !== 'for') return { ...event, minute: edit.minute }
       return {
         ...event,
         minute: edit.minute,
@@ -134,7 +139,7 @@ export function editLiveEvent(
         assistNumber: edit.assistNumber ? Number(edit.assistNumber) : undefined,
       }
     })
-    .sort((left, right) => left.minute - right.minute)
+    .sort(compareLiveEvents)
   return { ...session, events }
 }
 

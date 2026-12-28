@@ -2,7 +2,7 @@
 
 import { ArrowLeftRight, Check, Save } from 'lucide-react'
 import type { PublicPlayer } from '@/lib/players'
-import type { LiveMatchSummary } from '@/lib/live-match-shared'
+import { formatPlayingTime, type LiveMatchSummary } from '@/lib/live-match-shared'
 import { playerName } from '@/lib/live-match-console-helpers'
 
 /** Récapitulatif de fin de match à vérifier avant de remplir la feuille. */
@@ -40,7 +40,7 @@ export function LiveMatchFinalReview({
           {summary.players.map((player) => (
             <div key={player.number} className="grid grid-cols-[1fr_auto_auto_auto] gap-2 border-t border-white/10 px-3 py-2 text-sm">
               <span className="min-w-0 truncate">{playerName(players, player.number)}</span>
-              <span className="w-10 text-right font-bold tabular-nums">{player.minutes}</span>
+              <span className="w-10 text-right font-bold tabular-nums">{player.seconds !== undefined ? formatPlayingTime(player.seconds) : isTournament ? formatPlayingTime(player.minutes * 60) : player.minutes}</span>
               <span className="w-10 text-right font-bold tabular-nums">{player.goals}</span>
               <span className="w-10 text-right font-bold tabular-nums">{player.assists}</span>
             </div>

@@ -48,7 +48,7 @@ class PlayerTotals {
     for (const number of eligiblePlayers) this.get(number).targetMinutes += targetPerPlayer
     for (const player of players) {
       const total = this.get(player.number)
-      total.minutes += player.minutes
+      total.minutes += player.seconds === undefined ? player.minutes : player.seconds / 60
       total.goals += player.goals
       total.assists += player.assists
     }

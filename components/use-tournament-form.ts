@@ -50,7 +50,7 @@ export function useTournamentForm({
   const [minutesPerPeriod, setMinutesPerPeriod] = useState('10')
   const [convokedPlayers, setConvokedPlayers] = useState<number[]>([])
   const [finalRanking, setFinalRanking] = useState('')
-  const [addToAgenda, setAddToAgenda] = useState(false)
+  const [addToAgenda, setAddToAgenda] = useState(true)
   const [meetingTime, setMeetingTime] = useState('08:30')
   const [startTime, setStartTime] = useState('09:00')
   const [endTime, setEndTime] = useState('17:00')
@@ -74,7 +74,7 @@ export function useTournamentForm({
     setMinutesPerPeriod('10')
     setConvokedPlayers([])
     setFinalRanking('')
-    setAddToAgenda(false)
+    setAddToAgenda(true)
     setFirstMatchId('')
     setFirstMatchTime('')
   }
@@ -158,7 +158,7 @@ export function useTournamentForm({
     if (!isEditing && addToAgenda && (!city.trim() || (startDate === endDate && endTime <= startTime))) {
       setError(
         !city.trim()
-          ? 'Indique la ville du tournoi pour l’ajouter à l’agenda.'
+          ? 'Indique la ville du tournoi pour l’ajouter au planning.'
           : 'L’heure de fin doit être après l’heure de début pour un tournoi sur une seule journée.',
       )
       return
@@ -216,7 +216,7 @@ export function useTournamentForm({
         const agendaResult = (await agendaResponse.json()) as { error?: string }
         if (!agendaResponse.ok) {
           throw new Error(
-            `Tournoi créé, mais l’ajout à l’agenda a échoué : ${agendaResult.error ?? 'vérifie les horaires et le lieu dans l’onglet Agenda.'}`,
+            `Tournoi créé, mais l’ajout au planning a échoué : ${agendaResult.error ?? 'vérifie les horaires et le lieu dans l’onglet Planning.'}`,
           )
         }
       }

@@ -12,6 +12,8 @@ import { withMatchSheetMinutes } from '@/lib/playing-time'
 import { getConvocations, type ConvocationsData } from '@/lib/convocations'
 import { getMatchResults, type TeamMatchResults } from '@/lib/match-results'
 import { getCohesionDays, type CohesionDay } from '@/lib/cohesion'
+import { getTournamentsMissingFromAgenda } from '@/lib/tournament-agenda'
+import { getTournaments } from '@/lib/tournaments-store'
 import { getTrainingAttendance, type TrainingAttendanceSession } from '@/lib/training-attendance'
 import { calculateTrainingAttendanceRate, getTrainingAttendanceCounts } from '@/lib/training-attendance-metrics'
 import { getTeamPlanningEvents } from '@/lib/team-planning'
@@ -60,7 +62,7 @@ export default async function Page() {
     console.error('Impossible de vérifier la session éducateur:', error)
   }
   // Les onglets lus ensemble partent en un seul appel Google Sheets (values:batchGet).
-  const [rosterResult, statsResult, convocationsResult, matchResultsResult, cohesionResult, trainingAttendanceResult, planningEventsResult] = await withSheetReadBatching(() => Promise.all([
+  const [rosterResult, statsResult, convocationsResult, matchResultsResult, cohesionResult, trainingAttendanceResult, planningEventsResult, savedTournaments] = await withSheetReadBatching(() => Promise.all([
     educator ? getRoster().then((data) => ({ data, error: false })).catch((error) => {
       console.error('Impossible de charger l’effectif:', error)
       return { data: fallbackRoster, error: true }
@@ -92,9 +94,17 @@ export default async function Page() {
       console.error('Impossible de charger les tournois et journées de cohésion planifiés:', error)
       return { data: [] as PlanningEvent[], error: true }
     }) : { data: [] as PlanningEvent[], error: false },
+    educator ? getTournaments({ cacheForSeconds: 15 }).catch((error) => {
+      console.error('Impossible de charger les tournois:', error)
+      return []
+    }) : [],
   ]))
   const roster = rosterResult.data
-  const tournamentEvents = planningEventsResult.data.filter((event) => event.type === 'tournament')
+  const agendaTournamentEvents = planningEventsResult.data.filter((event) => event.type === 'tournament')
+  const tournamentEvents = [
+    ...agendaTournamentEvents,
+    ...getTournamentsMissingFromAgenda(savedTournaments, agendaTournamentEvents),
+  ]
   const cohesionEvents = planningEventsResult.data.filter((event) => event.type === 'cohesion')
   const trainingAttendance = trainingAttendanceResult.data
   const hasTrainingCancellation = trainingAttendance.some((session) => session.cancellation)

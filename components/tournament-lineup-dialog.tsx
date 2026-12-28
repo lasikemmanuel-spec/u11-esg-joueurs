@@ -5,15 +5,10 @@ import { Check, LoaderCircle, Radio, Users, X } from 'lucide-react'
 import { TournamentDialogOverlay, useCloseOnEscape } from '@/components/tournament-dialog-parts'
 import type { PublicPlayer } from '@/lib/players'
 import { playerFullName, sortNumbersByFirstName, type TournamentItem } from '@/lib/tournament-display'
+import { cycleLineup, initialLineup } from '@/lib/tournament-day'
 import { requiredSquad, type TournamentMatchProgress } from '@/lib/tournaments-shared'
 
-/** Joueurs qui ne sont pas convoqués au tournoi mais qu'on a ajoutés à ce match. */
-function extraPlayers(numbers: number[], convokedPlayers: number[]) {
-  const convokedSet = new Set(convokedPlayers)
-  return numbers.filter((n) => !convokedSet.has(n))
-}
-
-/** Choix des titulaires d'un match, à enregistrer pour plus tard ou à lancer en direct ; les autres joueurs du groupe vont sur le banc. */
+/** Joueurs d'un match (titulaires et banc), à enregistrer pour plus tard ou à lancer en direct. */
 export function TournamentLineupDialog({
   tournament,
   match,
@@ -39,55 +34,28 @@ export function TournamentLineupDialog({
   const convokedPlayers = useMemo(() => requiredSquad(tournament), [tournament])
   const playerMap = useMemo(() => new Map(players.map((p) => [p.number, p])), [players])
   const [showAllRoster, setShowAllRoster] = useState(tournament.convokedPlayers.length === 0)
-  const [selectedStarters, setSelectedStarters] = useState<number[]>(() =>
-    match.starters.length > 0 ? match.starters : convokedPlayers.slice(0, playersOnPitch))
-  const [selectedExtras, setSelectedExtras] = useState<number[]>(() =>
-    extraPlayers([...match.starters, ...match.substitutes], convokedPlayers))
+  const [lineup, setLineup] = useState(() => initialLineup(match, convokedPlayers, playersOnPitch))
+  const { starters: selectedStarters, substitutes } = lineup
   const [error, setError] = useState('')
   useCloseOnEscape(onClose, saving)
 
   const squadNumbers = useMemo(() => {
-    const base = new Set<number>([...tournament.convokedPlayers, ...selectedStarters, ...selectedExtras])
+    const base = new Set<number>([...tournament.convokedPlayers, ...lineup.starters, ...lineup.substitutes])
     if (showAllRoster) {
       for (const p of players) base.add(p.number)
     }
     return sortNumbersByFirstName(base, playerMap)
-  }, [playerMap, players, selectedExtras, selectedStarters, showAllRoster, tournament.convokedPlayers])
+  }, [lineup, playerMap, players, showAllRoster, tournament.convokedPlayers])
 
-  const substitutes = useMemo(() => {
-    const pool = convokedPlayers.length === 0
-      ? [...new Set([...selectedStarters, ...selectedExtras])]
-      : [...new Set([...convokedPlayers, ...selectedExtras, ...selectedStarters])]
-    return pool.filter((n) => !selectedStarters.includes(n))
-  }, [convokedPlayers, selectedExtras, selectedStarters])
-
-  const toggleStarter = (number: number) => {
+  const togglePlayer = (number: number) => {
     setError('')
-    if (selectedStarters.includes(number)) {
-      setSelectedStarters((curr) => curr.filter((n) => n !== number))
-      return
-    }
-    if (selectedStarters.length >= playersOnPitch) {
-      setError(`Maximum ${playersOnPitch} titulaires sur le terrain pour ce tournoi.`)
-      return
-    }
-    if (!convokedPlayers.includes(number) && !selectedExtras.includes(number)) {
-      setSelectedExtras((curr) => [...curr, number])
-    }
-    setSelectedStarters((curr) => [...curr, number])
-  }
-
-  const toggleExtraSub = (number: number) => {
-    if (convokedPlayers.includes(number)) return
-    setSelectedExtras((curr) => (curr.includes(number) ? curr.filter((n) => n !== number) : [...curr, number]))
-    setSelectedStarters((curr) => curr.filter((n) => n !== number))
+    setLineup((current) => cycleLineup(current, number, playersOnPitch, convokedPlayers.includes(number)))
   }
 
   const applyPrevious = () => {
     if (!previousLineup) return
     setError('')
-    setSelectedStarters(previousLineup.starters.slice(0, playersOnPitch))
-    setSelectedExtras(extraPlayers([...previousLineup.starters, ...previousLineup.substitutes], convokedPlayers))
+    setLineup(previousLineup)
   }
 
   const submit = async (action: typeof onSave) => {
@@ -108,10 +76,10 @@ export function TournamentLineupDialog({
         <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-[#172554] px-4 py-3 text-white sm:px-5">
           <div>
             <p className="text-[10px] font-black uppercase tracking-[0.16em] text-amber-300">
-              {match.stage || `Match ${match.matchNumber}`} · {match.periods} × {match.minutesPerPeriod} min
+              {shared ? `Équipe ${match.team === 'E1' ? '1' : '2'} · ` : ''}{match.stage || `Match ${match.matchNumber}`} · {match.periods} × {match.minutesPerPeriod} min
             </p>
             <h3 id="tournament-lineup-dialog-title" className="text-lg font-black">
-              Composition vs {match.opponent || 'Adversaire'}
+              Qui joue contre {match.opponent || 'Adversaire'} ?
             </h3>
           </div>
           <button
@@ -130,7 +98,7 @@ export function TournamentLineupDialog({
             <div className="flex items-center gap-2 font-bold">
               <Users aria-hidden="true" className="size-4 text-sky-600 dark:text-sky-300" />
               <span>
-                Titulaires : <strong>{selectedStarters.length}</strong> / {playersOnPitch} · Remplaçants : <strong>{substitutes.length}</strong>
+                Titulaires : <strong>{selectedStarters.length}</strong> / {playersOnPitch} · Banc : <strong>{substitutes.length}</strong>
               </span>
             </div>
             {previousLineup && previousLineup.starters.length > 0 && (
@@ -147,7 +115,9 @@ export function TournamentLineupDialog({
           <div>
             <div className="mb-2 flex items-center justify-between gap-2">
               <p className="text-xs font-black">
-                Clique pour choisir les titulaires ({playersOnPitch} max)
+                {shared
+                  ? 'Touche un joueur : titulaire, puis banc, puis retiré'
+                  : 'Touche un joueur pour passer de titulaire à banc'}
               </p>
               {tournament.convokedPlayers.length > 0 && (
                 <button
@@ -159,46 +129,26 @@ export function TournamentLineupDialog({
                 </button>
               )}
             </div>
-            <p className="mb-2 text-[11px] text-muted-foreground">
-              {shared
-                ? `Équipe ${match.team === 'E1' ? '1' : '2'} : choisis les titulaires, puis le banc pour ce match.`
-                : 'Les autres joueurs convoqués passent automatiquement sur le banc (remplaçants).'}
-            </p>
-
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {squadNumbers.map((number) => {
                 const isStarter = selectedStarters.includes(number)
-                const isConvoked = convokedPlayers.includes(number)
-                const isExtra = selectedExtras.includes(number)
-                const isSub = !isStarter && (isConvoked || isExtra)
+                const isSub = substitutes.includes(number)
                 return (
-                  <div key={number} className="flex flex-col gap-1">
-                    <button
-                      type="button"
-                      onClick={() => toggleStarter(number)}
-                      className={`flex min-h-11 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs font-bold transition ${
-                        isStarter
-                          ? 'border-emerald-500 bg-emerald-500/15 text-emerald-900 ring-1 ring-emerald-500 dark:text-emerald-200'
-                          : isSub
-                            ? 'border-amber-400/50 bg-amber-400/10 text-foreground'
-                            : 'border-border bg-background text-muted-foreground hover:bg-muted'
-                      }`}
-                    >
-                      <span className="truncate">{playerFullName(playerMap.get(number), number)}</span>
-                      <span className="shrink-0 text-[10px] font-black uppercase">
-                        {isStarter ? <Check aria-hidden="true" className="size-4 text-emerald-600 dark:text-emerald-300" /> : isSub ? 'Banc' : ''}
-                      </span>
-                    </button>
-                    {!isConvoked && (shared || showAllRoster) && !isStarter && (
-                      <button
-                        type="button"
-                        onClick={() => toggleExtraSub(number)}
-                        className="text-[10px] font-bold text-muted-foreground underline"
-                      >
-                        {isExtra ? 'Retirer du banc' : '+ Mettre sur le banc'}
-                      </button>
-                    )}
-                  </div>
+                  <button
+                    key={number}
+                    type="button"
+                    onClick={() => togglePlayer(number)}
+                    className={`flex min-h-12 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs font-bold transition ${
+                      isStarter
+                        ? 'border-emerald-600 bg-emerald-500 text-emerald-950'
+                        : isSub
+                          ? 'border-amber-400 bg-amber-300 text-[#1c1400]'
+                          : 'border-border bg-background text-muted-foreground hover:bg-muted'
+                    }`}
+                  >
+                    <span className="truncate">{playerFullName(playerMap.get(number), number)}</span>
+                    <span className="shrink-0 text-[10px] font-black uppercase">{isStarter ? 'Titulaire' : isSub ? 'Banc' : ''}</span>
+                  </button>
                 )
               })}
             </div>

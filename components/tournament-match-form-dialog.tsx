@@ -236,7 +236,7 @@ export function TournamentMatchFormDialog({
             )}
           </div>
 
-          {(!form.isLiveRecorded || form.editLiveStats) && (
+          {form.hasResult && (!form.isLiveRecorded || form.editLiveStats) && (
             <TournamentMatchPlayerStats
               form={form}
               hasConvokedPlayers={tournament.convokedPlayers.length > 0}

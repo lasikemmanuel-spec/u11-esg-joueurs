@@ -26,6 +26,36 @@ export function findNextMatch(matches: TournamentMatchProgress[], today: string)
     ?? ordered.find((match) => getMatchState(match) === 'upcoming' && match.date >= today)
 }
 
+type Lineup = { starters: number[]; substitutes: number[] }
+
+/** Compo affichée à l'ouverture : celle du match, sinon les joueurs déjà indiqués, sinon les convoqués imposés. */
+export function initialLineup(
+  match: Lineup & { playedPlayers: number[] },
+  requiredPlayers: number[],
+  playersOnPitch: number,
+): Lineup {
+  if (match.starters.length > 0) return { starters: match.starters, substitutes: match.substitutes }
+  const players = match.playedPlayers.length > 0 ? match.playedPlayers : requiredPlayers
+  return { starters: players.slice(0, playersOnPitch), substitutes: players.slice(playersOnPitch) }
+}
+
+/**
+ * Toucher un joueur le fait passer à l'état suivant : titulaire (s'il reste une place), banc,
+ * puis hors du match. Un joueur imposé ne sort pas : il alterne entre titulaire et banc.
+ */
+export function cycleLineup(lineup: Lineup, number: number, playersOnPitch: number, required: boolean): Lineup {
+  const without = {
+    starters: lineup.starters.filter((item) => item !== number),
+    substitutes: lineup.substitutes.filter((item) => item !== number),
+  }
+  const hasRoom = without.starters.length < playersOnPitch
+  if (lineup.starters.includes(number)) return { ...without, substitutes: [...without.substitutes, number] }
+  const onBench = lineup.substitutes.includes(number)
+  if (onBench && !required) return without
+  if (hasRoom) return { ...without, starters: [...without.starters, number] }
+  return { ...without, substitutes: [...without.substitutes, number] }
+}
+
 /** Tant que personne n'a joué, les temps de jeu et les détails n'apprennent rien : ils restent masqués. */
 export function hasPlayingTime(tournament: Pick<TournamentItem, 'playerTotals'>) {
   return tournament.playerTotals.some((total) => total.minutes > 0 || total.goals > 0 || total.assists > 0)

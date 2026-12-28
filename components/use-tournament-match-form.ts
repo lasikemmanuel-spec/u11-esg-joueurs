@@ -168,7 +168,8 @@ export function useTournamentMatchForm({
       editLiveStats,
       playersOnPitch: tournament.playersOnPitch,
       lineupLocked: isLineupLocked,
-      entries: playerStats,
+      // Sans résultat, les joueurs se choisissent avec « Faire la compo » : on ne garde que l'existant.
+      entries: hasResult || (match && (match.playedPlayers.length > 0 || match.starters.length > 0)) ? playerStats : new Map(),
     })
     if ('error' in result) {
       setFormError(result.error)

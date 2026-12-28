@@ -1,3 +1,4 @@
+import { cycleLineup, initialLineup } from '@/lib/tournament-day'
 import { requiredSquad } from '@/lib/tournaments-shared'
 import { describe, expect, it } from 'vitest'
 import { buildTournamentSummaryMessage, findNextMatch, getMatchState, proposeLineup } from '@/lib/tournament-day'
@@ -91,5 +92,29 @@ describe('groupe E1 + E2', () => {
   it('n’impose aucun joueur à la compo d’un match', () => {
     expect(requiredSquad({ team: 'both', convokedPlayers: [1, 2] })).toEqual([])
     expect(requiredSquad({ team: 'E1', convokedPlayers: [1, 2] })).toEqual([1, 2])
+  })
+})
+
+describe('compo d’un match', () => {
+  const empty = { starters: [], substitutes: [] }
+
+  it('passe de titulaire à banc puis retire le joueur', () => {
+    const starter = cycleLineup(empty, 1, 5, false)
+    expect(starter).toEqual({ starters: [1], substitutes: [] })
+    const bench = cycleLineup(starter, 1, 5, false)
+    expect(bench).toEqual({ starters: [], substitutes: [1] })
+    expect(cycleLineup(bench, 1, 5, false)).toEqual(empty)
+  })
+
+  it('met sur le banc quand le terrain est complet', () => {
+    expect(cycleLineup({ starters: [1], substitutes: [] }, 2, 1, false)).toEqual({ starters: [1], substitutes: [2] })
+  })
+
+  it('garde un convoqué imposé entre terrain et banc', () => {
+    expect(cycleLineup({ starters: [], substitutes: [1] }, 1, 5, true)).toEqual({ starters: [1], substitutes: [] })
+  })
+
+  it('reprend les joueurs déjà indiqués pour le match', () => {
+    expect(initialLineup({ ...empty, playedPlayers: [3, 4, 5] }, [], 2)).toEqual({ starters: [3, 4], substitutes: [5] })
   })
 })

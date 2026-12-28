@@ -22,7 +22,7 @@ import {
   todayKey,
   type TournamentItem,
 } from '@/lib/tournament-display'
-import type { TournamentMatchProgress } from '@/lib/tournaments-shared'
+import { squadForTeam, type TournamentMatchProgress } from '@/lib/tournaments-shared'
 
 const STATES: Record<TournamentMatchState, { label: string; text: string; border: string }> = {
   live: { label: 'En direct', text: 'text-emerald-300', border: 'border-emerald-400' },
@@ -57,10 +57,11 @@ function NextMatch({
 }: TournamentDayBoardProps & { match: TournamentMatchProgress }) {
   const [error, setError] = useState('')
   const started = match.isLiveInProgress || match.isLiveAwaitingValidation
-  const ready = isLineupReady(match, tournament.convokedPlayers)
-  const proposal = started || ready ? null : proposeLineup(tournament)
+  const squad = squadForTeam(tournament, match.team)
+  const ready = isLineupReady(match, squad)
+  const proposal = started || ready ? null : proposeLineup(tournament, match.team)
   const starters = proposal?.starters ?? match.starters
-  const needsConvocations = !started && !ready && tournament.convokedPlayers.length === 0
+  const needsConvocations = !started && !ready && squad.length === 0
 
   const launch = async () => {
     setError('')

@@ -238,7 +238,7 @@ export function formatMatchScore(match: Pick<TournamentMatchProgress, 'goalsFor'
 
 /** Ce qu'il faut à l'écran du match en direct pour ouvrir ce match de tournoi. */
 export function buildLiveTarget(
-  tournament: Pick<TournamentItem, 'id' | 'name' | 'location' | 'surface' | 'playersOnPitch'>,
+  tournament: Pick<TournamentItem, 'id' | 'name' | 'location' | 'surface' | 'playersOnPitch' | 'guests'>,
   match: TournamentMatchProgress,
   starters = match.starters,
   substitutes = match.substitutes,
@@ -260,5 +260,6 @@ export function buildLiveTarget(
     kickoffTime: match.kickoffTime,
     starters,
     substitutes,
+    ...(tournament.guests?.length ? { guests: tournament.guests } : {}),
   }
 }

@@ -1,5 +1,6 @@
 'use client'
 
+import type { PlayerTeams, TournamentGuest } from '@/lib/tournaments-shared'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { TournamentItem, TournamentMatchFormPayload } from '@/lib/tournament-display'
 import { tournamentMatchKey, type TournamentDashboardData } from '@/lib/tournaments-shared'
@@ -118,12 +119,14 @@ export function useTournaments({ refreshToken, onLoadedEmpty }: { refreshToken: 
     await load()
   })
 
-  const saveConvocations = (tournamentId: string, numbers: number[], onSaved: () => void) => mutate(async () => {
+  const saveConvocations = (tournamentId: string, numbers: number[], playerTeams: PlayerTeams, guests: TournamentGuest[], onSaved: () => void) => mutate(async () => {
     try {
       await postJson(TOURNAMENTS_API, {
         action: 'updateConvocations',
         tournamentId,
         convokedPlayers: numbers,
+        playerTeams,
+        guests,
       }, 'Impossible d’enregistrer la sélection.')
       onSaved()
       await load()

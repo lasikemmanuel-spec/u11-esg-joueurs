@@ -1,5 +1,6 @@
 'use client'
 
+import { withGuests } from '@/lib/tournaments-shared'
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { WifiOff } from 'lucide-react'
@@ -35,7 +36,7 @@ function run(action: () => Promise<unknown>) {
 /** Écran plein du match en direct : chronomètre, score, temps de jeu, buts, remplacements et récapitulatif. */
 export function LiveMatchConsole({
   match,
-  players,
+  players: rosterPlayers,
   starters,
   substitutes,
   tournamentTarget = null,
@@ -54,6 +55,8 @@ export function LiveMatchConsole({
   const { session, now, loading, saving, error, setError, offlineNotice } = live
   const { soundEnabled, setSoundEnabled, unlockAudio } = useLiveMatchClock(session, live.setNow)
   const clock = getLiveClockState(session, now)
+  const guests = tournamentTarget?.guests ?? live.tournamentContext?.guests
+  const players = useMemo(() => withGuests(rosterPlayers, guests), [rosterPlayers, guests])
   const entry = useLiveMatchEventEntry({ live, players })
   const controls = useLiveMatchControls({
     live,

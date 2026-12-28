@@ -393,6 +393,14 @@ describe('POST update', () => {
 })
 
 describe('POST updateConvocations', () => {
+  it('accepte un joueur ajouté hors effectif', async () => {
+    const guests = [{ number: 900001, name: 'Noa' }]
+    const response = await post({ action: 'updateConvocations', tournamentId: TOURNAMENT_ID, convokedPlayers: [4, 900001], guests })
+
+    expect(response.status).toBe(200)
+    expect((await response.json()).tournament).toMatchObject({ convokedPlayers: [4, 900001], guests })
+  })
+
   it('enregistre la sélection des joueurs', async () => {
     vi.mocked(updateTournament).mockImplementation(async (_id, updater) => updater(tournament()))
 

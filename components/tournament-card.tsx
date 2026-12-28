@@ -1,16 +1,13 @@
 'use client'
 
-import type { ReactNode } from 'react'
-import { CalendarDays, Check, ChevronDown, ChevronUp, Pencil, Plus, Trash2, Trophy } from 'lucide-react'
+import { CalendarDays, ChevronDown, ChevronUp, Pencil, Trash2, Trophy } from 'lucide-react'
 import { TournamentCalendarMatches } from '@/components/tournament-calendar-matches'
 import { TournamentLocationLinks } from '@/components/tournament-location-links'
-import { TournamentMatchCard } from '@/components/tournament-match-card'
+import { TournamentDayBoard } from '@/components/tournament-day-board'
 import { TournamentPlayerTotals } from '@/components/tournament-player-totals'
 import {
   displayDate,
-  displayShortDate,
   getTournamentRecord,
-  groupMatchesByDay,
   surfaceLabel,
   teamLabel,
   type CalendarMatch,
@@ -114,19 +111,6 @@ function TournamentCardHeader({
   )
 }
 
-/** Titre d'une étape du tournoi : son numéro, remplacé par une coche quand elle est faite. */
-function StepTitle({ step, done, children }: { step: number; done: boolean; children: ReactNode }) {
-  return (
-    <h4 className="inline-flex items-center gap-2 text-sm font-black">
-      <span className={`grid size-6 shrink-0 place-items-center rounded-full text-xs ${done ? 'bg-emerald-500 text-emerald-950' : 'bg-[#172554] text-amber-300'}`}>
-        {done ? <Check aria-hidden="true" className="size-3.5" /> : step}
-        {done && <span className="sr-only">Étape {step} faite</span>}
-      </span>
-      {children}
-    </h4>
-  )
-}
-
 function ConvokedPlayersSummary({
   convokedPlayers,
   playerName,
@@ -137,9 +121,9 @@ function ConvokedPlayersSummary({
   onEdit: () => void
 }) {
   return (
-    <div className="border-b border-border bg-muted/15 px-4 py-3">
+    <div className="border-y border-border bg-muted/15 px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <StepTitle step={1} done={convokedPlayers.length > 0}>Convocations ({convokedPlayers.length})</StepTitle>
+        <h4 className="text-sm font-black">Convocations ({convokedPlayers.length})</h4>
         <button
           type="button"
           onClick={onEdit}
@@ -168,7 +152,7 @@ function ConvokedPlayersSummary({
   )
 }
 
-/** Carte d'un tournoi : résumé toujours visible, et détail (convocations, puis matchs de chaque journée avec compo et direct) quand elle est ouverte. */
+/** Carte d'un tournoi : résumé toujours visible, et écran du jour puis convocations quand elle est ouverte. */
 export function TournamentCard({
   tournament,
   index,
@@ -177,7 +161,6 @@ export function TournamentCard({
   attachableMatches,
   selectedCalendarKeys,
   playerName,
-  shortPlayerName,
   onToggle,
   onEdit,
   onRemove,
@@ -186,6 +169,7 @@ export function TournamentCard({
   onEditMatch,
   onEditLineup,
   onOpenLive,
+  onLaunchWithLineup,
   onRemoveMatch,
   onCalendarSelectionChange,
   onAttachCalendarMatches,
@@ -198,7 +182,6 @@ export function TournamentCard({
   attachableMatches: CalendarMatch[]
   selectedCalendarKeys: string[]
   playerName: (number: number) => string
-  shortPlayerName: (number: number) => string
   onToggle: () => void
   onEdit: () => void
   onRemove: () => void
@@ -207,13 +190,12 @@ export function TournamentCard({
   onEditMatch: (match: TournamentMatchProgress) => void
   onEditLineup: (match: TournamentMatchProgress) => void
   onOpenLive: (match: TournamentMatchProgress) => void
+  onLaunchWithLineup: (match: TournamentMatchProgress, starters: number[], substitutes: number[]) => Promise<void>
   onRemoveMatch: (match: TournamentMatchProgress) => void
   onCalendarSelectionChange: (keys: string[]) => void
   onAttachCalendarMatches: () => void
   onOpenMatches: () => void
 }) {
-  const days = groupMatchesByDay(tournament, tournament.matches)
-
   return (
     <article className={`overflow-hidden rounded-2xl border border-border border-l-4 bg-card shadow-sm transition-shadow hover:shadow-md ${ACCENT_CLASSES[index % ACCENT_CLASSES.length]}`}>
       <TournamentCardHeader
@@ -227,69 +209,40 @@ export function TournamentCard({
 
       {isOpen && (
         <div className="border-t border-border">
+          <TournamentDayBoard
+            tournament={tournament}
+            saving={saving}
+            playerName={playerName}
+            onEditConvocations={onEditConvocations}
+            onAddMatch={onAddMatch}
+            onEditMatch={onEditMatch}
+            onEditLineup={onEditLineup}
+            onOpenLive={onOpenLive}
+            onLaunchWithLineup={onLaunchWithLineup}
+            onRemoveMatch={onRemoveMatch}
+          />
+
           <ConvokedPlayersSummary
             convokedPlayers={tournament.convokedPlayers}
             playerName={playerName}
             onEdit={onEditConvocations}
           />
 
-          <div className="grid gap-4 p-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(280px,0.65fr)]">
-            <div>
-              <StepTitle step={2} done={tournament.matches.length > 0}>
-                {days.length > 1 ? 'Matchs par journée' : 'Matchs de la journée'}
-              </StepTitle>
-              <p className="mb-3 mt-1 text-xs text-muted-foreground">
-                Pour chaque match : prépare la compo, puis lance le direct.
-              </p>
-
-              <div className="space-y-4">
-                {days.map((day) => (
-                  <section key={day.date} aria-label={`Matchs du ${displayShortDate(day.date)}`}>
-                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                      <h5 className="text-xs font-black">{displayShortDate(day.date)}</h5>
-                      {day.inTournament && (
-                        <button type="button" disabled={saving} onClick={() => onAddMatch(day.date)} className={PRIMARY_BUTTON}>
-                          <Plus aria-hidden="true" className="size-4" />
-                          Ajouter un match
-                        </button>
-                      )}
-                    </div>
-                    {day.matches.length === 0 ? (
-                      <p className="rounded-xl border border-dashed border-border bg-muted/20 p-4 text-center text-xs text-muted-foreground">
-                        Aucun match pour cette journée.
-                      </p>
-                    ) : (
-                      <ol className="space-y-2.5">
-                        {day.matches.map((match) => (
-                          <TournamentMatchCard
-                            key={match.id}
-                            match={match}
-                            showTeam={tournament.team === 'both'}
-                            saving={saving}
-                            shortPlayerName={shortPlayerName}
-                            onEditLineup={() => onEditLineup(match)}
-                            onOpenLive={() => onOpenLive(match)}
-                            onEdit={() => onEditMatch(match)}
-                            onRemove={() => onRemoveMatch(match)}
-                          />
-                        ))}
-                      </ol>
-                    )}
-                  </section>
-                ))}
+          <div className="space-y-4 p-4">
+            <TournamentCalendarMatches
+              matches={attachableMatches}
+              selectedKeys={selectedCalendarKeys}
+              saving={saving}
+              onSelectionChange={onCalendarSelectionChange}
+              onAttach={onAttachCalendarMatches}
+              onOpenMatches={onOpenMatches}
+            />
+            <details>
+              <summary className="min-h-9 cursor-pointer text-sm font-black">Détail : objectif de temps, buts et passes</summary>
+              <div className="mt-2">
+                <TournamentPlayerTotals totals={tournament.playerTotals} playerName={playerName} />
               </div>
-
-              <TournamentCalendarMatches
-                matches={attachableMatches}
-                selectedKeys={selectedCalendarKeys}
-                saving={saving}
-                onSelectionChange={onCalendarSelectionChange}
-                onAttach={onAttachCalendarMatches}
-                onOpenMatches={onOpenMatches}
-              />
-            </div>
-
-            <TournamentPlayerTotals totals={tournament.playerTotals} playerName={playerName} />
+            </details>
           </div>
         </div>
       )}

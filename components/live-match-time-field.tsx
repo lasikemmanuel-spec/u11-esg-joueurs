@@ -6,15 +6,17 @@ export function LiveMatchTimeField({
   disabled,
   label,
   onChange,
+  inputClassName = 'border-white/15 bg-[#09142f] text-white',
 }: {
   value: number
   disabled: boolean
   label: string
   onChange: (seconds: number) => void
+  inputClassName?: string
 }) {
   const minutes = Math.floor(value / 60)
   const seconds = value % 60
-  const className = 'h-11 w-14 rounded-lg border border-white/15 bg-[#09142f] text-center text-base font-black text-white'
+  const className = `h-11 w-14 rounded-lg border text-center text-base font-black ${inputClassName}`
   return (
     <span className="inline-flex items-center gap-1">
       <input

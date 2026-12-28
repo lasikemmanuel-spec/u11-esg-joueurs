@@ -1,5 +1,6 @@
 'use client'
 
+import { LiveMatchTimeField } from '@/components/live-match-time-field'
 import { StatStepper } from '@/components/tournament-dialog-parts'
 import type { TournamentMatchForm } from '@/components/use-tournament-match-form'
 import { playerFullName } from '@/lib/tournament-display'
@@ -104,6 +105,25 @@ export function TournamentMatchPlayerStats({
                   >
                     {isStarter ? 'Titulaire' : isSubstitute ? 'Remplaçant' : '+ Titulaire'}
                   </button>
+                )}
+                {stat.played && (
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[10px] font-bold text-muted-foreground">Temps</span>
+                    <LiveMatchTimeField
+                      label={`Temps joué par ${name}`}
+                      value={stat.seconds ?? stat.minutes * 60}
+                      disabled={false}
+                      inputClassName="border-border bg-background text-foreground"
+                      onChange={(seconds) => form.setPlayerTime(number, seconds)}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => form.setPlayerTime(number, form.plannedSeconds)}
+                      className="min-h-11 rounded-lg border border-border bg-muted px-2 text-[11px] font-black"
+                    >
+                      Match complet
+                    </button>
+                  </div>
                 )}
                 {showStats && (
                   <>

@@ -229,7 +229,7 @@ export function TournamentMatchFormDialog({
                       onChange={(event) => form.setEditLiveStats(event.target.checked)}
                       className="size-4 accent-[#1e3a8a]"
                     />
-                    Ce match vient du mode Direct (minutes et composition enregistrées). Coche ici seulement si tu veux remplacer manuellement la composition, les buts et les passes.
+                    Ce match vient du mode Direct (minutes et composition enregistrées). Coche ici seulement si tu veux remplacer manuellement la composition, le temps de jeu, les buts et les passes.
                   </label>
                 )}
               </div>

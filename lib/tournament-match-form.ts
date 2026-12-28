@@ -2,7 +2,7 @@ import type { TournamentItem, TournamentMatchFormPayload } from '@/lib/tournamen
 import type { TournamentMatchProgress, TournamentPlayerMatchStat } from '@/lib/tournaments-shared'
 
 /** Ligne d'un joueur : a joué ou non, titulaire ou remplaçant, et ses statistiques. */
-export type PlayerMatchEntry = { goals: number; assists: number; minutes: number; played: boolean; starter: boolean }
+export type PlayerMatchEntry = { goals: number; assists: number; minutes: number; seconds?: number; played: boolean; starter: boolean }
 
 const EMPTY_ENTRY: PlayerMatchEntry = { goals: 0, assists: 0, minutes: 0, played: true, starter: false }
 
@@ -27,7 +27,7 @@ export function buildInitialPlayerEntries(
     for (const [number, entry] of map.entries()) entry.played = playedSet.has(number)
   }
   for (const stat of match.players) {
-    map.set(stat.number, { goals: stat.goals, assists: stat.assists, minutes: stat.minutes, played: true, starter: false })
+    map.set(stat.number, { goals: stat.goals, assists: stat.assists, minutes: stat.minutes, ...(stat.seconds === undefined ? {} : { seconds: stat.seconds }), played: true, starter: false })
   }
   for (const number of match.starters) {
     const entry = map.get(number)
@@ -73,13 +73,13 @@ export function collectPlayerStats(entries: Map<number, PlayerMatchEntry>) {
   const starters: number[] = []
   const bench: number[] = []
   for (const [number, entry] of entries.entries()) {
-    const hasStats = entry.goals > 0 || entry.assists > 0 || entry.minutes > 0
+    const hasStats = entry.goals > 0 || entry.assists > 0 || entry.minutes > 0 || (entry.seconds ?? 0) > 0
     if (entry.played || hasStats) {
       playedPlayers.push(number)
       if (entry.starter) starters.push(number)
       else bench.push(number)
     }
-    if (hasStats) players.push({ number, minutes: entry.minutes, goals: entry.goals, assists: entry.assists })
+    if (hasStats) players.push({ number, minutes: entry.minutes, ...(entry.seconds === undefined ? {} : { seconds: entry.seconds }), goals: entry.goals, assists: entry.assists })
   }
   return { players, playedPlayers, starters, substitutes: starters.length > 0 ? bench : [] }
 }

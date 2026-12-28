@@ -185,20 +185,22 @@ export function parsePlayerMatchStats(value: unknown, rosterNumbers: Set<number>
   for (const item of value) {
     if (!isRecord(item)) throw new TournamentInputError('Statistique joueur invalide.')
     const number = Number(item.number)
-    const minutes = item.minutes === undefined ? 0 : Number(item.minutes)
+    const seconds = item.seconds === undefined ? undefined : Number(item.seconds)
+    const minutes = seconds !== undefined ? Math.round(seconds / 60) : item.minutes === undefined ? 0 : Number(item.minutes)
     const goals = item.goals === undefined ? 0 : Number(item.goals)
     const assists = item.assists === undefined ? 0 : Number(item.assists)
     if (
       !Number.isSafeInteger(number) || !rosterNumbers.has(number) || seen.has(number) ||
       !Number.isSafeInteger(minutes) || minutes < 0 || minutes > 180 ||
+      (seconds !== undefined && (!Number.isSafeInteger(seconds) || seconds < 0)) ||
       !Number.isSafeInteger(goals) || goals < 0 || goals > 50 ||
       !Number.isSafeInteger(assists) || assists < 0 || assists > 50
     ) {
       throw new TournamentInputError('Vérifie les buts, passes et minutes des joueurs.')
     }
     seen.add(number)
-    if (minutes > 0 || goals > 0 || assists > 0) {
-      parsed.push({ number, minutes, goals, assists })
+    if (minutes > 0 || (seconds ?? 0) > 0 || goals > 0 || assists > 0) {
+      parsed.push({ number, minutes, ...(seconds === undefined ? {} : { seconds }), goals, assists })
     }
   }
   return parsed
@@ -300,12 +302,17 @@ export function applyTournamentMatchUpdate(
     shootout: update.shootout,
   }
   const scoredMode = update.goalsFor !== null ? 'manual' : 'pending'
+  // Match sans chrono mais avec des temps saisis : la durée prévue sert au calcul du temps équitable.
+  const elapsedSeconds = current.elapsedSeconds === 0 && update.players.some((player) => player.minutes > 0 || (player.seconds ?? 0) > 0)
+    ? update.periods * update.minutesPerPeriod * 60
+    : current.elapsedSeconds
 
   if (isCompletedLive) {
     if (!update.editStats) return base
     return {
       ...base,
       players: update.players,
+      elapsedSeconds,
       playedPlayers: update.playedPlayers,
       ...(lineup ?? {}),
       liveSession: null,
@@ -317,6 +324,7 @@ export function applyTournamentMatchUpdate(
     ...base,
     playedPlayers: update.playedPlayers,
     players: update.players,
+    elapsedSeconds,
     ...(lineup ?? {}),
     ...(lineup && current.liveSession ? { liveSession: { ...current.liveSession, ...lineup } } : {}),
     mode: scoredMode,

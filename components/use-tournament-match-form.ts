@@ -103,7 +103,20 @@ export function useTournamentMatchForm({
     setPlayerStats((current) => {
       const next = new Map(current)
       const prev = next.get(number) ?? NO_STATS
-      next.set(number, { ...prev, played: !prev.played, starter: prev.played ? false : prev.starter })
+      // Décocher un joueur efface aussi son temps de jeu.
+      next.set(number, prev.played
+        ? { ...prev, played: false, starter: false, minutes: 0, seconds: undefined }
+        : { ...prev, played: true })
+      return next
+    })
+  }
+
+  /** Temps de jeu saisi à la main, pour un match sans direct. */
+  const setPlayerTime = (number: number, seconds: number) => {
+    setPlayerStats((current) => {
+      const next = new Map(current)
+      const prev = next.get(number) ?? NO_STATS
+      next.set(number, { ...prev, seconds, minutes: Math.round(seconds / 60), played: true })
       return next
     })
   }
@@ -198,6 +211,8 @@ export function useTournamentMatchForm({
     getPlayerStats,
     adjustPlayerStat,
     togglePlayed,
+    setPlayerTime,
+    plannedSeconds: periods * (Number(minutesPerPeriod) || 0) * 60,
     toggleStarter,
     applyPreviousLineup,
     handleSubmit,

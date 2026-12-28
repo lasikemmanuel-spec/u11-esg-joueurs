@@ -1,7 +1,7 @@
 import { cycleLineup, initialLineup } from '@/lib/tournament-day'
 import { requiredSquad } from '@/lib/tournaments-shared'
 import { describe, expect, it } from 'vitest'
-import { buildTournamentSummaryMessage, findNextMatch, getMatchState, proposeLineup } from '@/lib/tournament-day'
+import { buildTournamentSummaryMessage, findNextMatch, getMatchState, needsPlayingTime, proposeLineup } from '@/lib/tournament-day'
 import type { TournamentMatchProgress } from '@/lib/tournaments-shared'
 
 function match(overrides: Partial<TournamentMatchProgress> = {}): TournamentMatchProgress {
@@ -116,5 +116,14 @@ describe('compo d’un match', () => {
 
   it('reprend les joueurs déjà indiqués pour le match', () => {
     expect(initialLineup({ ...empty, playedPlayers: [3, 4, 5] }, [], 2)).toEqual({ starters: [3, 4], substitutes: [5] })
+  })
+})
+
+describe('needsPlayingTime', () => {
+  it('signale seulement un retard de plus d’une minute', () => {
+    expect(needsPlayingTime({ minutes: 0, targetMinutes: 8 })).toBe(true)
+    expect(needsPlayingTime({ minutes: 7, targetMinutes: 8 })).toBe(false)
+    expect(needsPlayingTime({ minutes: 12, targetMinutes: 8 })).toBe(false)
+    expect(needsPlayingTime({ minutes: 0, targetMinutes: 0 })).toBe(false)
   })
 })

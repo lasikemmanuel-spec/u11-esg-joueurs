@@ -61,6 +61,11 @@ export function hasPlayingTime(tournament: Pick<TournamentItem, 'playerTotals'>)
   return tournament.playerTotals.some((total) => total.minutes > 0 || total.goals > 0 || total.assists > 0)
 }
 
+/** Joueur en retard de plus d'une minute sur le temps de jeu équitable du tournoi. */
+export function needsPlayingTime(total: { minutes: number; targetMinutes: number }) {
+  return total.targetMinutes - total.minutes > 1
+}
+
 /** Convoqués et leur temps de jeu sur le tournoi, les moins utilisés en premier. */
 export function sortByPlayingTime(tournament: Pick<TournamentItem, 'convokedPlayers' | 'playerTotals'>) {
   const totals = new Map(tournament.playerTotals.map((total) => [total.number, total]))

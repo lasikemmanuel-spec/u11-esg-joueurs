@@ -24,6 +24,11 @@ function isOptionalDate(value: unknown) {
   return value === undefined || (typeof value === 'string' && Number.isFinite(Date.parse(value)))
 }
 
+function isOptionalList(value: unknown, isValid: (item: Record<string, unknown>) => boolean) {
+  return value === undefined || (Array.isArray(value) && value.length <= 100 &&
+    value.every((item) => isRecord(item) && typeof item.id === 'string' && item.id.length <= 80 && isValid(item)))
+}
+
 function isTimeCorrections(value: unknown) {
   return value === undefined || (isRecord(value) &&
     Object.values(value).every((seconds) => Number.isSafeInteger(seconds) && (seconds as number) >= 0 && (seconds as number) <= 3 * 60 * 60))
@@ -94,6 +99,9 @@ function isLiveSessionData(
     value.events.length <= 200 &&
     value.events.every(isLiveEvent) &&
     isTimeCorrections(value.timeCorrections) &&
+    isOptionalList(value.keepers, (item) => isPlayerNumber(item.number) && Number.isSafeInteger(item.atSecond) && (item.atSecond as number) >= 0) &&
+    isOptionalList(value.shootout, (item) => (item.side === 'for' || item.side === 'against') && typeof item.scored === 'boolean' &&
+      (item.playerNumber === undefined || isPlayerNumber(item.playerNumber))) &&
     new Set(value.events.map((event) => (event as LiveMatchEvent).id)).size === value.events.length &&
     typeof value.completed === 'boolean' &&
     (!value.completed || value.phase === 'finished')

@@ -60,6 +60,17 @@ function mergeEvents(base: LiveMatchEvent[], mine: LiveMatchEvent[], theirs: Liv
   return events.sort(compareLiveEvents)
 }
 
+/** Gardiens et tirs au but : on reporte seulement les ajouts et les retraits de cet appareil. */
+function mergeById<T extends { id: string }>(base: T[] = [], mine: T[] = [], theirs: T[] = []) {
+  const baseIds = new Set(base.map((item) => item.id))
+  const mineIds = new Set(mine.map((item) => item.id))
+  const theirIds = new Set(theirs.map((item) => item.id))
+  return [
+    ...theirs.filter((item) => !baseIds.has(item.id) || mineIds.has(item.id)),
+    ...mine.filter((item) => !baseIds.has(item.id) && !theirIds.has(item.id)),
+  ]
+}
+
 export function mergeLiveSessions(
   base: LiveMatchSession,
   mine: LiveMatchSession,
@@ -82,6 +93,10 @@ export function mergeLiveSessions(
     ...(same(mine.format, base.format) ? {} : { format: mine.format }),
     ...(same(mine.timeCorrections, base.timeCorrections) ? {} : { timeCorrections: mine.timeCorrections }),
     events: mergeEvents(base.events, mine.events, theirs.events),
+    ...(mine.keepers || theirs.keepers
+      ? { keepers: mergeById(base.keepers, mine.keepers, theirs.keepers).sort((left, right) => left.atSecond - right.atSecond) }
+      : {}),
+    ...(mine.shootout || theirs.shootout ? { shootout: mergeById(base.shootout, mine.shootout, theirs.shootout) } : {}),
     completed: mine.completed,
   }
 }
@@ -91,6 +106,8 @@ export function hasRemoteChanges(mine: LiveMatchSession, merged: LiveMatchSessio
   return !same(clock(mine), clock(merged)) ||
     !same(lineup(mine), lineup(merged)) ||
     !same(mine.timeCorrections, merged.timeCorrections) ||
+    !same(mine.keepers ?? [], merged.keepers ?? []) ||
+    !same(mine.shootout ?? [], merged.shootout ?? []) ||
     !same(mine.events.map(eventContent), merged.events.map(eventContent))
 }
 

@@ -1,5 +1,5 @@
 import { apiError, type ApiResult, type LiveMatchAudit } from '@/lib/educator-api'
-import { calculateLiveMatchSummary, getLiveElapsedSeconds, type LiveMatchSession } from '@/lib/live-match-shared'
+import { calculateLiveMatchSummary, getLiveElapsedSeconds, getLiveShootoutScore, type LiveMatchSession } from '@/lib/live-match-shared'
 import { buildTournamentLiveContext, listActiveTournamentLiveMatches } from '@/lib/live-match-tournament-context'
 import {
   getFinalizeBlocker,
@@ -181,6 +181,10 @@ async function saveMatch(
     ...withLiveFormat(current, session),
     goalsFor: summary.goalsFor,
     goalsAgainst: summary.goalsAgainst,
+    // Les tirs au but ne comptent qu'après un match nul.
+    ...(completedSession.shootout?.length && summary.goalsFor === summary.goalsAgainst
+      ? { shootout: getLiveShootoutScore(completedSession) }
+      : {}),
     starters: completedSession.starters,
     substitutes: completedSession.substitutes,
     playedPlayers: [...completedSession.starters, ...completedSession.substitutes],

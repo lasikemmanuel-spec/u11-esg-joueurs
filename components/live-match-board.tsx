@@ -156,7 +156,7 @@ export function LiveMatchBoard({
         disabled={saving}
         onClick={() => tap(number)}
         aria-pressed={selected}
-        className={`flex min-h-16 min-w-0 flex-col items-center justify-center rounded-2xl border-[3px] px-1 ${
+        className={`tournament-pop flex min-h-16 min-w-0 flex-col items-center justify-center rounded-2xl border-[3px] px-1 transition active:scale-95 ${
           selected ? 'border-white bg-amber-300 text-amber-950'
             : isKeeper ? 'border-yellow-300 bg-yellow-300 text-yellow-950'
               : 'border-white bg-white text-[#0b1434]'
@@ -205,7 +205,7 @@ export function LiveMatchBoard({
               </button>
             )}
             {last && (
-              <div className="flex items-center gap-2 rounded-xl bg-white py-1 pl-3 pr-1 text-[#0b1434]">
+              <div key={last.id} className="tournament-pop flex items-center gap-2 rounded-xl bg-white py-1 pl-3 pr-1 text-[#0b1434]">
                 <span className="min-w-0 flex-1 text-sm font-bold">{last.label}</span>
                 <button type="button" disabled={saving} onClick={() => void undo()} className="inline-flex min-h-11 items-center gap-1 rounded-lg bg-[#0b1434] px-3 text-sm font-black text-white">
                   <Undo2 aria-hidden="true" className="size-4" />

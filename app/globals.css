@@ -5,6 +5,7 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --font-condensed: 'Avenir Next Condensed', 'Roboto Condensed', 'Arial Narrow', sans-serif-condensed, sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -151,7 +152,31 @@
   margin-bottom: calc(-1 * var(--ios-viewport-gap, 0px));
 }
 
+/* Animations du tournoi et du direct. */
+@keyframes tournament-bar-grow {
+  from { width: 0; }
+}
+
+@keyframes tournament-pop {
+  from { transform: scale(0.75); opacity: 0; }
+}
+
+.tournament-bar {
+  animation: tournament-bar-grow 600ms ease-out;
+  transition: width 400ms ease-out;
+}
+
+.tournament-pop {
+  animation: tournament-pop 220ms ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .tournament-bar,
+  .tournament-pop {
+    animation: none;
+    transition: none;
+  }
+
   .planning-christmas-flake,
   .planning-christmas-santa,
   .challenge-juggling-ball,

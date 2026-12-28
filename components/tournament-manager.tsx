@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronUp, LoaderCircle, Plus, RefreshCw, Trophy } from 'lucide-react'
 import { TournamentCard } from '@/components/tournament-card'
 import { TournamentConvocationDialog } from '@/components/tournament-convocation-dialog'
@@ -18,9 +18,9 @@ import {
   getAttachableCalendarMatches,
   isLineupReady,
   rosterName,
-  shortRosterName,
   sortTournamentsForDisplay,
   teamLabel,
+  todayKey,
   type TournamentItem,
 } from '@/lib/tournament-display'
 import type { TournamentLiveTarget, TournamentMatchProgress } from '@/lib/tournaments-shared'
@@ -65,10 +65,19 @@ export function TournamentManager({
     onCreated: setOpenTournamentId,
   })
 
+  // Le jour d'un tournoi, son écran s'ouvre directement (une seule fois : on peut ensuite le fermer).
+  const autoOpened = useRef(false)
+  useEffect(() => {
+    if (!data || autoOpened.current) return
+    autoOpened.current = true
+    const today = todayKey()
+    const current = data.tournaments.find((tournament) => tournament.startDate <= today && tournament.endDate >= today)
+    if (current) setOpenTournamentId(current.id)
+  }, [data])
+
   const sortedPlayers = useMemo(() => [...players].sort(comparePlayersByName), [players])
   const playerMap = useMemo(() => new Map(players.map((p) => [p.number, p])), [players])
   const playerName = useCallback((number: number) => rosterName(playerMap.get(number), number), [playerMap])
-  const shortPlayerName = useCallback((number: number) => shortRosterName(playerMap.get(number), number), [playerMap])
 
   const removeTournament = (tournament: TournamentItem) => {
     const matchWarning = tournament.matches.length
@@ -186,7 +195,6 @@ export function TournamentManager({
                 attachableMatches={getAttachableCalendarMatches(tournament, data.availableMatches)}
                 selectedCalendarKeys={selectedCalendarKeys[tournament.id] ?? []}
                 playerName={playerName}
-                shortPlayerName={shortPlayerName}
                 onToggle={() => setOpenTournamentId(isOpen ? null : tournament.id)}
                 onEdit={() => form.startEdit(tournament)}
                 onRemove={() => removeTournament(tournament)}
@@ -195,6 +203,7 @@ export function TournamentManager({
                 onEditLineup={(match) => setLineupDialog({ tournament, match })}
                 onEditMatch={(match) => setMatchDialog({ tournament, match })}
                 onOpenLive={(match) => openLive(tournament, match)}
+                onLaunchWithLineup={(match, starters, substitutes) => saveLineupAndLaunch(tournament, match, starters, substitutes)}
                 onRemoveMatch={(match) => removeMatch(tournament, match)}
                 onCalendarSelectionChange={(keys) => setSelectedCalendarKeys((current) => ({ ...current, [tournament.id]: keys }))}
                 onAttachCalendarMatches={() => void tournaments.attachCalendarMatches(

@@ -279,6 +279,8 @@ export function LiveMatchConsole({
                 }}
                 onOpenForgottenSubstitution={() => setForgottenSubstitutionOpen(true)}
                 onFinalize={run(controls.finalize)}
+                timeCorrections={session.timeCorrections ?? {}}
+                onCorrectTime={(number, seconds) => void entry.correctPlayingTime(number, seconds).catch(() => undefined)}
               />
             )}
           </>

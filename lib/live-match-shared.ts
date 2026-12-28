@@ -43,6 +43,8 @@ export type LiveMatchSession = {
   starters: number[]
   substitutes: number[]
   events: LiveMatchEvent[]
+  /** Temps de jeu corrigés à la main avant validation, en secondes, par numéro de joueur. */
+  timeCorrections?: Record<string, number>
   completed: boolean
 }
 
@@ -254,6 +256,18 @@ export function getLivePlayersAtEvent(
   throw new Error('Action introuvable dans le match.')
 }
 
+function remapCorrections(corrections: Record<string, number>, remap: (number: number) => number) {
+  return Object.fromEntries(Object.entries(corrections).map(([number, seconds]) => [remap(Number(number)), seconds]))
+}
+
+/** Force le temps de jeu d'un joueur ; null revient au temps calculé. */
+export function correctLivePlayingTime(session: LiveMatchSession, number: number, seconds: number | null): LiveMatchSession {
+  const corrections = { ...session.timeCorrections }
+  if (seconds === null) delete corrections[number]
+  else corrections[number] = seconds
+  return { ...session, timeCorrections: Object.keys(corrections).length > 0 ? corrections : undefined }
+}
+
 export function swapLiveMatchStarterAndSubstitute(
   session: LiveMatchSession,
   starterNumber: number,
@@ -276,6 +290,7 @@ export function swapLiveMatchStarterAndSubstitute(
     ...session,
     starters: session.starters.map(swap),
     substitutes: session.substitutes.map(swap),
+    ...(session.timeCorrections ? { timeCorrections: remapCorrections(session.timeCorrections, swap) } : {}),
     events: session.events.map((event) => event.kind === 'goal'
       ? {
           ...event,
@@ -315,6 +330,7 @@ export function reassignLiveMatchPlayer(
     ...session,
     starters: [...officialStarters],
     substitutes: [...officialSubstitutes],
+    ...(session.timeCorrections ? { timeCorrections: remapCorrections(session.timeCorrections, remap) } : {}),
     events: session.events.map((event) => event.kind === 'goal'
       ? {
           ...event,
@@ -381,7 +397,8 @@ export function calculateLiveMatchSummary(session: LiveMatchSession, now = Date.
   const format = getLiveMatchFormat(session)
   const currentMinute = getLiveMinute(session, now)
   const elapsedSeconds = getLiveElapsedSeconds(session, now)
-  const isTimed = session.events.some((event) => event.kind === 'substitution' && event.atSecond !== undefined)
+  const corrections = session.timeCorrections ?? {}
+  const isTimed = Object.keys(corrections).length > 0 || session.events.some((event) => event.kind === 'substitution' && event.atSecond !== undefined)
   let goalsFor = 0
   let goalsAgainst = 0
 
@@ -444,13 +461,16 @@ export function calculateLiveMatchSummary(session: LiveMatchSession, now = Date.
     goalsFor,
     goalsAgainst,
     elapsedSeconds,
-    players: allPlayers.map((number) => ({
-      number,
-      minutes: Math.round((secondsPlayed.get(number) ?? 0) / 60),
-      ...(isTimed ? { seconds: secondsPlayed.get(number) ?? 0 } : {}),
-      goals: goals.get(number) ?? 0,
-      assists: assists.get(number) ?? 0,
-    })),
+    players: allPlayers.map((number) => {
+      const seconds = corrections[number] ?? secondsPlayed.get(number) ?? 0
+      return {
+        number,
+        minutes: Math.round(seconds / 60),
+        ...(isTimed ? { seconds } : {}),
+        goals: goals.get(number) ?? 0,
+        assists: assists.get(number) ?? 0,
+      }
+    }),
   }
 }
 
@@ -473,6 +493,7 @@ export function areLiveSessionsEqual(
     getLiveMatchFormat(left).periods !== getLiveMatchFormat(right).periods ||
     getLiveMatchFormat(left).minutesPerPeriod !== getLiveMatchFormat(right).minutesPerPeriod ||
     left.completed !== right.completed ||
+    JSON.stringify(left.timeCorrections ?? {}) !== JSON.stringify(right.timeCorrections ?? {}) ||
     left.runningSince !== right.runningSince ||
     left.elapsedSeconds !== right.elapsedSeconds ||
     JSON.stringify(left.periodEndSeconds ?? []) !== JSON.stringify(right.periodEndSeconds ?? []) ||

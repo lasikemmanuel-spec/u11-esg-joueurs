@@ -5,6 +5,7 @@ import type { useLiveMatchSession } from '@/components/use-live-match-session'
 import { editLiveEvent } from '@/lib/live-match-controls'
 import {
   calculateLiveMatchSummary,
+  correctLivePlayingTime,
   getLiveElapsedSeconds,
   getLiveMinute,
   getLiveMinuteAtSecond,
@@ -43,6 +44,8 @@ export function useLiveMatchEventEntry({
   const [editingEventMinute, setEditingEventMinute] = useState('')
   const [editingEventScorerNumber, setEditingEventScorerNumber] = useState('')
   const [editingEventAssistNumber, setEditingEventAssistNumber] = useState('')
+  /** Changement en cours de correction : heure, sortant, entrant ; et si l'heure a été touchée. */
+  const [editingSubstitution, setEditingSubstitution] = useState<{ atSecond: number; playerOut: number; playerIn: number; changed: boolean } | null>(null)
 
   const eventMinute = session
     ? eventMinuteOverride === null ? currentMatchMinute : Number(eventMinuteOverride)
@@ -170,11 +173,16 @@ export function useLiveMatchEventEntry({
     setEditingEventMinute('')
     setEditingEventScorerNumber('')
     setEditingEventAssistNumber('')
+    setEditingSubstitution(null)
   }
 
   const startEdit = (event: LiveMatchEvent) => {
     const isGoalFor = event.kind === 'goal' && event.side === 'for'
     setEditingEventId(event.id)
+    // Une ancienne saisie à la minute près est proposée à la fin de sa minute, comme elle est comptée.
+    setEditingSubstitution(event.kind === 'substitution'
+      ? { atSecond: event.atSecond ?? Math.min(elapsedSeconds, event.minute * 60), playerOut: event.playerOut, playerIn: event.playerIn, changed: false }
+      : null)
     setEditingEventMinute(String(event.minute))
     setEditingEventScorerNumber(isGoalFor && event.scorerNumber ? String(event.scorerNumber) : '')
     setEditingEventAssistNumber(isGoalFor && event.assistNumber ? String(event.assistNumber) : '')
@@ -183,7 +191,14 @@ export function useLiveMatchEventEntry({
 
   const saveEventEdit = async (eventId: string) => {
     if (!session) return
-    const minute = Number(editingEventMinute)
+    const substitution = editingSubstitution?.changed
+      ? {
+          atSecond: Math.min(getLiveElapsedSeconds(session, now), editingSubstitution.atSecond),
+          playerOut: editingSubstitution.playerOut,
+          playerIn: editingSubstitution.playerIn,
+        }
+      : undefined
+    const minute = substitution ? getLiveMinuteAtSecond(session, substitution.atSecond) : Number(editingEventMinute)
     if (!Number.isSafeInteger(minute) || minute < 1 || minute > getLiveMinute(session, now)) {
       setError(`Saisis une minute entre 1 et ${getLiveMinute(session, now)}.`)
       return
@@ -196,6 +211,7 @@ export function useLiveMatchEventEntry({
       minute,
       scorerNumber: editingEventScorerNumber,
       assistNumber: editingEventAssistNumber,
+      substitution,
     })
     if (await persistIfValid(nextSession, 'Cette modification rend la chronologie du match invalide.')) cancelEdit()
   }
@@ -204,6 +220,12 @@ export function useLiveMatchEventEntry({
     if (!session) return
     const nextSession = { ...session, events: session.events.filter((event) => event.id !== eventId) }
     await persistIfValid(nextSession, 'Cette suppression rend la chronologie du match invalide.')
+  }
+
+  /** Corrige à la main le temps d'un joueur avant validation (null : retour au calcul). */
+  const correctPlayingTime = async (number: number, seconds: number | null) => {
+    if (!session || session.completed) return
+    await persistSession(correctLivePlayingTime(session, number, seconds))
   }
 
   /** Vide les saisies en cours, par exemple après une réinitialisation du match. */
@@ -251,6 +273,10 @@ export function useLiveMatchEventEntry({
       editingEventMinute,
       editingEventScorerNumber,
       editingEventAssistNumber,
+      editingSubstitution,
+      onEditingSubstitutionChange: (change: Partial<{ atSecond: number; playerOut: number; playerIn: number }>) => {
+        setEditingSubstitution((current) => current ? { ...current, ...change, changed: true } : current)
+      },
       onEditingMinuteChange: setEditingEventMinute,
       onEditingScorerChange: (number: string) => {
         setEditingEventScorerNumber(number)
@@ -264,6 +290,7 @@ export function useLiveMatchEventEntry({
     },
     addGoal,
     addSubstitution,
+    correctPlayingTime,
     resetEntry,
   }
 }

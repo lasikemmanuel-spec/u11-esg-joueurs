@@ -3,6 +3,7 @@ import {
   areLiveSessionsEqual,
   canRefreshLiveMatchLineup,
   calculateLiveMatchSummary,
+  correctLivePlayingTime,
   createLiveMatchSession,
   getLiveElapsedSeconds,
   getLivePlayersAtEvent,
@@ -74,6 +75,16 @@ describe('live match calculations', () => {
       expect.objectContaining({ number: 1, seconds: 210 }),
       expect.objectContaining({ number: 9, seconds: 270 }),
     ]))
+  })
+
+  it('keeps a playing time corrected by hand until it is removed', () => {
+    const match = session()
+    match.phase = 'finished'
+    match.elapsedSeconds = 8 * 60
+    const timeOf = (current: typeof match) => calculateLiveMatchSummary(current).players.find((player) => player.number === 9)?.seconds
+
+    expect(timeOf(correctLivePlayingTime(match, 9, 200))).toBe(200)
+    expect(timeOf(correctLivePlayingTime(correctLivePlayingTime(match, 9, 200), 9, null))).toBeUndefined()
   })
 
   it('only offers players who were on the pitch when editing a goal', () => {

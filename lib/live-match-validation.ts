@@ -24,6 +24,11 @@ function isOptionalDate(value: unknown) {
   return value === undefined || (typeof value === 'string' && Number.isFinite(Date.parse(value)))
 }
 
+function isTimeCorrections(value: unknown) {
+  return value === undefined || (isRecord(value) &&
+    Object.values(value).every((seconds) => Number.isSafeInteger(seconds) && (seconds as number) >= 0 && (seconds as number) <= 3 * 60 * 60))
+}
+
 /** But (de l'ESG avec buteur et passeur facultatifs, ou de l'adversaire) ou remplacement. */
 export function isLiveEvent(value: unknown): value is LiveMatchEvent {
   if (!isRecord(value) || typeof value.id !== 'string' || value.id.length > 80) return false
@@ -88,6 +93,7 @@ function isLiveSessionData(
     Array.isArray(value.events) &&
     value.events.length <= 200 &&
     value.events.every(isLiveEvent) &&
+    isTimeCorrections(value.timeCorrections) &&
     new Set(value.events.map((event) => (event as LiveMatchEvent).id)).size === value.events.length &&
     typeof value.completed === 'boolean' &&
     (!value.completed || value.phase === 'finished')

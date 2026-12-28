@@ -80,6 +80,7 @@ export function mergeLiveSessions(
     ...(takeMyClock ? { ...clock(mine), clockChangedAt: mine.clockChangedAt } : {}),
     ...(same(lineup(mine), lineup(base)) ? {} : lineup(mine)),
     ...(same(mine.format, base.format) ? {} : { format: mine.format }),
+    ...(same(mine.timeCorrections, base.timeCorrections) ? {} : { timeCorrections: mine.timeCorrections }),
     events: mergeEvents(base.events, mine.events, theirs.events),
     completed: mine.completed,
   }
@@ -89,6 +90,7 @@ export function mergeLiveSessions(
 export function hasRemoteChanges(mine: LiveMatchSession, merged: LiveMatchSession) {
   return !same(clock(mine), clock(merged)) ||
     !same(lineup(mine), lineup(merged)) ||
+    !same(mine.timeCorrections, merged.timeCorrections) ||
     !same(mine.events.map(eventContent), merged.events.map(eventContent))
 }
 

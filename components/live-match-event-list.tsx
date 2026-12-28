@@ -1,6 +1,7 @@
 'use client'
 
 import { Check, CircleHelp, Pencil, Trash2, X } from 'lucide-react'
+import { LiveMatchTimeField } from '@/components/live-match-time-field'
 import { LivePlayerPickerField } from '@/components/live-player-picker'
 import type { PublicPlayer } from '@/lib/players'
 import {
@@ -26,6 +27,8 @@ export function LiveMatchEventList({
   editingEventMinute,
   editingEventScorerNumber,
   editingEventAssistNumber,
+  editingSubstitution,
+  onEditingSubstitutionChange,
   onEditingMinuteChange,
   onEditingScorerChange,
   onEditingAssistChange,
@@ -43,6 +46,8 @@ export function LiveMatchEventList({
   editingEventMinute: string
   editingEventScorerNumber: string
   editingEventAssistNumber: string
+  editingSubstitution: { atSecond: number; playerOut: number; playerIn: number } | null
+  onEditingSubstitutionChange: (change: Partial<{ atSecond: number; playerOut: number; playerIn: number }>) => void
   onEditingMinuteChange: (minute: string) => void
   onEditingScorerChange: (number: string) => void
   onEditingAssistChange: (number: string) => void
@@ -85,7 +90,7 @@ export function LiveMatchEventList({
             return (
             <li key={event.id} className="rounded-xl bg-white/[0.06] px-3 py-2">
               <div className="flex items-center gap-3">
-                {editingEventId === event.id ? (
+                {editingEventId === event.id && event.kind === 'goal' ? (
                   <label className="flex shrink-0 items-center gap-1 text-xs font-bold text-white/70">
                     Min
                     <input
@@ -126,6 +131,40 @@ export function LiveMatchEventList({
                   <Trash2 aria-hidden="true" className="size-4" />
                 </button>
               </div>
+              {editingEventId === event.id && event.kind === 'substitution' && editingSubstitution && (() => {
+                const before = getLivePlayersAtEvent(session, event.id)
+                const squad = [...session.starters, ...session.substitutes]
+                const fields = [
+                  { key: 'playerOut' as const, label: 'Sortant', numbers: squad.filter((number) => before.has(number)) },
+                  { key: 'playerIn' as const, label: 'Entrant', numbers: squad.filter((number) => !before.has(number)) },
+                ]
+                return (
+                  <div className="mt-3 grid gap-2">
+                    <div className="flex items-center justify-between gap-2 text-xs font-bold text-white/70">
+                      Chrono du changement
+                      <LiveMatchTimeField
+                        label="Chrono du changement"
+                        value={editingSubstitution.atSecond}
+                        disabled={saving}
+                        onChange={(atSecond) => onEditingSubstitutionChange({ atSecond })}
+                      />
+                    </div>
+                    {fields.map((field) => (
+                      <label key={field.key} className="flex items-center justify-between gap-2 text-xs font-bold text-white/70">
+                        {field.label}
+                        <select
+                          value={editingSubstitution[field.key]}
+                          disabled={saving}
+                          onChange={(change) => onEditingSubstitutionChange({ [field.key]: Number(change.target.value) })}
+                          className="h-11 min-w-40 rounded-lg border border-white/15 bg-[#09142f] px-2 text-base text-white"
+                        >
+                          {field.numbers.map((number) => <option key={number} value={number}>{playerName(players, number)}</option>)}
+                        </select>
+                      </label>
+                    ))}
+                  </div>
+                )
+              })()}
               {editingEventId === event.id && event.kind === 'goal' && event.side === 'for' && (
                 <div className="mt-3 grid gap-2 sm:grid-cols-2">
                   <LivePlayerPickerField

@@ -4,6 +4,7 @@ import {
   getLiveElapsedSeconds,
   getLiveMatchFormat,
   getLiveMinute,
+  getLiveMinuteAtSecond,
   getLivePeriodTargetSeconds,
   type LiveMatchFormat,
   type LiveMatchSession,
@@ -122,12 +123,21 @@ export function finishLiveSession(session: LiveMatchSession, now: number): LiveM
 export function editLiveEvent(
   session: LiveMatchSession,
   eventId: string,
-  edit: { minute: number; scorerNumber: string; assistNumber: string },
+  edit: {
+    minute: number
+    scorerNumber: string
+    assistNumber: string
+    /** Pour un changement : heure exacte et joueurs ; la minute en découle. */
+    substitution?: { atSecond: number; playerOut: number; playerIn: number }
+  },
 ): LiveMatchSession {
   const events = session.events
     .map((event) => {
       if (event.id !== eventId) return event
       if (event.kind === 'substitution') {
+        if (edit.substitution) {
+          return { ...event, ...edit.substitution, minute: getLiveMinuteAtSecond(session, edit.substitution.atSecond) }
+        }
         // Une minute corrigée à la main remplace l'horodatage exact.
         return edit.minute === event.minute ? event : { ...event, minute: edit.minute, atSecond: undefined }
       }

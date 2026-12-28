@@ -25,6 +25,12 @@ export type LiveMatchEvent =
       playerIn: number
     }
 
+/** Prise de gants, à la seconde du chronomètre. */
+export type LiveKeeperChange = { id: string; atSecond: number; number: number }
+
+/** Un tir au but ; le tireur n'est noté que pour l'ESG. */
+export type LiveShot = { id: string; side: 'for' | 'against'; scored: boolean; playerNumber?: number }
+
 export type LiveMatchSession = {
   date: string
   team: LiveMatchTeam
@@ -45,6 +51,8 @@ export type LiveMatchSession = {
   events: LiveMatchEvent[]
   /** Temps de jeu corrigés à la main avant validation, en secondes, par numéro de joueur. */
   timeCorrections?: Record<string, number>
+  keepers?: LiveKeeperChange[]
+  shootout?: LiveShot[]
   completed: boolean
 }
 
@@ -260,6 +268,48 @@ function remapCorrections(corrections: Record<string, number>, remap: (number: n
   return Object.fromEntries(Object.entries(corrections).map(([number, seconds]) => [remap(Number(number)), seconds]))
 }
 
+/** Reporte un changement de numéro sur les temps corrigés, les gardiens et les tireurs. */
+function remapExtras(session: LiveMatchSession, remap: (number: number) => number) {
+  return {
+    ...(session.timeCorrections ? { timeCorrections: remapCorrections(session.timeCorrections, remap) } : {}),
+    ...(session.keepers ? { keepers: session.keepers.map((keeper) => ({ ...keeper, number: remap(keeper.number) })) } : {}),
+    ...(session.shootout ? {
+      shootout: session.shootout.map((shot) => shot.playerNumber === undefined ? shot : { ...shot, playerNumber: remap(shot.playerNumber) }),
+    } : {}),
+  }
+}
+
+/**
+ * Gardien actuel et temps passé dans les buts. Si le gardien sort, son remplaçant prend les gants.
+ */
+export function getLiveKeeping(session: LiveMatchSession, now = Date.now()) {
+  const elapsed = getLiveElapsedSeconds(session, now)
+  const seconds = new Map<number, number>()
+  let keeper: number | null = null
+  let since = 0
+  const hand = (next: number, at: number) => {
+    if (keeper !== null) seconds.set(keeper, (seconds.get(keeper) ?? 0) + Math.max(0, at - since))
+    keeper = next
+    since = at
+  }
+  const changes = [
+    ...session.events.flatMap((event) => event.kind === 'substitution'
+      ? [{ at: event.atSecond ?? event.minute * 60, order: 0, out: event.playerOut as number | null, number: event.playerIn }]
+      : []),
+    ...(session.keepers ?? []).map((item) => ({ at: item.atSecond, order: 1, out: null, number: item.number })),
+  ].sort((left, right) => left.at - right.at || left.order - right.order)
+  for (const change of changes) {
+    if (change.out === null || change.out === keeper) hand(change.number, Math.min(change.at, elapsed))
+  }
+  if (keeper !== null) seconds.set(keeper, (seconds.get(keeper) ?? 0) + Math.max(0, elapsed - since))
+  return { keeper: keeper as number | null, seconds }
+}
+
+export function getLiveShootoutScore(session: Pick<LiveMatchSession, 'shootout'>) {
+  const count = (side: LiveShot['side']) => (session.shootout ?? []).filter((shot) => shot.side === side && shot.scored).length
+  return { goalsFor: count('for'), goalsAgainst: count('against') }
+}
+
 /** Force le temps de jeu d'un joueur ; null revient au temps calculé. */
 export function correctLivePlayingTime(session: LiveMatchSession, number: number, seconds: number | null): LiveMatchSession {
   const corrections = { ...session.timeCorrections }
@@ -290,7 +340,7 @@ export function swapLiveMatchStarterAndSubstitute(
     ...session,
     starters: session.starters.map(swap),
     substitutes: session.substitutes.map(swap),
-    ...(session.timeCorrections ? { timeCorrections: remapCorrections(session.timeCorrections, swap) } : {}),
+    ...remapExtras(session, swap),
     events: session.events.map((event) => event.kind === 'goal'
       ? {
           ...event,
@@ -330,7 +380,7 @@ export function reassignLiveMatchPlayer(
     ...session,
     starters: [...officialStarters],
     substitutes: [...officialSubstitutes],
-    ...(session.timeCorrections ? { timeCorrections: remapCorrections(session.timeCorrections, remap) } : {}),
+    ...remapExtras(session, remap),
     events: session.events.map((event) => event.kind === 'goal'
       ? {
           ...event,
@@ -493,6 +543,8 @@ export function areLiveSessionsEqual(
     getLiveMatchFormat(left).periods !== getLiveMatchFormat(right).periods ||
     getLiveMatchFormat(left).minutesPerPeriod !== getLiveMatchFormat(right).minutesPerPeriod ||
     left.completed !== right.completed ||
+    JSON.stringify(left.keepers ?? []) !== JSON.stringify(right.keepers ?? []) ||
+    JSON.stringify(left.shootout ?? []) !== JSON.stringify(right.shootout ?? []) ||
     JSON.stringify(left.timeCorrections ?? {}) !== JSON.stringify(right.timeCorrections ?? {}) ||
     left.runningSince !== right.runningSince ||
     left.elapsedSeconds !== right.elapsedSeconds ||

@@ -20,7 +20,6 @@ export function SubstitutionEntryForm({
   onPlayerOutChange,
   onPlayerInChange,
   onSave,
-  openRequest,
   onOpen,
   onClose,
 }: {
@@ -39,7 +38,6 @@ export function SubstitutionEntryForm({
   onPlayerOutChange: (number: string) => void
   onPlayerInChange: (number: string) => void
   onSave: () => void | Promise<void>
-  openRequest?: number
   /** Fige le chronomètre au moment où l'éducateur ouvre la saisie. */
   onOpen: () => void
   /** Rend l'heure au chronomètre à la fermeture. */
@@ -74,10 +72,6 @@ export function SubstitutionEntryForm({
       document.body.style.overflow = previousOverflow
     }
   }, [open])
-
-  useEffect(() => {
-    if (openRequest) openForm()
-  }, [openRequest])
 
   return (
     <>

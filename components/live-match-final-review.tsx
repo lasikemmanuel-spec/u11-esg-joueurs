@@ -20,6 +20,7 @@ export function LiveMatchFinalReview({
   onOpenForgottenSubstitution,
   onFinalize,
   timeCorrections,
+  keeperSeconds,
   onCorrectTime,
 }: {
   summary: LiveMatchSummary
@@ -33,6 +34,7 @@ export function LiveMatchFinalReview({
   onOpenForgottenSubstitution: () => void
   onFinalize: () => void
   timeCorrections: Record<string, number>
+  keeperSeconds: Map<number, number>
   /** Temps forcé à la main ; null revient au temps calculé. */
   onCorrectTime: (number: number, seconds: number | null) => void
 }) {
@@ -56,6 +58,7 @@ export function LiveMatchFinalReview({
                   <span className="min-w-0 truncate">
                     {playerName(players, player.number)}
                     {corrected && <small className="ml-1.5 text-amber-300">corrigé</small>}
+                    {keeperSeconds.has(player.number) && <small className="ml-1.5 text-yellow-200">GB {formatPlayingTime(keeperSeconds.get(player.number) ?? 0)}</small>}
                   </span>
                   {completed ? (
                     <span className="w-14 text-right font-bold tabular-nums">{time}</span>

@@ -77,7 +77,7 @@ export function PlanningEventCard({
   const weatherDetails = getWeatherDetails(event, today)
   const attendance = getEventAttendance(event, trainingAttendance, players)
   const showTrainingAction = canManage && canRecordTrainingAttendance(event)
-  const canEditEvent = canManage && event.source !== 'match-sheet'
+  const canEditEvent = canManage && !event.source
   const viewAttendance = (canEdit: boolean) => {
     if (attendance) onViewAttendance({ date: event.date, title: event.title, canEdit, details: attendance })
   }

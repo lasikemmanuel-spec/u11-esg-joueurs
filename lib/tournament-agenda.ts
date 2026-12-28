@@ -1,3 +1,4 @@
+import type { PlanningCardEvent } from '@/lib/team-planning-match-events'
 import type { PlanningEvent } from '@/lib/team-planning-shared'
 import {
   getTournamentPlayersOnPitch,
@@ -19,7 +20,10 @@ export function normalizedTournamentName(value: string) {
 }
 
 /** Événement de l'Agenda correspondant au tournoi : même nom de préférence, sinon le seul candidat aux mêmes dates. */
-export function findTournamentPlanningEvent(events: PlanningEvent[], tournament: Tournament) {
+export function findTournamentPlanningEvent(
+  events: PlanningEvent[],
+  tournament: Pick<Tournament, 'name' | 'team' | 'startDate' | 'endDate'>,
+) {
   const candidates = events.filter((event) =>
     event.type === 'tournament' &&
     event.date === tournament.startDate &&
@@ -104,11 +108,12 @@ export function getAgendaEventTimes(event: Pick<PlanningEvent, 'date' | 'endDate
 }
 
 /** Tournois créés dans l'onglet Tournois sans événement dans l'Agenda, présentés comme des événements. */
-export function getTournamentsMissingFromAgenda(tournaments: Tournament[], events: PlanningEvent[]): PlanningEvent[] {
+export function getTournamentsMissingFromAgenda(tournaments: Tournament[], events: PlanningEvent[]): PlanningCardEvent[] {
   return tournaments
     .filter((tournament) => !findTournamentPlanningEvent(events, tournament))
     .map((tournament) => ({
       id: tournament.id,
+      source: 'tournament',
       type: 'tournament',
       tournamentFormat: tournament.surface === 'indoor' ? 'futsal' : 'football8',
       team: tournament.team,

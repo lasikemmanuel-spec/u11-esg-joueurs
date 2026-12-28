@@ -1,6 +1,6 @@
 'use client'
 
-import { squadForTeam } from '@/lib/tournaments-shared'
+import { requiredSquad } from '@/lib/tournaments-shared'
 import { useMemo, useState, type FormEvent } from 'react'
 import type { PublicPlayer } from '@/lib/players'
 import {
@@ -47,7 +47,7 @@ export function useTournamentMatchForm({
   const playerMap = useMemo(() => new Map(players.map((p) => [p.number, p])), [players])
 
   const [stage, setStage] = useState(match?.stage || 'Poule')
-  const [team, setTeamValue] = useState<'E1' | 'E2'>(defaultMatchTeam(tournament, match))
+  const [team, setTeam] = useState<'E1' | 'E2'>(defaultMatchTeam(tournament, match))
   const [date, setDate] = useState(match?.date || defaultDate || tournament.startDate)
   const [kickoffTime, setKickoffTime] = useState(match?.kickoffTime || '')
   const [opponent, setOpponent] = useState(match?.opponent || '')
@@ -62,21 +62,15 @@ export function useTournamentMatchForm({
   const [editLiveStats, setEditLiveStats] = useState(false)
   const [showAllRoster, setShowAllRoster] = useState(false)
   const [formError, setFormError] = useState('')
-  const [playerStats, setPlayerStats] = useState(() => buildInitialPlayerEntries(squadForTeam(tournament, team), match))
-
-  /** Pour un nouveau match, changer d'équipe repart des convoqués de cette équipe. */
-  const setTeam = (next: 'E1' | 'E2') => {
-    setTeamValue(next)
-    if (!match) setPlayerStats(buildInitialPlayerEntries(squadForTeam(tournament, next), null))
-  }
+  const [playerStats, setPlayerStats] = useState(() => buildInitialPlayerEntries(requiredSquad(tournament), match))
 
   const visiblePlayerNumbers = useMemo(() => {
-    const base = new Set<number>([...squadForTeam(tournament, team), ...playerStats.keys()])
+    const base = new Set<number>([...tournament.convokedPlayers, ...playerStats.keys()])
     if (showAllRoster || base.size === 0) {
       for (const p of players) base.add(p.number)
     }
     return sortNumbersByFirstName(base, playerMap)
-  }, [playerMap, playerStats, players, showAllRoster, team, tournament])
+  }, [playerMap, playerStats, players, showAllRoster, tournament.convokedPlayers])
 
   const totalAttributedGoals = useMemo(() => countAttributedGoals(playerStats), [playerStats])
   const starterCount = useMemo(() => countStarters(playerStats), [playerStats])

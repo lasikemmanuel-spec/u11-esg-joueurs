@@ -10,6 +10,7 @@ import {
   formatMatchDuration,
   formatMinutes,
   getMatchState,
+  hasPlayingTime,
   proposeLineup,
   sortByPlayingTime,
   type TournamentMatchState,
@@ -22,7 +23,7 @@ import {
   todayKey,
   type TournamentItem,
 } from '@/lib/tournament-display'
-import { squadForTeam, type TournamentMatchProgress } from '@/lib/tournaments-shared'
+import { requiredSquad, type TournamentMatchProgress } from '@/lib/tournaments-shared'
 
 const STATES: Record<TournamentMatchState, { label: string; text: string; border: string }> = {
   live: { label: 'En direct', text: 'text-emerald-300', border: 'border-emerald-400' },
@@ -57,11 +58,10 @@ function NextMatch({
 }: TournamentDayBoardProps & { match: TournamentMatchProgress }) {
   const [error, setError] = useState('')
   const started = match.isLiveInProgress || match.isLiveAwaitingValidation
-  const squad = squadForTeam(tournament, match.team)
-  const ready = isLineupReady(match, squad)
-  const proposal = started || ready ? null : proposeLineup(tournament, match.team)
+  const ready = isLineupReady(match, requiredSquad(tournament))
+  const proposal = started || ready ? null : proposeLineup(tournament)
   const starters = proposal?.starters ?? match.starters
-  const needsConvocations = !started && !ready && squad.length === 0
+  const needsConvocations = !started && !ready && tournament.convokedPlayers.length === 0
 
   const launch = async () => {
     setError('')
@@ -89,7 +89,7 @@ function NextMatch({
         </span>
         <span>{formatMatchDuration(match)}</span>
       </div>
-      <p className="font-condensed text-3xl font-extrabold uppercase leading-none">ESG – {match.opponent || 'Adversaire'}</p>
+      <p className="font-condensed text-3xl font-extrabold uppercase leading-none">ESG{tournament.team === 'both' ? ` ${match.team === 'E1' ? '1' : '2'}` : ''} – {match.opponent || 'Adversaire'}</p>
       {!started && starters.length > 0 && (
         <p className="text-sm font-semibold text-indigo-200">
           {proposal ? 'Composition proposée, les moins utilisés commencent : ' : 'Titulaires : '}
@@ -128,7 +128,7 @@ function MatchRow({ match, index, ...props }: TournamentDayBoardProps & { match:
       <div className={`flex items-center gap-2 rounded-2xl border bg-[#121d45] py-1 pl-3 pr-2 ${style.border}`}>
         <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-12 min-w-0 flex-1 items-center gap-2 text-left">
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[15px] font-bold">{match.matchNumber} · {match.opponent || 'Adversaire'}</span>
+            <span className="block truncate text-[15px] font-bold">{match.matchNumber} · {props.tournament.team === 'both' ? `${match.team} · ` : ''}{match.opponent || 'Adversaire'}</span>
             <span className={`block text-[13px] font-bold ${style.text}`}>
               {state === 'live' && <span aria-hidden="true" className="mr-1.5 inline-block size-2 animate-pulse rounded-full bg-emerald-400 motion-reduce:animate-none" />}
               {style.label}
@@ -173,7 +173,7 @@ function MatchRow({ match, index, ...props }: TournamentDayBoardProps & { match:
 
 function PlayingTime({ tournament, playerName }: Pick<TournamentDayBoardProps, 'tournament' | 'playerName'>) {
   const totals = sortByPlayingTime(tournament)
-  if (totals.length === 0) return null
+  if (!hasPlayingTime(tournament)) return null
   const max = Math.max(...totals.map((total) => total.minutes))
 
   return (

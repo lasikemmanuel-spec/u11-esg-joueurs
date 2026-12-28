@@ -5,7 +5,7 @@ import { Check, LoaderCircle, Radio, Users, X } from 'lucide-react'
 import { TournamentDialogOverlay, useCloseOnEscape } from '@/components/tournament-dialog-parts'
 import type { PublicPlayer } from '@/lib/players'
 import { playerFullName, sortNumbersByFirstName, type TournamentItem } from '@/lib/tournament-display'
-import { squadForTeam, type TournamentMatchProgress } from '@/lib/tournaments-shared'
+import { requiredSquad, type TournamentMatchProgress } from '@/lib/tournaments-shared'
 
 /** Joueurs qui ne sont pas convoqués au tournoi mais qu'on a ajoutés à ce match. */
 function extraPlayers(numbers: number[], convokedPlayers: number[]) {
@@ -34,10 +34,11 @@ export function TournamentLineupDialog({
   onLaunch: (starters: number[], substitutes: number[]) => Promise<void>
 }) {
   const { playersOnPitch } = tournament
-  // Joueurs de l'équipe du match (tout le groupe tant qu'il n'est pas réparti).
-  const convokedPlayers = useMemo(() => squadForTeam(tournament, match.team), [tournament, match.team])
+  // Avec deux équipes, personne n'est placé d'office : on choisit les titulaires et le banc de ce match.
+  const shared = tournament.team === 'both'
+  const convokedPlayers = useMemo(() => requiredSquad(tournament), [tournament])
   const playerMap = useMemo(() => new Map(players.map((p) => [p.number, p])), [players])
-  const [showAllRoster, setShowAllRoster] = useState(convokedPlayers.length === 0)
+  const [showAllRoster, setShowAllRoster] = useState(tournament.convokedPlayers.length === 0)
   const [selectedStarters, setSelectedStarters] = useState<number[]>(() =>
     match.starters.length > 0 ? match.starters : convokedPlayers.slice(0, playersOnPitch))
   const [selectedExtras, setSelectedExtras] = useState<number[]>(() =>
@@ -46,12 +47,12 @@ export function TournamentLineupDialog({
   useCloseOnEscape(onClose, saving)
 
   const squadNumbers = useMemo(() => {
-    const base = new Set<number>([...convokedPlayers, ...selectedStarters, ...selectedExtras])
+    const base = new Set<number>([...tournament.convokedPlayers, ...selectedStarters, ...selectedExtras])
     if (showAllRoster) {
       for (const p of players) base.add(p.number)
     }
     return sortNumbersByFirstName(base, playerMap)
-  }, [convokedPlayers, playerMap, players, selectedExtras, selectedStarters, showAllRoster])
+  }, [playerMap, players, selectedExtras, selectedStarters, showAllRoster, tournament.convokedPlayers])
 
   const substitutes = useMemo(() => {
     const pool = convokedPlayers.length === 0
@@ -148,7 +149,7 @@ export function TournamentLineupDialog({
               <p className="text-xs font-black">
                 Clique pour choisir les titulaires ({playersOnPitch} max)
               </p>
-              {convokedPlayers.length > 0 && (
+              {tournament.convokedPlayers.length > 0 && (
                 <button
                   type="button"
                   onClick={() => setShowAllRoster((v) => !v)}
@@ -159,7 +160,9 @@ export function TournamentLineupDialog({
               )}
             </div>
             <p className="mb-2 text-[11px] text-muted-foreground">
-              Les autres joueurs convoqués passent automatiquement sur le banc (remplaçants).
+              {shared
+                ? `Équipe ${match.team === 'E1' ? '1' : '2'} : choisis les titulaires, puis le banc pour ce match.`
+                : 'Les autres joueurs convoqués passent automatiquement sur le banc (remplaçants).'}
             </p>
 
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -186,7 +189,7 @@ export function TournamentLineupDialog({
                         {isStarter ? <Check aria-hidden="true" className="size-4 text-emerald-600 dark:text-emerald-300" /> : isSub ? 'Banc' : ''}
                       </span>
                     </button>
-                    {!isConvoked && showAllRoster && !isStarter && (
+                    {!isConvoked && (shared || showAllRoster) && !isStarter && (
                       <button
                         type="button"
                         onClick={() => toggleExtraSub(number)}

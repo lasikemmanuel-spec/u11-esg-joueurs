@@ -63,7 +63,8 @@ class PlayerTotals {
 
 /** Match saisi directement dans le tournoi, éventuellement suivi en direct. */
 function tournamentOwnMatchProgress(match: TournamentMatch, tournament: TournamentWithMatches, totals: PlayerTotals): TournamentMatchProgress {
-  const live = match.liveSession
+  // Un direct préparé mais jamais lancé ne doit pas masquer la saisie manuelle.
+  const live = match.liveSession?.phase === 'ready' ? null : match.liveSession
   const liveSummary = live ? calculateLiveMatchSummary(live) : null
   const isLiveInProgress = Boolean(live && !live.completed && live.phase !== 'ready')
   const isLiveAwaitingValidation = Boolean(live && !live.completed && live.phase === 'finished')

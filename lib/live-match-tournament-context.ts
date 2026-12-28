@@ -53,9 +53,11 @@ export function buildTournamentLiveContext(tournament: TournamentWithMatches, ma
   const totals = new PreviousPlayerTotals(tournament.convokedPlayers)
   for (const other of tournament.matches) {
     if (other.id === match.id || other.matchNumber >= match.matchNumber) continue
-    const summary = other.liveSession ? calculateLiveMatchSummary(other.liveSession) : null
-    const eligible = other.liveSession
-      ? [...other.liveSession.starters, ...other.liveSession.substitutes]
+    // Un direct préparé mais jamais lancé ne doit pas masquer la saisie manuelle.
+    const live = other.liveSession?.phase === 'ready' ? null : other.liveSession
+    const summary = live ? calculateLiveMatchSummary(live) : null
+    const eligible = live
+      ? [...live.starters, ...live.substitutes]
       : [...other.starters, ...other.substitutes]
     totals.addMatch(eligible, summary?.players ?? other.players, summary?.elapsedSeconds ?? other.elapsedSeconds, tournament.playersOnPitch)
   }

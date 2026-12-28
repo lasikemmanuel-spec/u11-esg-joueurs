@@ -132,6 +132,7 @@ function MatchRow({ match, index, ...props }: TournamentDayBoardProps & { match:
             <span className={`block text-[13px] font-bold ${style.text}`}>
               {state === 'live' && <span aria-hidden="true" className="mr-1.5 inline-block size-2 animate-pulse rounded-full bg-emerald-400 motion-reduce:animate-none" />}
               {style.label}
+              {state === 'upcoming' && match.kickoffTime ? <span className="text-white"> · {match.kickoffTime}</span> : null}
               {match.stage ? <span className="font-semibold text-indigo-300"> · {match.stage}</span> : null}
             </span>
           </span>

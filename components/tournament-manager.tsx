@@ -27,6 +27,9 @@ import {
 import type { TournamentLiveTarget, TournamentMatchProgress } from '@/lib/tournaments-shared'
 
 type Props = {
+  /** Tournoi (ou événement du planning) à afficher seul. */
+  focusedTournamentId?: string | null
+  onShowAll?: () => void
   players: PublicPlayer[]
   convocations?: Convocation[]
   liveRefreshToken?: number
@@ -38,6 +41,8 @@ type MatchDialogState = { tournament: TournamentItem; match: TournamentMatchProg
 type LineupDialogState = { tournament: TournamentItem; match: TournamentMatchProgress }
 
 export function TournamentManager({
+  focusedTournamentId = null,
+  onShowAll,
   players,
   convocations = [],
   liveRefreshToken = 0,
@@ -63,7 +68,10 @@ export function TournamentManager({
     setError: tournaments.setError,
     reload: tournaments.load,
     // Le tournoi créé s'ouvre directement sur sa première étape : les convocations.
-    onCreated: setOpenTournamentId,
+    onCreated: (tournamentId) => {
+      onShowAll?.()
+      setOpenTournamentId(tournamentId)
+    },
   })
 
   // Le jour d'un tournoi, son écran s'ouvre directement (une seule fois : on peut ensuite le fermer).
@@ -71,10 +79,21 @@ export function TournamentManager({
   useEffect(() => {
     if (!data || autoOpened.current) return
     autoOpened.current = true
+    const focused = data.tournaments.find((tournament) =>
+      tournament.id === focusedTournamentId || tournament.agendaEventId === focusedTournamentId)
+    if (focused) {
+      setOpenTournamentId(focused.id)
+      return
+    }
     const today = todayKey()
     const current = data.tournaments.find((tournament) => tournament.startDate <= today && tournament.endDate >= today)
     if (current) setOpenTournamentId(current.id)
-  }, [data])
+  }, [data, focusedTournamentId])
+
+  // Sans correspondance (tournoi pas encore créé depuis le planning), toute la liste reste affichée.
+  const focusedTournaments = data?.tournaments.filter((tournament) =>
+    tournament.id === focusedTournamentId || tournament.agendaEventId === focusedTournamentId) ?? []
+  const shownTournaments = focusedTournaments.length ? focusedTournaments : data?.tournaments ?? []
 
   const sortedPlayers = useMemo(() => [...players].sort(comparePlayersByName), [players])
   const playerMap = useMemo(
@@ -187,7 +206,12 @@ export function TournamentManager({
         </p>
       ) : data?.tournaments.length ? (
         <div className="space-y-4">
-          {sortTournamentsForDisplay(data.tournaments).map((tournament, index) => {
+          {focusedTournaments.length > 0 && (
+            <button type="button" onClick={onShowAll} className="text-sm font-bold text-primary underline underline-offset-4">
+              Voir tous les tournois
+            </button>
+          )}
+          {sortTournamentsForDisplay(shownTournaments).map((tournament, index) => {
             const isOpen = openTournamentId === tournament.id
             return (
               <TournamentCard

@@ -81,6 +81,9 @@ export function DashboardTabs({
 }) {
   const router = useRouter()
   const [activeTab, setActiveTab] = useState<TabKey>('matches')
+  /** Tournoi choisi dans les rendez-vous : l'onglet Tournois n'affiche alors que lui. */
+  const [focusedTournamentId, setFocusedTournamentId] = useState<string | null>(null)
+  if (focusedTournamentId && activeTab !== 'tournaments') setFocusedTournamentId(null)
   const [statsSection, setStatsSection] = useState<StatsSection>('team')
   const [whatsAppPrefill, setWhatsAppPrefill] = useState<WhatsAppPrefill | null>(null)
   const [statsPlayerNumber, setStatsPlayerNumber] = useState<number | null>(null)
@@ -182,7 +185,10 @@ export function DashboardTabs({
                 trainingAttendance={trainingAttendance}
                 trainingAttendanceError={trainingAttendanceError}
                 canManageMatches={educatorAccess === 'authenticated'}
-                onOpenTournaments={() => setActiveTab('tournaments')}
+                onOpenTournaments={(tournamentId) => {
+                  setFocusedTournamentId(tournamentId)
+                  setActiveTab('tournaments')
+                }}
                 onConnect={() => {
                   setReturnToMatchesAfterLogin(true)
                   setActiveTab('educator')
@@ -206,6 +212,8 @@ export function DashboardTabs({
             )}
             {activeTab === 'tournaments' && isManager && (
               <TournamentManager
+                focusedTournamentId={focusedTournamentId}
+                onShowAll={() => setFocusedTournamentId(null)}
                 players={rosterPlayers}
                 convocations={convocations}
                 liveRefreshToken={live.tournamentRefreshToken}

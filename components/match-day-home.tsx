@@ -199,7 +199,7 @@ export function MatchDayHome({
   convocationDates: string[]
   canManageMatches: boolean
   onSelectMatch: (entry: MatchSheetEntry) => void
-  onOpenTournaments: () => void
+  onOpenTournaments: (tournamentId: string) => void
 }) {
   const router = useRouter()
   const [licenseNumbers, setLicenseNumbers] = useState<Record<number, string>>({})
@@ -534,7 +534,7 @@ export function MatchDayHome({
                         </div>
                       )}
                       {canManageMatches && (
-                        <button type="button" onClick={onOpenTournaments} className="mt-auto inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border border-violet-100/30 bg-white/10 px-3 text-[11px] font-black hover:bg-white/15">
+                        <button type="button" onClick={() => onOpenTournaments(event.id)} className="mt-auto inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border border-violet-100/30 bg-white/10 px-3 text-[11px] font-black hover:bg-white/15">
                           <Trophy aria-hidden="true" className="size-3.5" /> Gérer le tournoi
                         </button>
                       )}

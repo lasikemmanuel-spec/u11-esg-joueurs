@@ -45,7 +45,7 @@ export function DashboardMatchesTab({
   trainingAttendance: TrainingAttendanceSession[]
   trainingAttendanceError: boolean
   canManageMatches: boolean
-  onOpenTournaments: () => void
+  onOpenTournaments: (tournamentId: string) => void
   onConnect: () => void
 }) {
   return (

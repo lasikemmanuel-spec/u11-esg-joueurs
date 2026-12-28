@@ -5,7 +5,7 @@ import { Check, LoaderCircle, Radio, Users, X } from 'lucide-react'
 import { TournamentDialogOverlay, useCloseOnEscape } from '@/components/tournament-dialog-parts'
 import type { PublicPlayer } from '@/lib/players'
 import { playerFullName, sortNumbersByFirstName, type TournamentItem } from '@/lib/tournament-display'
-import type { TournamentMatchProgress } from '@/lib/tournaments-shared'
+import { squadForTeam, type TournamentMatchProgress } from '@/lib/tournaments-shared'
 
 /** Joueurs qui ne sont pas convoqués au tournoi mais qu'on a ajoutés à ce match. */
 function extraPlayers(numbers: number[], convokedPlayers: number[]) {
@@ -33,7 +33,9 @@ export function TournamentLineupDialog({
   onSave: (starters: number[], substitutes: number[]) => Promise<void>
   onLaunch: (starters: number[], substitutes: number[]) => Promise<void>
 }) {
-  const { convokedPlayers, playersOnPitch } = tournament
+  const { playersOnPitch } = tournament
+  // Joueurs de l'équipe du match (tout le groupe tant qu'il n'est pas réparti).
+  const convokedPlayers = useMemo(() => squadForTeam(tournament, match.team), [tournament, match.team])
   const playerMap = useMemo(() => new Map(players.map((p) => [p.number, p])), [players])
   const [showAllRoster, setShowAllRoster] = useState(convokedPlayers.length === 0)
   const [selectedStarters, setSelectedStarters] = useState<number[]>(() =>

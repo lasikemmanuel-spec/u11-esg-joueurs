@@ -1,3 +1,4 @@
+import { normalizePlayerTeams, squadForTeam } from '@/lib/tournaments-shared'
 import { describe, expect, it } from 'vitest'
 import { buildTournamentSummaryMessage, findNextMatch, getMatchState, proposeLineup } from '@/lib/tournament-day'
 import type { TournamentMatchProgress } from '@/lib/tournaments-shared'
@@ -83,5 +84,34 @@ describe('buildTournamentSummaryMessage', () => {
 
   it('reste vide tant qu’aucun match n’est joué', () => {
     expect(buildTournamentSummaryMessage({ name: 'T', startDate: '2026-12-27', finalRanking: '', matches: [match()] }, nameOf)).toBe('')
+  })
+})
+
+describe('groupe E1 + E2', () => {
+  const group = {
+    team: 'both' as const,
+    convokedPlayers: [1, 2, 3, 4],
+    playerTeams: { 1: 'E1' as const, 2: 'E2' as const, 3: 'E2' as const },
+  }
+
+  it('ne garde que les joueurs de l’équipe du match', () => {
+    expect(squadForTeam(group, 'E1')).toEqual([1])
+    expect(squadForTeam(group, 'E2')).toEqual([2, 3])
+  })
+
+  it('propose tout le groupe tant que personne n’est réparti', () => {
+    expect(squadForTeam({ ...group, playerTeams: {} }, 'E2')).toEqual([1, 2, 3, 4])
+  })
+
+  it('ignore les affectations des joueurs non convoqués', () => {
+    expect(normalizePlayerTeams({ 1: 'E1', 2: 'E3', 9: 'E2' }, [1, 2])).toEqual({ 1: 'E1' })
+  })
+})
+
+describe('joueurs dans les deux équipes', () => {
+  it('propose le joueur pour E1 comme pour E2', () => {
+    const group = { team: 'both' as const, convokedPlayers: [1, 2, 3], playerTeams: { 1: 'both' as const, 2: 'E1' as const, 3: 'E2' as const } }
+    expect(squadForTeam(group, 'E1')).toEqual([1, 2])
+    expect(squadForTeam(group, 'E2')).toEqual([1, 3])
   })
 })

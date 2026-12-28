@@ -55,7 +55,8 @@ export async function updateTournamentMatchFromRequest(body: RequestBody): Promi
   const matchId = stringField(body, 'matchId')
   if (!tournamentId || !matchId) return actionError('Vérifie les informations du match.')
   const result = parseMatchResult(body)
-  const update = parseMatchUpdate(body, result, await getRosterNumbers())
+  const guests = (await getTournaments())?.find((item) => item.id === tournamentId)?.guests
+  const update = parseMatchUpdate(body, result, await getRosterNumbers(guests))
 
   const updated = await updateTournamentMatch(tournamentId, matchId, (current, tournament) =>
     applyTournamentMatchUpdate(current, tournament, update),

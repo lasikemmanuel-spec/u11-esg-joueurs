@@ -21,9 +21,11 @@ function findTournamentMatch(tournaments: TournamentWithMatches[], { tournamentI
   return tournament && match ? { tournament, match } : null
 }
 
-async function getRosterNumbers() {
-  const roster = await getRoster()
-  return new Set(roster.players.map((player) => player.number))
+/** Numéros acceptés dans une compo : l'effectif et les joueurs ajoutés au tournoi. */
+async function getPlayerNumbers(tournamentId: string) {
+  const [roster, tournaments] = await Promise.all([getRoster(), getTournaments()])
+  const guests = tournaments.find((item) => item.id === tournamentId)?.guests ?? []
+  return new Set([...roster.players, ...guests].map((player) => player.number))
 }
 
 export async function readActiveTournamentLiveMatches() {
@@ -48,7 +50,7 @@ export async function readTournamentLiveMatch(id: TournamentMatchId): Promise<Ap
 
 /** Composition prévue avant le direct ; elle est reportée sur un direct préparé mais pas lancé. */
 export async function setTournamentMatchLineup(id: TournamentMatchId, startersValue: unknown, substitutesValue: unknown): Promise<ApiResult> {
-  const rosterNumbers = await getRosterNumbers()
+  const rosterNumbers = await getPlayerNumbers(id.tournamentId)
   const starters = normalizePlayerNumberList(startersValue)
   const substitutes = normalizePlayerNumberList(substitutesValue)
   if (starters.length === 0 || [...starters, ...substitutes].some((number) => !rosterNumbers.has(number))) {
@@ -101,8 +103,8 @@ async function saveMatch(
   audit: LiveMatchAudit,
   base: LiveMatchSession | undefined,
 ): Promise<ApiResult> {
-  const rosterNumbers = await getRosterNumbers()
   const { tournamentId, matchId } = id
+  const rosterNumbers = await getPlayerNumbers(tournamentId)
   let session: LiveMatchSession = { ...sentSession, tournamentId, tournamentMatchId: matchId, slotColumn: 0 }
   if ([...session.starters, ...session.substitutes].some((number) => !rosterNumbers.has(number))) {
     return apiError('La composition contient un joueur absent de l’effectif.')

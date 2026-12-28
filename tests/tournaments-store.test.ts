@@ -92,7 +92,7 @@ const MATCHES_TAB = '🏆 Matchs tournoi'
 const TOURNAMENT_HEADERS = [
   'ID tournoi', 'Nom', 'Équipe', 'Terrain', 'Date début', 'Date fin', 'Périodes', 'Minutes par période',
   'Joueurs sur le terrain', 'Créé le', 'Lieu', 'Joueurs convoqués', 'Classement final', 'Adresse', 'Ville',
-  'Heure rendez-vous',
+  'Heure rendez-vous', 'Répartition équipes', 'Joueurs ajoutés',
 ]
 const MATCH_HEADERS = [
   'ID tournoi', 'N° match', 'Date', 'Équipe', 'Colonne feuille', 'ID match', 'Phase', 'Heure', 'Adversaire',

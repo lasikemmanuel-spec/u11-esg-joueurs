@@ -112,14 +112,22 @@ function TournamentCardHeader({
 }
 
 function ConvokedPlayersSummary({
-  convokedPlayers,
+  tournament,
   playerName,
   onEdit,
 }: {
-  convokedPlayers: number[]
+  tournament: TournamentItem
   playerName: (number: number) => string
   onEdit: () => void
 }) {
+  const { convokedPlayers, playerTeams = {} } = tournament
+  const groups = tournament.team === 'both'
+    ? [
+        ...(['E1', 'E2'] as const).map((team) => ({ label: teamLabel(team), numbers: convokedPlayers.filter((n) => playerTeams[n] === team || playerTeams[n] === 'both') })),
+        { label: 'À répartir', numbers: convokedPlayers.filter((n) => !playerTeams[n]) },
+      ].filter((group) => group.label !== 'À répartir' || group.numbers.length > 0)
+    : [{ label: '', numbers: convokedPlayers }]
+
   return (
     <div className="border-y border-border bg-muted/15 px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -135,14 +143,18 @@ function ConvokedPlayersSummary({
         </button>
       </div>
       {convokedPlayers.length > 0 ? (
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {convokedPlayers.map((number) => (
-            <span
-              key={number}
-              className="rounded-full border border-border bg-background px-2.5 py-0.5 text-[11px] font-bold"
-            >
-              {playerName(number)}
-            </span>
+        <div className="mt-2 space-y-2">
+          {groups.map((group) => (
+            <div key={group.label}>
+              {group.label && <p className="mb-1 text-xs font-black">{group.label} ({group.numbers.length})</p>}
+              <div className="flex flex-wrap gap-1.5">
+                {group.numbers.map((number) => (
+                  <span key={number} className="rounded-full border border-border bg-background px-2.5 py-0.5 text-[11px] font-bold">
+                    {playerName(number)}
+                  </span>
+                ))}
+              </div>
+            </div>
           ))}
         </div>
       ) : (
@@ -223,7 +235,7 @@ export function TournamentCard({
           />
 
           <ConvokedPlayersSummary
-            convokedPlayers={tournament.convokedPlayers}
+            tournament={tournament}
             playerName={playerName}
             onEdit={onEditConvocations}
           />

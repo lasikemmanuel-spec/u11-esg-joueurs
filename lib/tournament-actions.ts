@@ -33,6 +33,9 @@ import {
   getTournamentPlayersOnPitch,
   tournamentMatchKey,
   type Tournament,
+  normalizePlayerTeams,
+  normalizeGuests,
+  type TournamentGuest,
 } from '@/lib/tournaments-shared'
 
 /** Réponse d'une action : corps JSON et code HTTP (200 par défaut). */
@@ -42,9 +45,9 @@ export function actionError(error: string, status = 400): TournamentActionResult
   return { body: { error }, status }
 }
 
-export async function getRosterNumbers() {
+export async function getRosterNumbers(guests: TournamentGuest[] = []) {
   const roster = await getRoster()
-  return new Set(roster.players.map((player) => player.number))
+  return new Set([...roster.players, ...guests].map((player) => player.number))
 }
 
 /** Écran des tournois : tournois, tournois de l'Agenda à importer et matchs du calendrier disponibles. */
@@ -147,7 +150,8 @@ export async function updateTournamentFromRequest(body: RequestBody): Promise<To
     ...current,
     ...details,
     playersOnPitch: getTournamentPlayersOnPitch(details.surface),
-    convokedPlayers: rosterPlayerList(body.convokedPlayers, rosterNumbers),
+    convokedPlayers: rosterPlayerList(body.convokedPlayers,
+      new Set([...rosterNumbers, ...(current.guests ?? []).map((guest) => guest.number)])),
   }))
   if (firstMatchId) {
     await updateTournamentMatch(tournamentId, firstMatchId, (current) => {
@@ -168,10 +172,16 @@ export async function updateTournamentConvocations(body: RequestBody): Promise<T
   if (!isUuid(tournamentId) || !Array.isArray(body.convokedPlayers)) {
     return actionError('Sélection de joueurs invalide.')
   }
-  const rosterNumbers = await getRosterNumbers()
+  const guests = body.guests === undefined ? undefined : normalizeGuests(body.guests)
+  const rosterNumbers = await getRosterNumbers(guests)
   const numbers = body.convokedPlayers
   if (!isValidConvocationList(numbers, rosterNumbers)) return actionError('Vérifie les joueurs sélectionnés.')
-  const updated = await updateTournament(tournamentId, (current) => ({ ...current, convokedPlayers: numbers }))
+  const updated = await updateTournament(tournamentId, (current) => ({
+    ...current,
+    convokedPlayers: numbers,
+    ...(guests ? { guests } : {}),
+    playerTeams: normalizePlayerTeams(body.playerTeams ?? current.playerTeams, numbers),
+  }))
   return { body: { ok: true, tournament: updated } }
 }
 

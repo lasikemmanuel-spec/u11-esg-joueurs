@@ -1,6 +1,6 @@
 import { formatPlayingTime } from '@/lib/live-match-shared'
 import { displayDate, formatMatchScore, getTournamentRecord, type TournamentItem } from '@/lib/tournament-display'
-import { getTournamentMaxSubstitutes, type TournamentMatchProgress } from '@/lib/tournaments-shared'
+import { getTournamentMaxSubstitutes, squadForTeam, type TournamentMatchProgress } from '@/lib/tournaments-shared'
 
 export type TournamentMatchState = 'live' | 'toValidate' | 'missingTime' | 'done' | 'upcoming'
 
@@ -37,14 +37,17 @@ export function sortByPlayingTime(tournament: Pick<TournamentItem, 'convokedPlay
 
 /**
  * Composition proposée : les convoqués les moins utilisés commencent.
- * Pas de proposition pour un groupe E1 + E2 (on ne sait pas qui joue dans quelle équipe),
- * ni quand les convoqués dépassent les places sur le terrain et le banc.
+ * Pour un groupe E1 + E2, seuls les joueurs de l'équipe du match sont proposés ; pas de
+ * proposition tant que personne n'est réparti, ni quand les convoqués dépassent les places sur le terrain et le banc.
  */
 export function proposeLineup(
-  tournament: Pick<TournamentItem, 'team' | 'surface' | 'playersOnPitch' | 'convokedPlayers' | 'playerTotals'>,
+  tournament: Pick<TournamentItem, 'team' | 'surface' | 'playersOnPitch' | 'convokedPlayers' | 'playerTeams' | 'playerTotals'>,
+  matchTeam: 'E1' | 'E2' = 'E1',
 ) {
-  const { team, surface, playersOnPitch, convokedPlayers } = tournament
-  if (team === 'both' || convokedPlayers.length === 0) return null
+  const { team, surface, playersOnPitch, playerTeams = {} } = tournament
+  if (team === 'both' && !tournament.convokedPlayers.some((number) => playerTeams[number])) return null
+  const convokedPlayers = squadForTeam(tournament, matchTeam)
+  if (convokedPlayers.length === 0) return null
   if (convokedPlayers.length > playersOnPitch + getTournamentMaxSubstitutes(surface)) return null
   const convoked = new Set(convokedPlayers)
   const ordered = sortByPlayingTime(tournament).map((total) => total.number).filter((number) => convoked.has(number))

@@ -1,5 +1,6 @@
 'use client'
 
+import { squadForTeam, withGuests } from '@/lib/tournaments-shared'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronUp, LoaderCircle, Plus, RefreshCw, Trophy } from 'lucide-react'
 import { TournamentCard } from '@/components/tournament-card'
@@ -76,7 +77,10 @@ export function TournamentManager({
   }, [data])
 
   const sortedPlayers = useMemo(() => [...players].sort(comparePlayersByName), [players])
-  const playerMap = useMemo(() => new Map(players.map((p) => [p.number, p])), [players])
+  const playerMap = useMemo(
+    () => new Map(withGuests(players, data?.tournaments.flatMap((item) => item.guests ?? [])).map((p) => [p.number, p])),
+    [data, players],
+  )
   const playerName = useCallback((number: number) => rosterName(playerMap.get(number), number), [playerMap])
 
   const removeTournament = (tournament: TournamentItem) => {
@@ -98,7 +102,7 @@ export function TournamentManager({
 
   /** Le direct s'ouvre si la compo est prête ou s'il a déjà commencé ; sinon on passe d'abord par la compo. */
   const openLive = (tournament: TournamentItem, match: TournamentMatchProgress) => {
-    if (match.isLiveInProgress || match.isLiveAwaitingValidation || isLineupReady(match, tournament.convokedPlayers)) {
+    if (match.isLiveInProgress || match.isLiveAwaitingValidation || isLineupReady(match, squadForTeam(tournament, match.team))) {
       onLaunchLive(buildLiveTarget(tournament, match))
       return
     }
@@ -229,7 +233,7 @@ export function TournamentManager({
           tournament={matchDialog.tournament}
           match={matchDialog.match}
           defaultDate={matchDialog.date}
-          players={players}
+          players={withGuests(players, matchDialog.tournament.guests)}
           previousLineup={findPreviousLineup(matchDialog.tournament.matches, matchDialog.match?.id ?? null)}
           saving={saving}
           onClose={() => setMatchDialog(null)}
@@ -243,7 +247,7 @@ export function TournamentManager({
           players={players}
           saving={saving}
           onClose={() => setConvocationTournament(null)}
-          onSave={(numbers) => tournaments.saveConvocations(convocationTournament.id, numbers, () => setConvocationTournament(null))}
+          onSave={(numbers, playerTeams, guests) => tournaments.saveConvocations(convocationTournament.id, numbers, playerTeams, guests, () => setConvocationTournament(null))}
         />
       )}
 
@@ -251,7 +255,7 @@ export function TournamentManager({
         <TournamentLineupDialog
           tournament={lineupDialog.tournament}
           match={lineupDialog.match}
-          players={players}
+          players={withGuests(players, lineupDialog.tournament.guests)}
           previousLineup={findPreviousLineup(lineupDialog.tournament.matches, lineupDialog.match.id)}
           saving={saving}
           onClose={() => setLineupDialog(null)}

@@ -73,6 +73,7 @@ export function buildTournamentLiveContext(tournament: TournamentWithMatches, ma
     minutesPerPeriod: match.minutesPerPeriod,
     matchNumber: match.matchNumber,
     previousPlayerTotals: totals.list(),
+    ...(tournament.guests?.length ? { guests: tournament.guests } : {}),
   }
 }
 

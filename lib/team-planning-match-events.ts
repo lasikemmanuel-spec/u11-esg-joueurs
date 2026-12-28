@@ -4,7 +4,7 @@ import { MATCH_RESULT_LABELS, normalizeMatchResultLabel } from '@/lib/match-resu
 import { isValidPlanningDate, type PlanningEvent } from '@/lib/team-planning-shared'
 
 export type PlanningCardEvent = PlanningEvent & {
-  source?: 'match-sheet'
+  source?: 'match-sheet' | 'tournament'
   matchResult?: {
     resultLabel: string
     goalsFor: number

@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic'
 import { ChevronLeft, ClipboardList } from 'lucide-react'
 import type { TrainingAttendanceView } from '@/components/training-attendance-manager'
 import type { TeamMatchResults } from '@/lib/match-results'
+import type { PlanningEvent } from '@/lib/team-planning-shared'
 import type { PublicPlayer } from '@/lib/players'
 import type { TrainingAttendanceSession } from '@/lib/training-attendance'
 
@@ -23,6 +24,7 @@ export function DashboardPlanningTab({
   canManage,
   canTakeAttendance,
   matchResults,
+  tournamentEvents,
   rosterPlayers,
   trainingAttendance,
   trainingAttendanceError,
@@ -31,6 +33,7 @@ export function DashboardPlanningTab({
   canManage: boolean
   canTakeAttendance: boolean
   matchResults: TeamMatchResults
+  tournamentEvents: PlanningEvent[]
   rosterPlayers: PublicPlayer[]
   trainingAttendance: TrainingAttendanceSession[]
   trainingAttendanceError: boolean
@@ -54,6 +57,7 @@ export function DashboardPlanningTab({
         <TeamPlanning
           canManage={canManage}
           matches={matchResults.entries}
+          tournamentEvents={tournamentEvents}
           players={rosterPlayers}
           trainingAttendance={trainingAttendance}
           onOpenTraining={(date) => setTraining({ date, view: 'entry' })}

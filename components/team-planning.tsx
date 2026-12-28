@@ -32,7 +32,8 @@ import {
   toDateKey,
   toggleEventTypes,
 } from '@/lib/team-planning-display'
-import { getScheduledMatchPlanningEvents } from '@/lib/team-planning-match-events'
+import { getScheduledMatchPlanningEvents, type PlanningCardEvent } from '@/lib/team-planning-match-events'
+import { findTournamentPlanningEvent } from '@/lib/tournament-agenda'
 import { PLANNING_EVENT_TYPES, planningEventOverlapsDateRange, type PlanningEvent } from '@/lib/team-planning-shared'
 
 const MatchResultPlannerDialog = dynamic(
@@ -43,12 +44,14 @@ const MatchResultPlannerDialog = dynamic(
 export function TeamPlanning({
   canManage,
   matches,
+  tournamentEvents,
   players,
   trainingAttendance,
   onOpenTraining,
 }: {
   canManage: boolean
   matches: MatchSheetEntry[]
+  tournamentEvents: PlanningCardEvent[]
   players: PublicPlayer[]
   trainingAttendance: TrainingAttendanceSession[]
   onOpenTraining: (date: string) => void
@@ -72,8 +75,18 @@ export function TeamPlanning({
 
   const today = toDateKey(new Date())
   const allEvents = useMemo(
-    () => [...events, ...getScheduledMatchPlanningEvents(matches, events, today)],
-    [events, matches, today],
+    () => [
+      ...events,
+      ...getScheduledMatchPlanningEvents(matches, events, today),
+      // Tournois de l'onglet Tournois qui n'ont pas d'événement dans le planning.
+      ...tournamentEvents.filter((tournament) => tournament.source === 'tournament' && !findTournamentPlanningEvent(events, {
+        name: tournament.title,
+        team: tournament.team as 'E1' | 'E2' | 'both',
+        startDate: tournament.date,
+        endDate: tournament.endDate,
+      })),
+    ],
+    [events, matches, tournamentEvents, today],
   )
   const periodRange = getPlanningPeriodRange(view, periodAnchorDate)
   const periodEvents = useMemo(() => {

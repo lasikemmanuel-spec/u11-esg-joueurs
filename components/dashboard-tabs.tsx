@@ -194,6 +194,7 @@ export function DashboardTabs({
                 canManage={isManager}
                 canTakeAttendance={educatorAccess === 'authenticated' && educatorIdentity !== null}
                 matchResults={matchResults}
+                tournamentEvents={tournamentEvents}
                 rosterPlayers={rosterPlayers}
                 trainingAttendance={trainingAttendance}
                 trainingAttendanceError={trainingAttendanceError}

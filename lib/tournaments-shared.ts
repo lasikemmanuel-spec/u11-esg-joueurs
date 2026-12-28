@@ -37,6 +37,7 @@ export type Tournament = {
 export type TournamentPlayerMatchStat = {
   number: number
   minutes: number
+  seconds?: number
   goals: number
   assists: number
 }

@@ -63,6 +63,19 @@ describe('live match calculations', () => {
     })
   })
 
+  it('counts a substitution to the second', () => {
+    const match = session()
+    match.phase = 'finished'
+    match.format = { periods: 1, minutesPerPeriod: 8 }
+    match.elapsedSeconds = 8 * 60
+    match.events = [{ id: 'sub', kind: 'substitution', minute: 4, atSecond: 210, playerOut: 1, playerIn: 9 }]
+
+    expect(calculateLiveMatchSummary(match).players).toEqual(expect.arrayContaining([
+      expect.objectContaining({ number: 1, seconds: 210 }),
+      expect.objectContaining({ number: 9, seconds: 270 }),
+    ]))
+  })
+
   it('only offers players who were on the pitch when editing a goal', () => {
     const match = session()
     match.events = [

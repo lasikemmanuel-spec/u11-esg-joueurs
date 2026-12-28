@@ -5,7 +5,9 @@ import type { useLiveMatchSession } from '@/components/use-live-match-session'
 import { editLiveEvent } from '@/lib/live-match-controls'
 import {
   calculateLiveMatchSummary,
+  getLiveElapsedSeconds,
   getLiveMinute,
+  getLiveMinuteAtSecond,
   getLivePlayersAtMinute,
   getLivePlayersOnPitch,
   insertLiveMatchEvent,
@@ -36,6 +38,7 @@ export function useLiveMatchEventEntry({
   const [assistNumber, setAssistNumber] = useState('')
   const [playerOut, setPlayerOut] = useState('')
   const [playerIn, setPlayerIn] = useState('')
+  const [frozenSecond, setFrozenSecond] = useState<number | null>(null)
   const [editingEventId, setEditingEventId] = useState<string | null>(null)
   const [editingEventMinute, setEditingEventMinute] = useState('')
   const [editingEventScorerNumber, setEditingEventScorerNumber] = useState('')
@@ -44,9 +47,9 @@ export function useLiveMatchEventEntry({
   const eventMinute = session
     ? eventMinuteOverride === null ? currentMatchMinute : Number(eventMinuteOverride)
     : 1
-  const eventMinuteForLineup = Number.isSafeInteger(eventMinute) && eventMinute >= 1
-    ? eventMinute
-    : currentMatchMinute
+  const elapsedSeconds = session ? getLiveElapsedSeconds(session, now) : 0
+  const substitutionSecond = frozenSecond ?? elapsedSeconds
+  const substitutionMinute = session ? getLiveMinuteAtSecond(session, substitutionSecond) : 1
   const onPitch = useMemo(
     () => session ? getLivePlayersOnPitch(session) : new Set<number>(),
     [session],
@@ -65,20 +68,20 @@ export function useLiveMatchEventEntry({
     () => activePlayerOptions.filter((option) => option.value !== scorerNumber),
     [activePlayerOptions, scorerNumber],
   )
-  const playersAtEventMinute = useMemo(
-    () => session ? getLivePlayersAtMinute(session, eventMinuteForLineup) : new Set<number>(),
-    [eventMinuteForLineup, session],
+  const playersAtSubstitution = useMemo(
+    () => session ? getLivePlayersAtMinute(session, substitutionMinute) : new Set<number>(),
+    [substitutionMinute, session],
   )
   const benchPlayers = useMemo(
     () => players.filter((player) => session &&
       [...session.starters, ...session.substitutes].includes(player.number) &&
-      !playersAtEventMinute.has(player.number),
+      !playersAtSubstitution.has(player.number),
     ),
-    [playersAtEventMinute, players, session],
+    [playersAtSubstitution, players, session],
   )
   const substitutionPitchPlayers = useMemo(
-    () => players.filter((player) => playersAtEventMinute.has(player.number)),
-    [playersAtEventMinute, players],
+    () => players.filter((player) => playersAtSubstitution.has(player.number)),
+    [playersAtSubstitution, players],
   )
 
   /** Enregistre la session si sa chronologie reste valide ; sinon affiche l'erreur et renvoie false. */
@@ -134,11 +137,11 @@ export function useLiveMatchEventEntry({
 
   const addSubstitution = async () => {
     if (!session || !playerOut || !playerIn) return false
-    if (!isValidEventMinute()) return false
     await saveEvent({
       id: crypto.randomUUID(),
       kind: 'substitution',
-      minute: Number(eventMinute),
+      minute: substitutionMinute,
+      atSecond: substitutionSecond,
       playerOut: Number(playerOut),
       playerIn: Number(playerIn),
     })
@@ -152,10 +155,14 @@ export function useLiveMatchEventEntry({
     if (nextScorer && nextScorer === assistNumber) setAssistNumber('')
   }
 
-  const changeSubstitutionMinute = (minute: string) => {
-    setEventMinuteOverride(minute)
-    setPlayerOut('')
-    setPlayerIn('')
+  // Les joueurs choisis restent sélectionnés s'ils sont encore valides à la nouvelle heure.
+  const changeSubstitutionSecond = (second: number) => {
+    if (!session) return
+    const next = Math.min(elapsedSeconds, Math.max(0, second))
+    setFrozenSecond(next)
+    const lineup = getLivePlayersAtMinute(session, getLiveMinuteAtSecond(session, next))
+    if (playerOut && !lineup.has(Number(playerOut))) setPlayerOut('')
+    if (playerIn && lineup.has(Number(playerIn))) setPlayerIn('')
   }
 
   const cancelEdit = () => {
@@ -206,6 +213,7 @@ export function useLiveMatchEventEntry({
     setAssistNumber('')
     setPlayerOut('')
     setPlayerIn('')
+    setFrozenSecond(null)
   }
 
   const minuteValue = eventMinuteOverride ?? currentMatchMinute
@@ -225,16 +233,18 @@ export function useLiveMatchEventEntry({
       onAssistChange: setAssistNumber,
     },
     substitutionFormProps: {
-      currentMatchMinute,
-      minuteValue,
+      elapsedSeconds,
+      second: substitutionSecond,
       saving,
       playerOut,
       playerIn,
       pitchPlayers: substitutionPitchPlayers,
       benchPlayers,
-      onMinuteChange: changeSubstitutionMinute,
+      onSecondChange: changeSubstitutionSecond,
       onPlayerOutChange: setPlayerOut,
       onPlayerInChange: setPlayerIn,
+      onOpen: () => setFrozenSecond(elapsedSeconds),
+      onClose: () => setFrozenSecond(null),
     },
     eventEditing: {
       editingEventId,

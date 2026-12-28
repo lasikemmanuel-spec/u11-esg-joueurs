@@ -1,5 +1,6 @@
 'use client'
 
+import { formatPlayingTime } from '@/lib/live-match-shared'
 import { Clock, Pencil, Radio, Trash2, Users } from 'lucide-react'
 import { displayShortDate, formatMatchScore, teamLabel } from '@/lib/tournament-display'
 import type { TournamentMatchProgress } from '@/lib/tournaments-shared'
@@ -82,7 +83,7 @@ export function TournamentMatchCard({
           </span>
           {match.mode === 'live' && !match.isLiveInProgress && (
             <p className="mt-0.5 text-[10px] font-bold text-sky-700 dark:text-sky-300">
-              Validé en direct ({Math.round(match.elapsedSeconds / 60)}′)
+              Validé en direct ({formatPlayingTime(match.elapsedSeconds)})
             </p>
           )}
         </div>

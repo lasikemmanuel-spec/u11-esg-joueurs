@@ -6,7 +6,7 @@ import {
   updateAuthenticatedSheetValues,
 } from '@/lib/google-sheets'
 import {
-  formatLiveMinute,
+  formatLiveEventTime,
   getLiveMatchFormat,
   type LiveMatchEvent,
   type LiveMatchHistoryEntry,
@@ -40,7 +40,7 @@ function formatSubstitutionLog(events: LiveMatchEvent[], session: LiveMatchSessi
   const substitutions = events.filter((event) => event.kind === 'substitution')
   if (substitutions.length === 0) return 'Aucun changement'
   return substitutions.map((event) =>
-    `${formatLiveMinute(event.minute, getLiveMatchFormat(session))} : n° ${event.playerOut} sort, n° ${event.playerIn} entre`,
+    `${formatLiveEventTime(event, getLiveMatchFormat(session))} : n° ${event.playerOut} sort, n° ${event.playerIn} entre`,
   ).join('\n')
 }
 

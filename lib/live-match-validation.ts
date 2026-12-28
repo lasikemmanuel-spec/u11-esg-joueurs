@@ -37,7 +37,8 @@ export function isLiveEvent(value: unknown): value is LiveMatchEvent {
   return value.kind === 'substitution' &&
     isPlayerNumber(value.playerOut) &&
     isPlayerNumber(value.playerIn) &&
-    value.playerOut !== value.playerIn
+    value.playerOut !== value.playerIn &&
+    (value.atSecond === undefined || (Number.isSafeInteger(value.atSecond) && (value.atSecond as number) >= 0))
 }
 
 /**

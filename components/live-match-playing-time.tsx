@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react'
 import { Timer } from 'lucide-react'
 import type { PublicPlayer } from '@/lib/players'
-import type { LiveMatchSummary } from '@/lib/live-match-shared'
+import { formatPlayingTime, type LiveMatchSummary } from '@/lib/live-match-shared'
 import type { TournamentLiveContext } from '@/lib/tournaments-shared'
 
 /** Jauge d'équité : temps de jeu de chaque joueur comparé à sa part équitable. */
@@ -35,7 +35,7 @@ export function LiveMatchPlayingTime({
         </span>
         <span className="text-[10px] text-white/50">
           {tournamentContext
-            ? `${tournamentContext.name} · objectif cumulé ~${Math.round(summary.players.reduce((sum, item) => sum + (tournamentContext.previousPlayerTotals.find((total) => total.number === item.number)?.targetMinutes ?? 0), 0) / summary.players.length + summary.elapsedSeconds / 60 * tournamentContext.playersOnPitch / summary.players.length)} min / joueur`
+            ? `${tournamentContext.name} · objectif cumulé ~${formatPlayingTime(60 * (summary.players.reduce((sum, item) => sum + (tournamentContext.previousPlayerTotals.find((total) => total.number === item.number)?.targetMinutes ?? 0), 0) / summary.players.length + summary.elapsedSeconds / 60 * tournamentContext.playersOnPitch / summary.players.length))} / joueur`
             : `Objectif équité : ~${Math.round((maximumMatchMinute * (playersOnPitch ?? 8)) / summary.players.length)} min / joueur`}
         </span>
       </div>
@@ -45,7 +45,7 @@ export function LiveMatchPlayingTime({
           const player = players.find((p) => p.number === item.number)
           const displayName = player ? player.firstName : `N°${item.number}`
           const previous = tournamentContext?.previousPlayerTotals.find((total) => total.number === item.number)
-          const actualMinutes = item.minutes + (previous?.minutes ?? 0)
+          const actualMinutes = (item.seconds === undefined ? item.minutes : item.seconds / 60) + (previous?.minutes ?? 0)
           const targetShareMinutes = tournamentContext
             ? (previous?.targetMinutes ?? 0) + (summary.elapsedSeconds / 60 * tournamentContext.playersOnPitch) / summary.players.length
             : (maximumMatchMinute * (playersOnPitch ?? 8)) / summary.players.length
@@ -72,7 +72,7 @@ export function LiveMatchPlayingTime({
                 </span>
               </div>
               <span className="shrink-0 font-mono font-black tabular-nums">
-                {Math.round(actualMinutes)}&apos;
+                {formatPlayingTime(actualMinutes * 60)}
               </span>
             </div>
           )
@@ -83,7 +83,7 @@ export function LiveMatchPlayingTime({
           <span className="size-1.5 rounded-full bg-emerald-400" /> Terrain
           <span className="ml-2 size-1.5 rounded-full bg-white/20" /> Banc
         </span>
-        <span>Temps écoulé : {Math.round(elapsedSeconds / 60)} min</span>
+        <span>Temps écoulé : {formatPlayingTime(elapsedSeconds)}</span>
       </div>
           {children}
     </div>

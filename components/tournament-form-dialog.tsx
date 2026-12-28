@@ -115,7 +115,7 @@ function TournamentPlayersFieldset({
 function AgendaFieldset({ form }: { form: TournamentForm }) {
   return (
     <fieldset className="mt-4 rounded-xl border border-border p-3">
-      <legend className="px-1 text-xs font-black">Agenda</legend>
+      <legend className="px-1 text-xs font-black">Planning</legend>
       <label className="flex min-h-9 items-center gap-2 text-xs font-semibold">
         <input
           type="checkbox"
@@ -123,7 +123,7 @@ function AgendaFieldset({ form }: { form: TournamentForm }) {
           onChange={(event) => form.setAddToAgenda(event.target.checked)}
           className="size-4 accent-[#1e3a8a]"
         />
-        Ajouter aussi le tournoi à l’onglet Agenda
+        Ajouter aussi le tournoi à l’onglet Planning
       </label>
       {form.addToAgenda && (
         <div className="mt-3 grid gap-3 sm:grid-cols-3">

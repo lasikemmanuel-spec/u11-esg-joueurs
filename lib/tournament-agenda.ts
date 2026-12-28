@@ -103,6 +103,27 @@ export function getAgendaEventTimes(event: Pick<PlanningEvent, 'date' | 'endDate
   return { startTime, endTime }
 }
 
+/** Tournois créés dans l'onglet Tournois sans événement dans l'Agenda, présentés comme des événements. */
+export function getTournamentsMissingFromAgenda(tournaments: Tournament[], events: PlanningEvent[]): PlanningEvent[] {
+  return tournaments
+    .filter((tournament) => !findTournamentPlanningEvent(events, tournament))
+    .map((tournament) => ({
+      id: tournament.id,
+      type: 'tournament',
+      tournamentFormat: tournament.surface === 'indoor' ? 'futsal' : 'football8',
+      team: tournament.team,
+      title: tournament.name,
+      date: tournament.startDate,
+      endDate: tournament.endDate,
+      meetingTime: tournament.meetingTime ?? '',
+      startTime: tournament.startTime ?? '',
+      endTime: tournament.endTime ?? '',
+      location: tournament.location,
+      notes: '',
+      status: 'confirmed',
+    }))
+}
+
 export function isFirstTournamentMatch(tournament: { matches: TournamentMatch[] }, matchId: string) {
   const firstMatch = [...tournament.matches].sort((a, b) => a.date.localeCompare(b.date) || a.matchNumber - b.matchNumber)[0]
   return firstMatch?.id === matchId

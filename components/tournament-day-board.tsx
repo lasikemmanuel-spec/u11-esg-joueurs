@@ -3,16 +3,14 @@
 import { useState } from 'react'
 import { ChevronDown, Plus } from 'lucide-react'
 import { TournamentMatchCard } from '@/components/tournament-match-card'
+import { TournamentPlayingTime } from '@/components/tournament-playing-time'
 import { TournamentShareSummary } from '@/components/tournament-share-summary'
 import {
   buildTournamentSummaryMessage,
   findNextMatch,
   formatMatchDuration,
-  formatMinutes,
   getMatchState,
-  hasPlayingTime,
   proposeLineup,
-  sortByPlayingTime,
   type TournamentMatchState,
 } from '@/lib/tournament-day'
 import {
@@ -44,6 +42,7 @@ export type TournamentDayBoardProps = {
   onOpenLive: (match: TournamentMatchProgress) => void
   onLaunchWithLineup: (match: TournamentMatchProgress, starters: number[], substitutes: number[]) => Promise<void>
   onRemoveMatch: (match: TournamentMatchProgress) => void
+  onSaveTime: (match: TournamentMatchProgress, number: number, seconds: number) => Promise<void>
 }
 
 /** Résultat d'un match terminé : libellé et couleurs de la ligne, pour le repérer d'un coup d'œil. */
@@ -187,46 +186,6 @@ function MatchRow({ match, index, ...props }: TournamentDayBoardProps & { match:
   )
 }
 
-function PlayingTime({ tournament, playerName }: Pick<TournamentDayBoardProps, 'tournament' | 'playerName'>) {
-  const totals = sortByPlayingTime(tournament)
-  if (!hasPlayingTime(tournament)) return null
-  const max = Math.max(...totals.map((total) => total.minutes))
-
-  return (
-    <div className="space-y-2.5 rounded-2xl bg-[#121d45] p-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-1">
-        <h4 className="font-condensed text-xl font-extrabold uppercase">Temps de jeu</h4>
-        <span className="text-xs font-bold text-indigo-300">moins utilisés en premier</span>
-      </div>
-      <ul className="space-y-2">
-        {totals.map((total) => {
-          const share = max > 0 ? total.minutes / max : 0
-          return (
-            <li key={total.number} className="flex items-center gap-2.5 text-sm font-bold">
-              <span className="w-24 shrink-0 truncate">
-                {playerName(total.number)}
-                {(total.goals > 0 || total.assists > 0) && (
-                  <small className="flex gap-1.5 text-[11px] leading-tight">
-                    {total.goals > 0 && <span className="text-emerald-300">⚽ {total.goals}<span className="sr-only"> buts</span></span>}
-                    {total.assists > 0 && <span className="text-sky-300">🅰️ {total.assists}<span className="sr-only"> passes</span></span>}
-                  </small>
-                )}
-              </span>
-              <span aria-hidden="true" className="h-2.5 flex-1 overflow-hidden rounded-full bg-[#26356b]">
-                <span
-                  className={`tournament-bar block h-full rounded-full ${share < 0.6 ? 'bg-amber-500' : 'bg-emerald-300'}`}
-                  style={{ width: `${Math.round(share * 100)}%` }}
-                />
-              </span>
-              <span className="w-12 shrink-0 text-right tabular-nums">{formatMinutes(total.minutes)}</span>
-            </li>
-          )
-        })}
-      </ul>
-    </div>
-  )
-}
-
 /** Écran du jour de tournoi : prochain match, état des matchs, temps de jeu et résumé à partager. */
 export function TournamentDayBoard(props: TournamentDayBoardProps) {
   const { tournament, saving, playerName, onAddMatch } = props
@@ -265,7 +224,7 @@ export function TournamentDayBoard(props: TournamentDayBoardProps) {
         </section>
       ))}
 
-      <PlayingTime tournament={tournament} playerName={playerName} />
+      <TournamentPlayingTime tournament={tournament} playerName={playerName} saving={saving} onSaveTime={props.onSaveTime} />
       {summary && <TournamentShareSummary message={summary} />}
     </div>
   )

@@ -4,6 +4,7 @@ import { requiredSquad, withGuests } from '@/lib/tournaments-shared'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronUp, LoaderCircle, Plus, RefreshCw, Trophy } from 'lucide-react'
 import { TournamentCard } from '@/components/tournament-card'
+import { buildPlayerTimePayload } from '@/lib/tournament-match-form'
 import { TournamentConvocationDialog } from '@/components/tournament-convocation-dialog'
 import { TournamentFormDialog } from '@/components/tournament-form-dialog'
 import { TournamentLineupDialog } from '@/components/tournament-lineup-dialog'
@@ -234,6 +235,7 @@ export function TournamentManager({
                 onOpenLive={(match) => openLive(tournament, match)}
                 onLaunchWithLineup={(match, starters, substitutes) => saveLineupAndLaunch(tournament, match, starters, substitutes)}
                 onRemoveMatch={(match) => removeMatch(tournament, match)}
+                onSaveTime={(match, number, seconds) => tournaments.saveMatch(tournament.id, buildPlayerTimePayload(match, number, seconds), () => {})}
                 onCalendarSelectionChange={(keys) => setSelectedCalendarKeys((current) => ({ ...current, [tournament.id]: keys }))}
                 onAttachCalendarMatches={() => void tournaments.attachCalendarMatches(
                   tournament.id,

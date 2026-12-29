@@ -48,21 +48,20 @@ export function RefreshSheetButton({ compact = false }: { compact?: boolean }) {
   if (!canRefresh) return null
 
   return (
-    <div className="flex flex-row items-center gap-1 md:items-end">
+    <div className="relative flex items-center">
       <button
         type="button"
         onClick={refresh}
         disabled={isPending}
         aria-busy={isPending}
-        className="inline-flex min-h-10 w-fit items-center justify-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-2.5 py-2 text-xs font-bold text-white transition-all hover:bg-white/20 disabled:cursor-wait disabled:opacity-70 sm:gap-2 sm:px-4 sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]"
+        aria-label={isPending ? 'Actualisation…' : 'Actualiser les données'}
+        title="Actualiser les données"
+        className={`inline-flex h-9 min-w-9 items-center justify-center gap-2 rounded-lg px-2 text-sm font-bold text-white transition hover:bg-white/10 disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37] ${compact ? '' : 'border border-white/25 bg-white/10 px-4'}`}
       >
         <RefreshCw aria-hidden="true" className={`size-4 text-amber-300 ${isPending ? 'animate-spin' : ''}`} />
-        <span className={compact ? 'sm:hidden' : 'hidden'}>{isPending ? 'Actualisation…' : 'Actualiser'}</span>
-        <span className={compact ? 'hidden sm:inline' : ''}>
-          {isPending ? 'Actualisation…' : 'Actualiser les données'}
-        </span>
+        {!compact && <span>{isPending ? 'Actualisation…' : 'Actualiser les données'}</span>}
       </button>
-      {error && <p role="alert" className="max-w-xs text-right text-xs text-red-200">{error}</p>}
+      {error && <p role="alert" className="absolute top-full right-0 z-30 w-56 rounded-lg bg-red-950 p-2 text-right text-xs text-red-100">{error}</p>}
     </div>
   )
 }

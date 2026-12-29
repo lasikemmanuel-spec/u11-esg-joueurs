@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import dynamic from 'next/dynamic'
-import { ChevronLeft, ClipboardList } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ClipboardList } from 'lucide-react'
 import type { TrainingAttendanceView } from '@/components/training-attendance-manager'
 import type { TeamMatchResults } from '@/lib/match-results'
 import type { PlanningEvent } from '@/lib/team-planning-shared'
@@ -43,15 +43,16 @@ export function DashboardPlanningTab({
 
   if (!training) {
     return (
-      <div className="planning-surface flex flex-col gap-3 rounded-3xl bg-card p-3 sm:p-5">
+      <div className="planning-surface flex flex-col gap-3 rounded-2xl bg-card p-3 sm:p-5">
         {canTakeAttendance && (
           <button
             type="button"
             onClick={() => setTraining({ date: null, view: 'history' })}
-            className="mx-auto inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-sky-700 px-4 text-sm font-bold text-white shadow-sm transition hover:bg-sky-800 md:max-w-2xl 2xl:max-w-3xl"
+            className="mx-auto flex min-h-11 w-full items-center gap-2.5 rounded-xl border border-border px-3 text-sm font-bold text-foreground transition hover:bg-muted md:max-w-2xl 2xl:max-w-3xl"
           >
-            <ClipboardList aria-hidden="true" className="size-4" />
-            Gestion entraînement
+            <ClipboardList aria-hidden="true" className="size-4 text-primary" />
+            <span className="flex-1 text-left">Gestion entraînement</span>
+            <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />
           </button>
         )}
         <TeamPlanning

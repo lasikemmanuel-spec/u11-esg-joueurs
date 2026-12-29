@@ -1,5 +1,5 @@
 import { formatPlayingTime } from '@/lib/live-match-shared'
-import { displayDate, formatMatchScore, getTournamentRecord, type TournamentItem } from '@/lib/tournament-display'
+import { displayDate, getTournamentRecord, type TournamentItem } from '@/lib/tournament-display'
 import { getTournamentMaxSubstitutes, type TournamentMatchProgress } from '@/lib/tournaments-shared'
 
 export type TournamentMatchState = 'live' | 'toValidate' | 'missingTime' | 'done' | 'upcoming'
@@ -119,22 +119,16 @@ export function buildTournamentSummaryMessage(
   const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? 's' : ''}`
   const scorers = tally(played, 'goals', nameOf)
   const assisters = tally(played, 'assists', nameOf)
-  const icon = (label: string) => (label.startsWith('Victoire') ? '✅' : label.startsWith('Défaite') ? '❌' : '🤝')
-
   return [
     `🏆 *${tournament.name}* – ${displayDate(tournament.startDate)}`,
-    'ES Genech U11',
     '',
     ...(tournament.finalRanking ? [`Classement : *${tournament.finalRanking}*`] : []),
-    `Bilan : ${plural(wins, 'victoire')}, ${plural(draws, 'nul')}, ${plural(losses, 'défaite')}`,
-    '',
-    ...played.map((match) =>
-      `${icon(match.resultLabel)} ${match.stage ? `${match.stage} – ` : ''}${match.opponent || 'Adversaire'} : ${formatMatchScore(match)}`),
+    `${plural(wins, 'victoire')}, ${plural(draws, 'nul')}, ${plural(losses, 'défaite')}`,
     ...(scorers || assisters ? [''] : []),
     ...(scorers ? [`⚽ Buteurs : ${scorers}`] : []),
     ...(assisters ? [`🎯 Passeurs : ${assisters}`] : []),
     '',
-    'Bravo les joueurs ! 💙💛',
+    'Bravo les U11 de Genech ! 💙💛',
   ].join('\n')
 }
 

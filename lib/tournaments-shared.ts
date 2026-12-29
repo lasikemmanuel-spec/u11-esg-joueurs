@@ -39,6 +39,8 @@ export type Tournament = {
   convokedPlayers: number[]
   guests?: TournamentGuest[]
   finalRanking: string
+  /** Marqué terminé par un éducateur ; « Rouvrir » annule. */
+  finished?: boolean
   createdAt: string
 }
 

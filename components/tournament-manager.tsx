@@ -226,6 +226,7 @@ export function TournamentManager({
                 onToggle={() => setOpenTournamentId(isOpen ? null : tournament.id)}
                 onEdit={() => form.startEdit(tournament)}
                 onRemove={() => removeTournament(tournament)}
+                onToggleFinished={() => void tournaments.setFinished(tournament.id, !tournament.finished)}
                 onEditConvocations={() => setConvocationTournament(tournament)}
                 onAddMatch={(date) => setMatchDialog({ tournament, match: null, date })}
                 onEditLineup={(match) => setLineupDialog({ tournament, match })}

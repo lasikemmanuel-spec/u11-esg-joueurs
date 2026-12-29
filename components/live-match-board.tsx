@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Hand, Undo2 } from 'lucide-react'
+import { LiveMatchGoalSheet } from '@/components/live-match-goal-sheet'
 import type { PublicPlayer } from '@/lib/players'
 import { editLiveEvent } from '@/lib/live-match-controls'
 import {
@@ -71,7 +72,9 @@ export function LiveMatchBoard({
   const leastUsed = [...bench].sort((left, right) => totalOf(left) - totalOf(right))[0]
 
   const record = async (next: LiveMatchSession, action: LastAction) => {
-    if (await onSave(next)) setLast(action)
+    const saved = await onSave(next)
+    if (saved) setLast(action)
+    return saved
   }
 
   const substitute = (out: number, into: number, second: number) => {
@@ -88,10 +91,12 @@ export function LiveMatchBoard({
     const id = crypto.randomUUID()
     const label = side === 'against' ? 'But adverse' : scorer === undefined ? 'But ESG' : `But de ${nameOf(scorer)}`
     setMode(scorer === undefined ? { kind: 'idle' } : { kind: 'assist', goalId: id, scorer })
-    await record(
+    const saved = await record(
       insertLiveMatchEvent(session, { id, kind: 'goal', side, minute, ...(scorer === undefined ? {} : { scorerNumber: scorer }) }),
       { id, list: 'events', label: `${minute}′ · ${label}` },
     )
+    // But refusé : on referme le panneau pour laisser voir le message d'erreur.
+    if (!saved) setMode({ kind: 'idle' })
   }
 
   const assist = async (goalId: string, scorer: number, number: number) => {
@@ -125,8 +130,6 @@ export function LiveMatchBoard({
   const tap = (number: number) => {
     const isOn = onPitch.has(number)
     if (mode.kind === 'keeper') { if (isOn) takeGloves(number); return }
-    if (mode.kind === 'scorer') { if (isOn) void goal('for', mode.minute, number); return }
-    if (mode.kind === 'assist') { if (isOn && number !== mode.scorer) void assist(mode.goalId, mode.scorer, number); return }
     if (!playing) return
     if (mode.kind !== 'sub' || mode.onPitch === isOn) {
       setMode(mode.kind === 'sub' && mode.number === number ? { kind: 'idle' } : { kind: 'sub', number, onPitch: isOn, second: elapsed })
@@ -138,9 +141,7 @@ export function LiveMatchBoard({
 
   const hint = mode.kind === 'sub'
     ? `Chrono pris à ${formatPlayingTime(mode.second)}. Touche maintenant ${mode.onPitch ? 'l’entrant' : 'le sortant'}.`
-    : mode.kind === 'scorer' ? 'Qui a marqué ? Touche le buteur.'
-      : mode.kind === 'assist' ? 'Qui a fait la passe décisive ? Touche le joueur.'
-        : mode.kind === 'keeper' ? 'Qui prend les gants ? Touche le joueur sur le terrain.'
+    : mode.kind === 'keeper' ? 'Qui prend les gants ? Touche le joueur sur le terrain.'
           : !playing ? 'Choisis le gardien avant le coup d’envoi.'
             : leastUsed === undefined ? 'Touche un joueur pour faire un changement.'
               : `${nameOf(leastUsed)} a le moins joué sur le banc.`
@@ -191,19 +192,22 @@ export function LiveMatchBoard({
           : <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">{bench.map(token)}</div>}
       </div>
       {error && <p role="alert" className="rounded-xl border border-rose-300/30 bg-rose-400/10 px-3 py-2 text-sm text-rose-100">{error}</p>}
+      {(mode.kind === 'scorer' || mode.kind === 'assist') && (
+        <LiveMatchGoalSheet
+          title={mode.kind === 'scorer' ? `But à ${mode.minute}′ : qui a marqué ?` : `${nameOf(mode.scorer)} ! Qui a fait la passe ?`}
+          skipLabel={mode.kind === 'scorer' ? 'Je ne sais pas' : 'Pas de passe'}
+          players={squad
+            .filter((number) => onPitch.has(number) && (mode.kind !== 'assist' || number !== mode.scorer))
+            .map((number) => ({ number, name: nameOf(number) }))}
+          saving={saving}
+          onPick={(number) => void (mode.kind === 'scorer' ? goal('for', mode.minute, number) : assist(mode.goalId, mode.scorer, number))}
+          onSkip={() => mode.kind === 'scorer' ? void goal('for', mode.minute) : setMode({ kind: 'idle' })}
+          onClose={() => setMode({ kind: 'idle' })}
+        />
+      )}
       {playing && typeof document !== 'undefined' && createPortal(
         <div className="ios-viewport-bottom fixed inset-x-0 bottom-0 z-[95] border-t border-white/10 bg-[#101c41]/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 text-white backdrop-blur-xl">
           <div className="mx-auto flex max-w-md flex-col gap-2">
-            {(mode.kind === 'scorer' || mode.kind === 'assist') && (
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => mode.kind === 'scorer' ? void goal('for', mode.minute) : setMode({ kind: 'idle' })}
-                className="min-h-11 rounded-xl border-2 border-amber-300 text-sm font-black text-amber-200"
-              >
-                {mode.kind === 'scorer' ? 'Buteur inconnu' : 'Pas de passe décisive'}
-              </button>
-            )}
             {last && (
               <div key={last.id} className="tournament-pop flex items-center gap-2 rounded-xl bg-white py-1 pl-3 pr-1 text-[#0b1434]">
                 <span className="min-w-0 flex-1 text-sm font-bold">{last.label}</span>
@@ -217,7 +221,7 @@ export function LiveMatchBoard({
               <button
                 type="button"
                 disabled={saving}
-                onClick={() => setMode(mode.kind === 'scorer' ? { kind: 'idle' } : { kind: 'scorer', minute: getLiveMinute(session, now) })}
+                onClick={() => setMode({ kind: 'scorer', minute: getLiveMinute(session, now) })}
                 className="min-h-14 rounded-xl bg-emerald-400 text-base font-black text-emerald-950"
               >
                 + But ESG

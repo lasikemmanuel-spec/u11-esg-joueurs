@@ -102,4 +102,4 @@ export const TOURNAMENT_FORMAT_LABELS: Record<'futsal' | 'football8', string> = 
 }
 
 export const EVENT_FORM_INPUT_CLASS = 'h-10 min-w-0 w-full rounded-lg border border-[#d4af37]/60 bg-background px-3 text-sm font-normal text-foreground outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]'
-export const PLAN_BUTTON_CLASS = 'inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#f6d65c] px-4 text-sm font-bold text-blue-950 transition hover:bg-[#efca3c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2'
+export const PLAN_BUTTON_CLASS = 'inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#f6d65c] px-4 text-sm font-bold text-blue-950 transition hover:bg-[#efca3c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2'

@@ -51,7 +51,7 @@ export function PlanningToolbar({
   onShowAllTypes: () => void
 }) {
   return (
-    <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap sm:items-center" role="group" aria-label="Filtrer les événements">
+    <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Filtrer les événements">
       {EVENT_FILTERS.map((filter) => {
         const selected = filter.types.every((type) => selectedTypes.includes(type))
         return (
@@ -61,13 +61,13 @@ export function PlanningToolbar({
             aria-label={`Afficher ou masquer ${filter.accessibleLabel ?? filter.label}`}
             aria-pressed={selected}
             onClick={() => onToggleTypes(filter.types)}
-            className={`inline-flex min-h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-              selected ? 'border-border bg-card text-foreground' : 'border-transparent bg-muted/60 text-muted-foreground opacity-60'
+            className={`flex min-h-12 min-w-0 flex-col items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-0.5 text-[11px] font-semibold transition sm:text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              selected ? 'border-border bg-card text-foreground' : 'border-transparent bg-muted/60 text-muted-foreground opacity-50'
             }`}
           >
             <span aria-hidden="true" className="flex gap-0.5">
               {filter.types.map((type) => (
-                <span key={type} className={`size-2.5 rounded-full ${EVENT_MARKER_COLORS[type]}`} />
+                <span key={type} className={`h-1 rounded-full ${filter.types.length > 1 ? 'w-2.5' : 'w-5'} ${EVENT_MARKER_COLORS[type]}`} />
               ))}
             </span>
             {filter.label}
@@ -78,7 +78,7 @@ export function PlanningToolbar({
         <button
           type="button"
           onClick={onShowAllTypes}
-          className="min-h-9 px-2 text-xs font-bold text-primary underline-offset-2 hover:underline"
+          className="col-span-4 min-h-9 px-2 text-xs font-bold text-primary underline-offset-2 hover:underline"
         >
           Tout
         </button>
@@ -96,7 +96,7 @@ export function PlanningViewSwitch({
 }) {
   return (
     <div
-      className="flex min-w-0 gap-1 overflow-x-auto overscroll-x-contain rounded-full bg-muted p-1"
+      className="flex min-w-0 gap-1 overflow-x-auto overscroll-x-contain rounded-xl bg-muted p-1"
       role="group"
       aria-label="Affichage du planning"
     >
@@ -106,7 +106,7 @@ export function PlanningViewSwitch({
           type="button"
           aria-pressed={view === option.id}
           onClick={() => onChange(option.id)}
-          className={`min-h-9 shrink-0 flex-1 whitespace-nowrap rounded-full px-2.5 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-4 sm:text-sm md:min-h-11 md:text-base ${
+          className={`min-h-9 shrink-0 flex-1 whitespace-nowrap rounded-lg px-2.5 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-4 sm:text-sm md:min-h-11 md:text-base ${
             view === option.id
               ? 'bg-card text-foreground shadow-sm'
               : 'text-muted-foreground hover:text-foreground'
@@ -132,7 +132,7 @@ export function PlanningPeriodNav({
       <button type="button" aria-label="Période précédente" onClick={() => onShift(-1)} className={buttonClass}>
         <ChevronLeft aria-hidden="true" className="size-4 md:size-5" />
       </button>
-      <p className="min-w-36 text-center text-base font-black capitalize md:text-lg">{label}</p>
+      <p className="min-w-36 text-center text-base font-bold tabular-nums first-letter:uppercase md:text-lg">{label}</p>
       <button type="button" aria-label="Période suivante" onClick={() => onShift(1)} className={buttonClass}>
         <ChevronRight aria-hidden="true" className="size-4 md:size-5" />
       </button>

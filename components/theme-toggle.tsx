@@ -39,7 +39,7 @@ export function ThemeToggle() {
       onClick={toggleTheme}
       aria-label={`Activer le mode ${theme === 'dark' ? 'clair' : 'sombre'}`}
       title={`Activer le mode ${theme === 'dark' ? 'clair' : 'sombre'}`}
-      className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-3 text-sm font-bold text-white transition-all hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]"
+      className="inline-flex h-9 min-w-9 items-center justify-center gap-2 rounded-lg px-2 text-sm font-bold text-white transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]"
     >
       {theme === 'dark' ? <Sun aria-hidden="true" className="size-4 text-amber-300" /> : <Moon aria-hidden="true" className="size-4 text-amber-200" />}
       <span className="hidden sm:inline">{theme === 'dark' ? 'Mode clair' : 'Mode sombre'}</span>

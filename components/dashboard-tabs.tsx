@@ -131,10 +131,10 @@ export function DashboardTabs({
     <>
       {header}
       <main className={MAIN_CLASS}>
-        <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm xl:grid xl:grid-cols-[220px_minmax(0,1fr)]">
+        <section className={`overflow-hidden rounded-2xl border-border bg-card xl:grid xl:grid-cols-[220px_minmax(0,1fr)] xl:border xl:shadow-sm ${activeTab === 'planning' ? 'max-xl:bg-transparent' : 'border shadow-sm'}`}>
           <DashboardSideNav tabs={tabs} activeTab={activeTab} onSelect={setActiveTab} />
 
-          <div className="min-w-0 p-3 sm:p-4 md:p-5">
+          <div className={`min-w-0 ${activeTab === 'planning' ? 'xl:p-5' : 'p-3 sm:p-4 md:p-5'}`}>
             {dataLoadErrors.length > 0 && (
               <div role="status" className="mb-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-foreground">
                 <p className="font-bold">Certaines données n’ont pas pu être chargées.</p>

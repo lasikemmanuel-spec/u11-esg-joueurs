@@ -867,3 +867,22 @@ describe('POST importAgenda', () => {
     expect((await post({ action: 'importAgenda', eventId: EVENT_ID })).status).toBe(404)
   })
 })
+
+describe('terminer un tournoi', () => {
+  it.each([true, false])('enregistre finished = %s sans toucher au reste', async (finished) => {
+    const current = { ...tournament(), finished: !finished }
+    vi.mocked(updateTournament).mockImplementation(async (_id, updater) => updater(current))
+
+    const response = await post({ action: 'setFinished', tournamentId: TOURNAMENT_ID, finished })
+
+    expect(response.status).toBe(200)
+    expect((await response.json()).tournament).toMatchObject({ name: current.name, finished })
+  })
+
+  it('refuse une valeur qui n’est pas un booléen', async () => {
+    const response = await post({ action: 'setFinished', tournamentId: TOURNAMENT_ID, finished: 'oui' })
+
+    expect(response.status).toBe(400)
+    expect(updateTournament).not.toHaveBeenCalled()
+  })
+})

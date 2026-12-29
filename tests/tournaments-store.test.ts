@@ -92,7 +92,7 @@ const MATCHES_TAB = '🏆 Matchs tournoi'
 const TOURNAMENT_HEADERS = [
   'ID tournoi', 'Nom', 'Équipe', 'Terrain', 'Date début', 'Date fin', 'Périodes', 'Minutes par période',
   'Joueurs sur le terrain', 'Créé le', 'Lieu', 'Joueurs convoqués', 'Classement final', 'Adresse', 'Ville',
-  'Heure rendez-vous', 'Répartition équipes', 'Joueurs ajoutés',
+  'Heure rendez-vous', 'Répartition équipes', 'Joueurs ajoutés', 'Terminé',
 ]
 const MATCH_HEADERS = [
   'ID tournoi', 'N° match', 'Date', 'Équipe', 'Colonne feuille', 'ID match', 'Phase', 'Heure', 'Adversaire',
@@ -214,6 +214,16 @@ describe('tournaments store', () => {
       await createTournament(tournament({ id: 'c', name: 'Aigles', startDate: '2026-12-20', endDate: '2026-12-20' }))
 
       expect((await getTournaments()).map((item) => item.id)).toEqual(['c', 'b', 'a'])
+    })
+
+    it('garde un tournoi terminé, puis le rouvre', async () => {
+      await createTournament(tournament({ id: 't-1' }))
+
+      await updateTournament('t-1', (current) => ({ ...current, finished: true }))
+      expect((await getTournaments())[0].finished).toBe(true)
+
+      await updateTournament('t-1', (current) => ({ ...current, finished: false }))
+      expect((await getTournaments())[0].finished).toBeUndefined()
     })
 
     it('met à jour un tournoi sur sa propre ligne', async () => {

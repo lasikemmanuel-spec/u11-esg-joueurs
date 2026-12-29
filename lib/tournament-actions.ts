@@ -183,6 +183,15 @@ export async function updateTournamentConvocations(body: RequestBody): Promise<T
   return { body: { ok: true, tournament: updated } }
 }
 
+/** Termine le tournoi, ou le rouvre en cas d'erreur. Ne change rien d'autre. */
+export async function setTournamentFinished(body: RequestBody): Promise<TournamentActionResult> {
+  const tournamentId = stringField(body, 'tournamentId')
+  const { finished } = body
+  if (!isUuid(tournamentId) || typeof finished !== 'boolean') return actionError('Tournoi invalide.')
+  const updated = await updateTournament(tournamentId, (current) => ({ ...current, finished }))
+  return { body: { ok: true, tournament: updated } }
+}
+
 export async function deleteTournamentFromRequest(body: RequestBody): Promise<TournamentActionResult> {
   const tournamentId = stringField(body, 'tournamentId')
   if (!isUuid(tournamentId)) return actionError('Tournoi invalide.')

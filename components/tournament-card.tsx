@@ -1,6 +1,6 @@
 'use client'
 
-import { CalendarDays, ChevronDown, ChevronUp, Pencil, Trash2, Trophy } from 'lucide-react'
+import { CalendarDays, Check, ChevronDown, ChevronUp, Pencil, RotateCcw, Trash2, Trophy } from 'lucide-react'
 import { TournamentCalendarMatches } from '@/components/tournament-calendar-matches'
 import { TournamentLocationLinks } from '@/components/tournament-location-links'
 import { TournamentDayBoard } from '@/components/tournament-day-board'
@@ -37,6 +37,7 @@ function TournamentCardHeader({
   onToggle,
   onEdit,
   onRemove,
+  onToggleFinished,
 }: {
   tournament: TournamentItem
   isOpen: boolean
@@ -44,6 +45,7 @@ function TournamentCardHeader({
   onToggle: () => void
   onEdit: () => void
   onRemove: () => void
+  onToggleFinished: () => void
 }) {
   const record = getTournamentRecord(tournament.matches)
   const matchCount = tournament.matches.length
@@ -54,6 +56,12 @@ function TournamentCardHeader({
       <div className="space-y-1">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="text-lg font-black">{tournament.name}</h3>
+          {tournament.finished && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-0.5 text-xs font-black text-white">
+              <Check aria-hidden="true" className="size-3" />
+              Terminé
+            </span>
+          )}
           {tournament.finalRanking && (
             <span className="inline-flex items-center gap-1 rounded-full bg-amber-300 px-2.5 py-0.5 text-xs font-black text-[#172554]">
               <Trophy aria-hidden="true" className="size-3" />
@@ -87,6 +95,17 @@ function TournamentCardHeader({
         >
           {isOpen ? 'Fermer' : 'Gérer'}
           {isOpen ? <ChevronUp aria-hidden="true" className="size-4" /> : <ChevronDown aria-hidden="true" className="size-4" />}
+        </button>
+        <button
+          type="button"
+          onClick={onToggleFinished}
+          disabled={saving}
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-xs font-bold hover:bg-muted disabled:opacity-50"
+        >
+          {tournament.finished
+            ? <RotateCcw aria-hidden="true" className="size-3.5" />
+            : <Check aria-hidden="true" className="size-3.5" />}
+          {tournament.finished ? 'Rouvrir' : 'Terminer'}
         </button>
         <button
           type="button"
@@ -168,6 +187,7 @@ export function TournamentCard({
   onToggle,
   onEdit,
   onRemove,
+  onToggleFinished,
   onEditConvocations,
   onAddMatch,
   onEditMatch,
@@ -189,6 +209,7 @@ export function TournamentCard({
   onToggle: () => void
   onEdit: () => void
   onRemove: () => void
+  onToggleFinished: () => void
   onEditConvocations: () => void
   onAddMatch: (date: string) => void
   onEditMatch: (match: TournamentMatchProgress) => void
@@ -209,6 +230,7 @@ export function TournamentCard({
         onToggle={onToggle}
         onEdit={onEdit}
         onRemove={onRemove}
+        onToggleFinished={onToggleFinished}
       />
 
       {isOpen && (

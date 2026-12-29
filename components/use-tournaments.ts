@@ -145,6 +145,11 @@ export function useTournaments({ refreshToken, onLoadedEmpty }: { refreshToken: 
     await load()
   }, 'Impossible de supprimer ce tournoi.')
 
+  const setFinished = (tournamentId: string, finished: boolean) => mutate(async () => {
+    await postJson(TOURNAMENTS_API, { action: 'setFinished', tournamentId, finished }, 'Impossible de mettre à jour ce tournoi.')
+    await load()
+  }, 'Impossible de mettre à jour ce tournoi.')
+
   /** Rattache au tournoi les matchs du calendrier choisis (clés date|équipe|colonne). */
   const attachCalendarMatches = (tournamentId: string, selectedKeys: string[], onAttached: () => void) => {
     if (!selectedKeys.length || !data) return Promise.resolve()
@@ -184,6 +189,7 @@ export function useTournaments({ refreshToken, onLoadedEmpty }: { refreshToken: 
     saveConvocations,
     removeMatch,
     removeTournament,
+    setFinished,
     attachCalendarMatches,
     saveLineup,
   }

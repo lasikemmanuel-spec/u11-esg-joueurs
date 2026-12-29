@@ -25,7 +25,7 @@ const LEGACY_TOURNAMENT_HEADERS = [
 ]
 const TOURNAMENT_HEADERS = [
   ...LEGACY_TOURNAMENT_HEADERS,
-  'Lieu', 'Joueurs convoqués', 'Classement final', 'Adresse', 'Ville', 'Heure rendez-vous', 'Répartition équipes', 'Joueurs ajoutés',
+  'Lieu', 'Joueurs convoqués', 'Classement final', 'Adresse', 'Ville', 'Heure rendez-vous', 'Répartition équipes', 'Joueurs ajoutés', 'Terminé',
 ]
 
 const LEGACY_TOURNAMENT_MATCH_HEADERS = ['ID tournoi', 'N° match', 'Date', 'Équipe', 'Colonne feuille']
@@ -148,6 +148,7 @@ function parseTournament(row: string[]): Tournament | null {
     convokedPlayers: parseNumberListCell(cell(row, 11)),
     ...(cell(row, 17) ? { guests: parseGuestsCell(cell(row, 17)) } : {}),
     finalRanking: cell(row, 12),
+    ...(cell(row, 18) === 'Oui' ? { finished: true } : {}),
   }
 }
 
@@ -301,6 +302,7 @@ function serializeTournamentRow(tournament: Tournament): string[] {
     // Colonne « Répartition équipes » abandonnée : gardée vide pour ne pas décaler la suivante.
     '',
     tournament.guests?.length ? JSON.stringify(tournament.guests) : '',
+    tournament.finished ? 'Oui' : '',
   ]
 }
 

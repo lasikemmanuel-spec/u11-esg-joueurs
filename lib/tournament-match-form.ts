@@ -182,6 +182,37 @@ export function buildMatchPayload(fields: MatchFormFields): { payload: Tournamen
   }
 }
 
+/**
+ * Envoi qui ne corrige que le temps de jeu d'un joueur sur un match : le reste du match est repris tel quel.
+ * Après un direct, la composition est renvoyée avec, car la correction remplace l'enregistrement du direct.
+ */
+export function buildPlayerTimePayload(match: TournamentMatchProgress, number: number, seconds: number): TournamentMatchFormPayload {
+  const current = match.players.find((player) => player.number === number) ?? { number, goals: 0, assists: 0 }
+  const others = match.players.filter((player) => player.number !== number)
+  const keepsRow = seconds > 0 || current.goals > 0 || current.assists > 0
+  const inLineup = match.starters.includes(number) || match.substitutes.includes(number)
+  const playedOthers = match.playedPlayers.filter((item) => item !== number)
+  return {
+    matchId: match.id,
+    team: match.team,
+    date: match.date,
+    stage: match.stage,
+    kickoffTime: match.kickoffTime,
+    opponent: match.opponent,
+    periods: match.periods,
+    minutesPerPeriod: match.minutesPerPeriod,
+    goalsFor: match.goalsFor,
+    goalsAgainst: match.goalsAgainst,
+    shootout: match.shootout,
+    playedPlayers: keepsRow || inLineup ? [...playedOthers, number] : playedOthers,
+    ...(match.mode === 'live' ? { starters: match.starters, substitutes: match.substitutes } : {}),
+    players: keepsRow
+      ? [...others, { number, minutes: Math.round(seconds / 60), seconds, goals: current.goals, assists: current.assists }]
+      : others,
+    editStats: true,
+  }
+}
+
 /** Équipe proposée par défaut pour un nouveau match. */
 export function defaultMatchTeam(tournament: Pick<TournamentItem, 'team'>, match: Pick<TournamentMatchProgress, 'team'> | null) {
   return match?.team ?? (tournament.team === 'E2' ? 'E2' : 'E1')

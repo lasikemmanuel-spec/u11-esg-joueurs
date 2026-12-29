@@ -195,6 +195,7 @@ export function TournamentCard({
   onOpenLive,
   onLaunchWithLineup,
   onRemoveMatch,
+  onSaveTime,
   onCalendarSelectionChange,
   onAttachCalendarMatches,
   onOpenMatches,
@@ -217,6 +218,7 @@ export function TournamentCard({
   onOpenLive: (match: TournamentMatchProgress) => void
   onLaunchWithLineup: (match: TournamentMatchProgress, starters: number[], substitutes: number[]) => Promise<void>
   onRemoveMatch: (match: TournamentMatchProgress) => void
+  onSaveTime: (match: TournamentMatchProgress, number: number, seconds: number) => Promise<void>
   onCalendarSelectionChange: (keys: string[]) => void
   onAttachCalendarMatches: () => void
   onOpenMatches: () => void
@@ -246,6 +248,7 @@ export function TournamentCard({
             onOpenLive={onOpenLive}
             onLaunchWithLineup={onLaunchWithLineup}
             onRemoveMatch={onRemoveMatch}
+            onSaveTime={onSaveTime}
           />
 
           <ConvokedPlayersSummary

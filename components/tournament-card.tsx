@@ -244,7 +244,7 @@ export function TournamentCard({
             />
             {hasPlayingTime(tournament) && (
               <details>
-                <summary className="min-h-9 cursor-pointer text-sm font-black">Détail : objectif de temps, buts et passes</summary>
+                <summary className="min-h-9 cursor-pointer text-sm font-black">Temps de jeu, buts et passes</summary>
                 <div className="mt-2">
                   <TournamentPlayerTotals totals={tournament.playerTotals} playerName={playerName} />
                 </div>

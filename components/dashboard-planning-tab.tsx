@@ -48,11 +48,16 @@ export function DashboardPlanningTab({
           <button
             type="button"
             onClick={() => setTraining({ date: null, view: 'history' })}
-            className="mx-auto flex min-h-11 w-full items-center gap-2.5 rounded-xl border border-border px-3 text-sm font-bold text-foreground transition hover:bg-muted md:max-w-2xl 2xl:max-w-3xl"
+            className="mx-auto flex min-h-16 w-full items-center gap-3 rounded-2xl bg-primary px-3 py-2.5 text-left text-primary-foreground shadow-md transition hover:bg-primary/90 active:scale-[0.99] md:max-w-2xl 2xl:max-w-3xl"
           >
-            <ClipboardList aria-hidden="true" className="size-4 text-primary" />
-            <span className="flex-1 text-left">Gestion entraînement</span>
-            <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-foreground/15">
+              <ClipboardList aria-hidden="true" className="size-6" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-base font-black">Gestion entraînement</span>
+              <span className="block text-xs font-medium opacity-85">Présences et historique des séances</span>
+            </span>
+            <ChevronRight aria-hidden="true" className="size-6 shrink-0" />
           </button>
         )}
         <TeamPlanning

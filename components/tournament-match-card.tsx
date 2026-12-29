@@ -55,8 +55,8 @@ export function TournamentMatchCard({
   const live = liveButton(match)
   const names = (numbers: number[]) => numbers.map(shortPlayerName).join(' · ')
   const groups = [
-    { key: 'goals' as const, icon: '⚽', label: 'Buts', players: scorers, className: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-200' },
-    { key: 'assists' as const, icon: '🅰️', label: 'Passes', players: assisters, className: 'bg-sky-500/15 text-sky-800 dark:text-sky-200' },
+    { key: 'goals' as const, icon: '⚽', label: 'Buteurs', players: scorers, className: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-200' },
+    { key: 'assists' as const, icon: '🅰️', label: 'Passeurs', players: assisters, className: 'bg-sky-500/15 text-sky-800 dark:text-sky-200' },
   ]
 
   /** Menu de partage du téléphone ; à défaut, le message est copié. */
@@ -95,8 +95,10 @@ export function TournamentMatchCard({
 
       {groups.map((group) => group.players.length > 0 && (
         <div key={group.key} className="mt-2 flex flex-wrap items-center gap-1.5">
-          <span aria-hidden="true" className="text-sm">{group.icon}</span>
-          <span className="sr-only">{group.label} :</span>
+          <span className="w-20 shrink-0 text-xs font-black">
+            <span aria-hidden="true">{group.icon} </span>
+            {group.label}
+          </span>
           {group.players.map((p) => (
             <span key={p.number} className={`rounded-full px-2.5 py-1 text-xs font-extrabold ${group.className}`}>
               {shortPlayerName(p.number)}{p[group.key] > 1 ? ` ×${p[group.key]}` : ''}

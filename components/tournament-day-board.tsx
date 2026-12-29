@@ -46,6 +46,14 @@ export type TournamentDayBoardProps = {
   onRemoveMatch: (match: TournamentMatchProgress) => void
 }
 
+/** Résultat d'un match terminé : libellé et couleurs de la ligne, pour le repérer d'un coup d'œil. */
+function outcomeStyle(resultLabel: string) {
+  if (resultLabel.startsWith('Victoire')) return { label: 'Victoire', text: 'text-emerald-300', border: 'border-emerald-400/70', score: 'bg-emerald-400 text-emerald-950' }
+  if (resultLabel.startsWith('Défaite')) return { label: 'Défaite', text: 'text-red-300', border: 'border-red-400/70', score: 'bg-red-400 text-red-950' }
+  if (resultLabel === 'Nul') return { label: 'Nul', text: 'text-slate-300', border: 'border-slate-400/60', score: 'bg-slate-300 text-slate-900' }
+  return null
+}
+
 function NextMatch({
   tournament,
   match,
@@ -117,7 +125,8 @@ function NextMatch({
 function MatchRow({ match, index, ...props }: TournamentDayBoardProps & { match: TournamentMatchProgress; index: number }) {
   const [open, setOpen] = useState(false)
   const state = getMatchState(match)
-  const style = STATES[state]
+  const outcome = state === 'done' ? outcomeStyle(match.resultLabel) : null
+  const style = outcome ?? STATES[state]
   const played = match.goalsFor !== null
 
   return (
@@ -137,7 +146,7 @@ function MatchRow({ match, index, ...props }: TournamentDayBoardProps & { match:
             </span>
           </span>
           {(played || state === 'live') && (
-            <span key={formatMatchScore(match)} className="font-condensed animate-in zoom-in-50 text-2xl font-extrabold tabular-nums motion-reduce:animate-none">
+            <span key={formatMatchScore(match)} className={`font-condensed animate-in zoom-in-50 shrink-0 text-2xl font-extrabold tabular-nums motion-reduce:animate-none ${outcome ? `rounded-lg px-2 ${outcome.score}` : ''}`}>
               {formatMatchScore(match)}
             </span>
           )}
@@ -192,12 +201,16 @@ function PlayingTime({ tournament, playerName }: Pick<TournamentDayBoardProps, '
       <ul className="space-y-2">
         {totals.map((total) => {
           const share = max > 0 ? total.minutes / max : 0
-          const contributions = [total.goals ? `${total.goals} B` : '', total.assists ? `${total.assists} P` : ''].filter(Boolean).join(' · ')
           return (
             <li key={total.number} className="flex items-center gap-2.5 text-sm font-bold">
               <span className="w-24 shrink-0 truncate">
                 {playerName(total.number)}
-                {contributions && <small className="block text-[10px] leading-tight text-amber-300">{contributions}</small>}
+                {(total.goals > 0 || total.assists > 0) && (
+                  <small className="flex gap-1.5 text-[11px] leading-tight">
+                    {total.goals > 0 && <span className="text-emerald-300">⚽ {total.goals}<span className="sr-only"> buts</span></span>}
+                    {total.assists > 0 && <span className="text-sky-300">🅰️ {total.assists}<span className="sr-only"> passes</span></span>}
+                  </small>
+                )}
               </span>
               <span aria-hidden="true" className="h-2.5 flex-1 overflow-hidden rounded-full bg-[#26356b]">
                 <span

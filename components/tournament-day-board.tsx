@@ -154,20 +154,26 @@ function MatchRow({ match, index, ...props }: TournamentDayBoardProps & { match:
           </button>
         )}
       </div>
-      {open && (
-        <ol className="animate-in fade-in slide-in-from-top-1 mt-1.5 text-foreground duration-200 motion-reduce:animate-none">
-          <TournamentMatchCard
-            match={match}
-            showTeam={props.tournament.team === 'both'}
-            saving={props.saving}
-            shortPlayerName={props.playerName}
-            onEditLineup={() => props.onEditLineup(match)}
-            onOpenLive={() => props.onOpenLive(match)}
-            onEdit={() => props.onEditMatch(match)}
-            onRemove={() => props.onRemoveMatch(match)}
-          />
-        </ol>
-      )}
+      {/* Toujours présente, pour que l'ouverture et la fermeture soient animées. */}
+      <div
+        inert={!open}
+        className={`grid text-foreground transition-[grid-template-rows,visibility] duration-300 ease-out motion-reduce:transition-none ${open ? 'visible grid-rows-[1fr]' : 'invisible grid-rows-[0fr]'}`}
+      >
+        <div className="min-h-0 overflow-hidden">
+          <div className="pt-1.5">
+            <TournamentMatchCard
+              match={match}
+              saving={props.saving}
+              shortPlayerName={props.playerName}
+              onClose={() => setOpen(false)}
+              onEditLineup={() => props.onEditLineup(match)}
+              onOpenLive={() => props.onOpenLive(match)}
+              onEdit={() => props.onEditMatch(match)}
+              onRemove={() => props.onRemoveMatch(match)}
+            />
+          </div>
+        </div>
+      </div>
     </li>
   )
 }

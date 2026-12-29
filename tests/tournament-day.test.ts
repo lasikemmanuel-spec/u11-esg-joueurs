@@ -74,8 +74,8 @@ describe('buildTournamentSummaryMessage', () => {
         match({ id: 'next', matchNumber: 2, opponent: 'Cysoing' }),
       ],
     }, nameOf)
-    expect(message).toContain('Bilan : 1 victoire, 0 nul, 0 défaite')
-    expect(message).toContain('✅ Poule – Templeuve : 2 – 1')
+    expect(message).toContain('1 victoire, 0 nul, 0 défaite')
+    expect(message).not.toContain('Templeuve')
     expect(message).toContain('Buteurs : Adam ×2')
     expect(message).toContain('Passeurs : Tom')
     expect(message).toContain('Classement : *3e*')

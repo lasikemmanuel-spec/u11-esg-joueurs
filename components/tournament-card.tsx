@@ -19,6 +19,10 @@ import type { TournamentMatchProgress } from '@/lib/tournaments-shared'
 const PRIMARY_BUTTON =
   'inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#172554] px-3 text-xs font-black text-amber-300 hover:bg-blue-900 disabled:opacity-50'
 
+/** Sur téléphone, les quatre actions tiennent sur une ligne : puces compactes et « Supprimer » réduit à sa corbeille. */
+const CARD_BUTTON =
+  'inline-flex min-h-8 items-center justify-center gap-1 rounded-lg px-1.5 text-[11px] font-bold disabled:opacity-50 sm:min-h-9 sm:gap-1.5 sm:px-2.5 sm:text-xs'
+
 const ACCENT_CLASSES = [
   'border-l-sky-400 bg-sky-500/[0.04]',
   'border-l-emerald-400 bg-emerald-500/[0.04]',
@@ -86,12 +90,12 @@ function TournamentCardHeader({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="grid w-full grid-cols-[1fr_1fr_1fr_auto] gap-1.5 sm:flex sm:w-auto sm:items-center sm:gap-2">
         <button
           type="button"
           aria-expanded={isOpen}
           onClick={onToggle}
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#172554] px-3 text-xs font-black text-amber-300 hover:bg-blue-900"
+          className={`${CARD_BUTTON} bg-[#172554] font-black text-amber-300 hover:bg-blue-900`}
         >
           {isOpen ? 'Fermer' : 'Gérer'}
           {isOpen ? <ChevronUp aria-hidden="true" className="size-4" /> : <ChevronDown aria-hidden="true" className="size-4" />}
@@ -100,7 +104,7 @@ function TournamentCardHeader({
           type="button"
           onClick={onToggleFinished}
           disabled={saving}
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-xs font-bold hover:bg-muted disabled:opacity-50"
+          className={`${CARD_BUTTON} border border-border bg-background hover:bg-muted`}
         >
           {tournament.finished
             ? <RotateCcw aria-hidden="true" className="size-3.5" />
@@ -111,7 +115,7 @@ function TournamentCardHeader({
           type="button"
           onClick={onEdit}
           disabled={saving}
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-xs font-bold hover:bg-muted disabled:opacity-50"
+          className={`${CARD_BUTTON} border border-border bg-background hover:bg-muted`}
         >
           <Pencil aria-hidden="true" className="size-3.5" />
           Modifier
@@ -121,10 +125,10 @@ function TournamentCardHeader({
           onClick={onRemove}
           disabled={saving}
           aria-label={`Supprimer ${tournament.name} · ${teamLabel(tournament.team)}`}
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-destructive/30 px-2.5 text-xs font-bold text-destructive hover:bg-destructive/10 disabled:opacity-50"
+          className={`${CARD_BUTTON} min-w-8 border border-destructive/30 text-destructive hover:bg-destructive/10`}
         >
           <Trash2 aria-hidden="true" className="size-3.5" />
-          Supprimer
+          <span className="hidden sm:inline">Supprimer</span>
         </button>
       </div>
     </header>

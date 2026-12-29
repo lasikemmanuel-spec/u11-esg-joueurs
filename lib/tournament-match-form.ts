@@ -2,7 +2,10 @@ import type { TournamentItem, TournamentMatchFormPayload } from '@/lib/tournamen
 import type { TournamentMatchProgress, TournamentPlayerMatchStat } from '@/lib/tournaments-shared'
 
 /** Ligne d'un joueur : a joué ou non, titulaire ou remplaçant, et ses statistiques. */
-export type PlayerMatchEntry = { goals: number; assists: number; minutes: number; seconds?: number; played: boolean; starter: boolean }
+export type PlayerMatchEntry = { goals: number; assists: number; minutes: number; seconds?: number; played: boolean; starter: boolean
+  /** Temps mis de côté quand on décoche le joueur, pour le retrouver si on le recoche. Jamais enregistré. */
+  setAsideTime?: { minutes: number; seconds?: number }
+}
 
 const EMPTY_ENTRY: PlayerMatchEntry = { goals: 0, assists: 0, minutes: 0, played: true, starter: false }
 
@@ -34,6 +37,20 @@ export function buildInitialPlayerEntries(
     if (entry) entry.starter = true
   }
   return map
+}
+
+/** Coche ou décoche « a joué » : un joueur décoché n'a aucun temps, mais le retrouve si on le recoche. */
+export function togglePlayedEntry(entry: PlayerMatchEntry): PlayerMatchEntry {
+  const { setAsideTime, ...rest } = entry
+  if (!entry.played) return { ...rest, ...setAsideTime, played: true }
+  return {
+    ...rest,
+    played: false,
+    starter: false,
+    minutes: 0,
+    seconds: undefined,
+    setAsideTime: { minutes: entry.minutes, seconds: entry.seconds },
+  }
 }
 
 /** Applique une composition (ex. celle du match précédent) : ses joueurs jouent, les autres non. */

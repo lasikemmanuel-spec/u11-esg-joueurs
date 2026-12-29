@@ -17,6 +17,7 @@ import {
   countStarters,
   defaultMatchTeam,
   isDrawScore,
+  togglePlayedEntry,
   type PlayerMatchEntry,
 } from '@/lib/tournament-match-form'
 import type { TournamentMatchProgress } from '@/lib/tournaments-shared'
@@ -104,10 +105,7 @@ export function useTournamentMatchForm({
     setPlayerStats((current) => {
       const next = new Map(current)
       const prev = next.get(number) ?? NO_STATS
-      // Décocher un joueur efface aussi son temps de jeu.
-      next.set(number, prev.played
-        ? { ...prev, played: false, starter: false, minutes: 0, seconds: undefined }
-        : { ...prev, played: true })
+      next.set(number, togglePlayedEntry(prev))
       return next
     })
   }

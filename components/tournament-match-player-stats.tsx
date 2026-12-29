@@ -77,7 +77,7 @@ export function TournamentMatchPlayerStats({
                 />
                 <span className="truncate">{name}</span>
               </label>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 {stat.played && form.isLineupLocked && (isStarter || isSubstitute) && (
                   <span
                     className={`rounded-lg border px-2.5 py-1 text-[11px] font-black ${
@@ -107,7 +107,7 @@ export function TournamentMatchPlayerStats({
                   </button>
                 )}
                 {stat.played && (
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-[10px] font-bold text-muted-foreground">Temps</span>
                     <LiveMatchTimeField
                       label={`Temps joué par ${name}`}
